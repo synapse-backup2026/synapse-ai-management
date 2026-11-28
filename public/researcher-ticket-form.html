@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="fa" dir="rtl">
 <head>
+<script>if(new URLSearchParams(location.search).get("view")==="workspace")document.documentElement.classList.add("compact-workspace");</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>تیکت و پشتیبانی پژوهشگران | SYNAPSE</title>
@@ -140,7 +141,28 @@ fieldset:disabled .control{background:#fafbfe;color:#657084}
 .code{margin:3px 0;padding:5px 11px}
 @media(max-width:720px){.layout{grid-template-columns:1fr}.sidebar .stack{grid-template-columns:repeat(2,minmax(0,1fr))}.masthead h1{font-size:clamp(19px,5vw,36px)}.masthead{gap:8px}.fields{gap:10px}.sidebar section+section{margin-top:10px}.work>.tip{margin-bottom:10px}}
 @media(max-width:430px){.fields{grid-template-columns:1fr}.input-wrap .control{font-size:16px}.foot{justify-content:flex-start}}
-#attach svg,.input-wrap svg{vertical-align:middle}</style>
+#attach svg,.input-wrap svg{vertical-align:middle}
+@media(min-width:721px){
+ .compact-workspace main{padding-bottom:10px}
+ .compact-workspace .masthead{min-height:112px;padding-block:4px 10px}
+ .compact-workspace .masthead h1{font-size:clamp(27px,4vw,56px)}
+ .compact-workspace .brand img{max-height:105px}
+ .compact-workspace .steps{padding-block:5px 6px}
+ .compact-workspace .steps li span{width:30px;height:30px}
+ .compact-workspace .steps li:not(:last-child)::after{top:13px}
+ .compact-workspace .work>.tip{margin-block:8px 10px}
+ .compact-workspace .sidebar section{padding-block:6px 10px}
+ .compact-workspace .sidebar section+section{margin-top:12px}
+ .compact-workspace .sidebar .stack{gap:5px}
+ .compact-workspace .sidebar .card{min-height:28px}
+ .compact-workspace #details{padding-block:14px}
+ .compact-workspace #locked,.compact-workspace #summary{margin-block:4px 7px}
+ .compact-workspace .fields{row-gap:8px}
+ .compact-workspace .control{min-height:36px;padding-block:4px}
+ .compact-workspace .request textarea{min-height:72px}
+ .compact-workspace .foot{margin-top:7px;padding-top:5px}
+}
+</style>
 <!--
 Copyright 2015 The Vazirmatn Project Authors (https://github.com/rastikerdar/vazirmatn)
 

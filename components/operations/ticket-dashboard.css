@@ -85,7 +85,10 @@
 .v3-view-toggle,.v3-source-tabs{display:flex;flex-wrap:wrap;gap:6px}
 .v3-view-toggle button,.v3-source-tabs button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:6px 10px;font-size:12px;border:1px solid #E0E7ED;border-radius:7px;background:#F3F6F9;color:#263F51;cursor:pointer}
 .v3-view-toggle button[aria-pressed=true],.v3-source-tabs button[aria-pressed=true]{background:#286C86;color:#fff;border-color:#286C86}
-.v3-researcher-preview{background:#F3F6F9;padding:16px;min-width:0;color:#263F51}
+.v3-researcher-preview{background:#F3F6F9;padding:8px 12px;min-width:0;color:#263F51}
+.v3-researcher-preview .v3-header-controls{margin-bottom:6px}
+.v3-researcher-frame{position:relative;height:1100px;overflow:clip}
+.v3-researcher-frame iframe{position:absolute;top:0;left:50%;width:100%;height:1100px;border:0;display:block;transform:translateX(-50%);transform-origin:top center}
 .v3-preview-panel{max-width:850px;margin:20px auto;background:#fff;border:1px solid #E0E7ED;border-radius:12px;padding:24px;text-align:center}
 .v3-preview-panel h1{font-size:25px;color:#173B51;margin:10px 0}
 .v3-preview-panel p{font-size:14px;line-height:1.8}
@@ -246,3 +249,4 @@
 .ticket-v3 .v3-list-heading label{display:flex;align-items:center;gap:4px;margin:0;font-size:10px;white-space:nowrap}
 .ticket-v3 .v3-list-heading select{width:52px;min-height:25px;padding:1px 4px;margin:0}
 @container(max-width:600px){.ticket-v3 .v3-responsibility .v3-role-header{grid-template-columns:1fr auto}.ticket-v3 .v3-role-header .v3-role-search{grid-column:1/-1;grid-row:2}}
+
