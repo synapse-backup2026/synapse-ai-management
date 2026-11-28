@@ -1,25 +1,28 @@
 import {type WebsiteFormId} from './ticket-sources-mapping';
 import {dispatchCreate} from './dispatch-engine';
 import {digest} from './staff-auth';
+import {db} from './staff-server';
 import {type TicketEntry,ticketMetadata} from './ticket-support-policy';
 import {normalizeIranPhone} from './unified-intake-routing';
 
-export async function submitSupportTicket(user:{email:string;manager?:boolean;name?:string},entry:TicketEntry,fromPublic=false,form?:WebsiteFormId){
- const labels={...ticketMetadata(entry),...(fromPublic?{ticket_public:1}:{})};
+export async function submitSupportTicket(user:{email:string;manager?:boolean;name?:string},entry:TicketEntry,fromPublic=false,form?:WebsiteFormId,researcher?:{customTopic:string}){
+ const labels={...ticketMetadata(entry),...(fromPublic?{ticket_public:1}:{}),...(researcher?{ticket_researcher_form:1}:{})};
  const dispatchEntry={
   websiteForm:form,sourceKey:(fromPublic?'public-support:':'ticket:')+entry.requestKey.toLowerCase(),
   noContentMatch:true,partyKind:'customer',direction:'inbound',
   channel:entry.source==='site'?'website':'manual',isTicket:true,ticketKind:'support',
-  title:(entry.source==='direct'?entry.title.trim():entry.topic).slice(0,240),
+  title:(researcher?.customTopic||(entry.source==='direct'?entry.title.trim():entry.topic)).slice(0,240),
   subtype:entry.topic,sourceBody:entry.description.trim(),clientName:entry.clientName.trim(),
   phone:normalizeIranPhone(entry.phone),email:entry.email.trim(),reference:entry.reference.trim(),
   organization:entry.organization?.trim()||'',due:entry.due,unifiedCategory:entry.category,
   unifiedTopic:entry.topic,requestType:'unknown',clientKind:'unknown',intakeState:'unreviewed'
  };
- const fingerprint=await digest(JSON.stringify(dispatchEntry));
+ const fingerprint=await digest(JSON.stringify(researcher?{...dispatchEntry,researcher:true}:dispatchEntry));
  const result=await dispatchCreate(user,dispatchEntry,fromPublic,'',{labels,fingerprint});
+ const receipt=researcher?await db().prepare('SELECT number FROM researcher_ticket_receipts WHERE ticket_id=?').bind(result.id).first<{number:number}>():null;
+ if(researcher&&!receipt)throw new Error('Missing researcher ticket receipt');
  return {
-  ok:true,id:result.id,trackingCode:result.id,replayed:result.replayed,
+  ok:true,id:result.id,trackingCode:receipt?String(Number(receipt.number)+100000):result.id,replayed:result.replayed,
   source:labels.ticket_source,category:labels.ticket_category,topic:labels.ticket_topic,requires_attachment_review:true
  };
 }

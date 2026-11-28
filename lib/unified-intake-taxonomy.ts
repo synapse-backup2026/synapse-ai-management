@@ -57,7 +57,16 @@ export const unifiedIntakeCategories:UnifiedIntakeCategory[] = [
  ]},
 ];
 export function intakeCategory(id:string){return unifiedIntakeCategories.find(c=>c.id===id);}
-export function intakeTopic(id:string,title:string){return intakeCategory(id)?.topics.find(t=>t.title===title);}
+const otherTopicRoles:Readonly<Partial<Record<string,IntakeRoleId>>>={
+ service_orders:'scientific_reception',consult_before:'technical_project',
+ consult_change:'scientific_project',consult_execution:'technical_project',consult_results:'scientific_project',
+};
+export function intakeTopic(id:string,title:string):Topic|undefined{
+ const existing=intakeCategory(id)?.topics.find(t=>t.title===title);
+ if(existing)return existing;
+ const role=Object.hasOwn(otherTopicRoles,id)?otherTopicRoles[id]:undefined;
+ return title==='سایر موارد'&&role?{title,role}:undefined;
+}
 export function intakeDefaultResponsibility(id:string,title:string){
  const cat=intakeCategory(id),topic=intakeTopic(id,title);
  return cat&&topic?{group:cat.group,category:cat.id,categoryLabel:cat.title,topic:topic.title,role:topic.role,label:intakeResponsibleRoles.find(r=>r.id===topic.role)!.label}:null;

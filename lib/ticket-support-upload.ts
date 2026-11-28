@@ -7,6 +7,7 @@ function mimeOf(filename:string,bytes:Uint8Array){
  if(name.endsWith('.pdf')&&bytes[0]===0x25&&bytes[1]===0x50&&bytes[2]===0x44&&bytes[3]===0x46)return 'application/pdf';
  if(name.endsWith('.png')&&[137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v))return 'image/png';
  if(/\.jpe?g$/.test(name)&&bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff)return 'image/jpeg';
+ if(name.endsWith('.doc')&&[0xd0,0xcf,0x11,0xe0,0xa1,0xb1,0x1a,0xe1].every((value,i)=>bytes[i]===value))return 'application/msword';
  if(name.endsWith('.docx')&&bytes[0]===0x50&&bytes[1]===0x4b&&bytes[2]===0x03&&bytes[3]===0x04)return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
  return '';
 }
@@ -35,7 +36,7 @@ export async function storeTicketFile(req:Request,authorize:(id:string)=>Promise
   assert(!uploadKey||/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(uploadKey),'شناسه پیوست معتبر نیست');
   const file=form.get('file');assert(file instanceof File&&file.size>0&&file.size<=MAX_SIZE,'فایل غیرخالی تا ۸ مگابایت انتخاب کنید',413);
   const bytes=new Uint8Array(await file.arrayBuffer()),mime=mimeOf(file.name,bytes);
-  assert(mime,'فقط PDF، DOCX، PNG و JPG معتبر پذیرفته می‌شود',415);
+  assert(mime,'فقط PDF، DOC، DOCX، PNG و JPG معتبر پذیرفته می‌شود',415);
   const old=JSON.parse(ticket.attachments||'[]');
   const prior=Array.isArray(old)&&uploadKey&&old.find((a:any)=>a.upload_key===uploadKey&&a.created_by===actor);
   if(prior)return json({ok:true,id:prior.id,filename:prior.filename,review_status:prior.review_status});
