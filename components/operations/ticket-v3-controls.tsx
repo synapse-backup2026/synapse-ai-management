@@ -13,7 +13,7 @@ const parts=(s:string)=>Object.fromEntries(pf.formatToParts(new Date(s+'T12:00:0
 const monthStart=(s:string)=>dayShift(s,1-parts(s).day);
 const monthTitle=new Intl.DateTimeFormat('fa-IR-u-ca-persian',{timeZone:'Asia/Tehran',year:'numeric',month:'long'});
 const persianMonths=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
-export function TicketCalendar({selected,onDay,onAll,monthPicker=false}:{selected:string;onDay:(v:string)=>void;onAll:()=>void;monthPicker?:boolean}){
+export function TicketCalendar({selected,onDay,onAll,monthPicker=false,markedDays=[]}:{selected:string;onDay:(v:string)=>void;onAll:()=>void;monthPicker?:boolean;markedDays?:string[]}){
  const today=tehranDay(),[month,setMonth]=useState(()=>monthStart(validDay(selected)?selected:today));
  const start=monthStart(month),p=parts(start),days:string[]=[];
  for(let i=0;i<32;i++){const d=dayShift(start,i),x=parts(d);if(x.month!==p.month||x.year!==p.year)break;days.push(d)}
@@ -26,7 +26,7 @@ export function TicketCalendar({selected,onDay,onAll,monthPicker=false}:{selecte
   <select aria-label="ماه تقویم" value={p.month} onChange={e=>chosenDate(p.year,Number(e.target.value))}>{persianMonths.map((label,i)=><option key={label} value={i+1}>{label}</option>)}</select>
   <select aria-label="سال تقویم" value={p.year} onChange={e=>chosenDate(Number(e.target.value),p.month)}>{years.map(year=><option key={year} value={year}>{fa(year)}</option>)}</select>
  </div>:<b><CalendarDays size={15}/>{monthTitle.format(new Date(start+'T12:00:00Z'))}</b>}<button type="button" aria-label="ماه بعد" onClick={()=>setMonth(monthStart(dayShift(start,days.length)))}><ChevronLeft size={16}/></button></header>
- <div className="v3-calendar-grid">{['ش','ی','د','س','چ','پ','ج'].map(d=><small key={d}>{d}</small>)}{Array.from({length:blanks},(_,i)=><span key={'blank'+i}/>)}{days.map(d=><button type="button" key={d} aria-pressed={selected===d} aria-current={d===today?'date':undefined} aria-label={new Intl.DateTimeFormat('fa-IR',{dateStyle:'full',timeZone:'Asia/Tehran'}).format(new Date(d+'T12:00:00Z'))} onClick={()=>onDay(d)}>{fa(parts(d).day)}</button>)}</div>
+ <div className="v3-calendar-grid">{['ش','ی','د','س','چ','پ','ج'].map(d=><small key={d}>{d}</small>)}{Array.from({length:blanks},(_,i)=><span key={'blank'+i}/>)}{days.map(d=><button type="button" key={d} data-has-records={markedDays.includes(d)||undefined} aria-pressed={selected===d} aria-current={d===today?'date':undefined} aria-label={new Intl.DateTimeFormat('fa-IR',{dateStyle:'full',timeZone:'Asia/Tehran'}).format(new Date(d+'T12:00:00Z'))} onClick={()=>onDay(d)}>{fa(parts(d).day)}</button>)}</div>
  <footer>{!monthPicker&&<button type="button" onClick={()=>{setMonth(monthStart(today));onDay(today)}}>امروز</button>}<button type="button" onClick={onAll}>همه تاریخ‌ها</button></footer>
  </section>
 }

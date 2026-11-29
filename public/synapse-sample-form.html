@@ -205,7 +205,15 @@ const live=/^https?:$/.test(location.protocol)&&location.pathname==='/synapse-sa
 const embedded=window.parent!==window;
 const referralsOnly=live&&new URLSearchParams(location.search).get('mode')==='referrals';
 if(embedded)document.documentElement.dataset.embedded='';
+const scopedProject=new URLSearchParams(location.search).get('project');
 const endpoint='/api/sample-intake/researcher';
+const sheetEndpoint=(referrals=false)=>{
+ const params=new URLSearchParams();
+ if(scopedProject)params.set('project',scopedProject);
+ if(referrals)params.set('mode','referrals');
+ return endpoint+(params.size?'?'+params:'');
+};
+let caseContact={};
 let currentRevision=0, saving=false, canCreate=!live, canEdit=!live, canRefer=!live;
 const locked=()=>live&&(referralsOnly||!canCreate||(currentRevision>0&&!canEdit));
 const storageKey='synapse-sample-form-preview-v1';
@@ -222,7 +230,7 @@ const safe=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt
 const sheetId=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
 function newMaterial(){return {kind:6,name:'',count:'',amount:'',unit:-1}}
 function newSample(){return {type:0,name:'',species:0,originNotes:'',code:'',groups:[''],markerMode:0,markers:'',count:'',amount:'',unit:-1,condition:0,container:'',year:'',month:'',day:'',hour:'',minute:'',dateKind:'',supplyMode:0,materials:[],materialsConfirmed:false,assays:[],otherTechnique:'',notes:''}}
-function newSheet(){return {name:'',org:'',mobile:'',invoice:'',email:'',samples:[newSample()],delivery:1,temp:3,transport:'',biosafety:'',viability:'',storage:'',storageNotes:'',consumption:'',risk:'',remainder:'',policyAccepted:[false,false,false],confirmed:false}}
+function newSheet(){return {name:'',org:'',mobile:'',invoice:'',email:'',...caseContact,samples:[newSample()],delivery:1,temp:3,transport:'',biosafety:'',viability:'',storage:'',storageNotes:'',consumption:'',risk:'',remainder:'',policyAccepted:[false,false,false],confirmed:false}}
 let data=newSheet(), stage=0, furthest=0, review=false, openSample=0, page=0, currentId=sheetId();
 let records=[];
 if(!live)try{
@@ -738,7 +746,7 @@ document.querySelector('#records').addEventListener('change',async e=>{
  }else drawArchive();
 });
 async function send(body){
- const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const response=await fetch(sheetEndpoint(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
  const result=await response.json();
  if(!response.ok)throw new Error(result.error||'ذخیره انجام نشد.');
  if(body.action==='delete'){records=records.filter(record=>record.id!==body.id);return}
@@ -747,9 +755,13 @@ async function send(body){
 }
 async function loadArchive(){
  try{
-  const response=await fetch(endpoint+(referralsOnly?'?mode=referrals':''),{cache:'no-store'});
+  const response=await fetch(sheetEndpoint(referralsOnly),{cache:'no-store'});
   const result=await response.json();
   if(!response.ok)throw new Error(result.error||'خواندن پرونده‌ها انجام نشد.');
+  if(scopedProject&&result.contact){
+   caseContact=result.contact;
+   if(currentRevision===0)Object.assign(data,caseContact);
+  }
   canCreate=result.canCreate===true;
   canEdit=result.canEdit===true;
   canRefer=result.canRefer===true;

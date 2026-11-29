@@ -1,3 +1,5 @@
+import {motherProject} from '../../../../lib/laboratory-mother';
+import {invoiceKey} from '../../../../lib/laboratory-case-policy';
 import {workflowMember} from '../../../../lib/workflow-core';
 import {memberResponsibility} from '../../../../lib/organizational-logins';
 import { z } from "zod";
@@ -150,20 +152,37 @@ async function resolveDestination(value: string) {
   return null;
 }
 
+const projectCondition = "(?='' OR COALESCE(json_extract(sheet,'$.projectId'),'')=?)";
+async function caseContext(user: any, request: Request) {
+  const projectId = new URL(request.url).searchParams.get("project") || "";
+  if (!projectId) return {projectId, contact: null, readonly: false};
+  const project = await motherProject(user, projectId);
+  const m = project.details.mother;
+  return {
+    projectId, readonly: !!m.archived || project.status === "done",
+    contact: user.laboratory ? null : {
+      name: String(m.customer?.name || ""), mobile: String(m.customer?.phone || ""),
+      email: String(m.customer?.email || ""), org: String(m.customer?.organization || ""),
+      invoice: String(m.invoice_number || ""),
+    },
+  };
+}
+
 export async function GET(request: Request) {
   try {
     const accessInfo = await access();
     if (!accessInfo) return forbidden();
     const { user, isOwner, all, canCreate } = accessInfo;
+    const {projectId, contact, readonly} = await caseContext(user, request);
     const referralsOnly = new URL(request.url).searchParams.get("mode") === "referrals" || !canCreate;
     const store = db();
     const rows = user.laboratory
-      ? await store.prepare(`SELECT ${fields} FROM researcher_sample_sheets WHERE deleted_at IS NULL AND assigned_lab_id=?`).bind(user.laboratoryId).all<RecordRow>()
-      : await store.prepare(`SELECT ${fields} FROM researcher_sample_sheets WHERE deleted_at IS NULL AND
+      ? await store.prepare(`SELECT ${fields} FROM researcher_sample_sheets WHERE deleted_at IS NULL AND assigned_lab_id=? AND ${projectCondition}`).bind(user.laboratoryId,projectId,projectId).all<RecordRow>()
+      : await store.prepare(`SELECT ${fields} FROM researcher_sample_sheets WHERE deleted_at IS NULL AND ${projectCondition} AND
           ((assigned_to<>'' AND assigned_to=?) OR
            (?=1 AND destination IN (?, 'انبار')) OR
            (?=0 AND (created_by=? OR ?=1)))`)
-        .bind(user.email, all ? 1 : 0, warehouse, referralsOnly ? 1 : 0, user.email, all ? 1 : 0).all<RecordRow>();
+        .bind(projectId, projectId, user.email, all ? 1 : 0, warehouse, referralsOnly ? 1 : 0, user.email, all ? 1 : 0).all<RecordRow>();
     const [labs, staff] = all && !referralsOnly
       ? await Promise.all([store.prepare(activeLabs + " ORDER BY name").all<Target>(),
         store.prepare(indexedStaff + " ORDER BY m.name").all<Target>()])
@@ -174,16 +193,17 @@ export async function GET(request: Request) {
     }));
     return json({
       records: rows.results.map((row) => publicRecord(row, !!user.laboratory)),
-      canCreate: canCreate && !referralsOnly, canEdit: isOwner && !referralsOnly,
-      canRefer: all && !referralsOnly,
+      contact, canCreate: canCreate && !referralsOnly && !readonly, canEdit: isOwner && !referralsOnly && !readonly,
+      canRefer: all && !referralsOnly && !readonly,
       destinations: [
         { group: "انبار", key: "warehouse", name: warehouse },
         ...labs.results.map((lab) => ({ group: "آزمایشگاه‌ها", key: `lab:${lab.id}`, name: lab.name })),
         ...staffDestinations.filter(destination => destination !== null),
       ],
     });
-  } catch {
-    return json({ error: "خواندن پرونده‌ها انجام نشد." }, 500);
+  } catch (error) {
+    const status = (error as {status?:number}).status;
+    return json({ error: status ? (error as Error).message : "خواندن پرونده‌ها انجام نشد." }, status || 500);
   }
 }
 
@@ -194,6 +214,8 @@ export async function POST(request: Request) {
     if (!accessInfo) return forbidden();
     const { user, isOwner, all, canCreate } = accessInfo;
     if (!canCreate) return forbidden();
+    const {projectId, contact, readonly} = await caseContext(user, request);
+    if (readonly) return json({error:"پرونده بسته یا بایگانی است."},409);
     const raw = await request.text();
     if (raw.length > 1000000) return json({ error: "حجم اطلاعات برگه بیش از حد مجاز است." }, 413);
     let body: unknown;
@@ -205,17 +227,20 @@ export async function POST(request: Request) {
     const store = db();
     if ((value.action === "delete" || value.action === "save" && value.revision > 0) && !isOwner) return forbidden();
     if (value.action === "destination" && !all) return forbidden();
-    const scope = [value.id, value.revision] as const;
+    const scope = [value.id, value.revision, projectId, projectId] as const;
+    if (value.action === "save" && contact && invoiceKey(value.sheet.invoice) !== invoiceKey(contact.invoice)) {
+      return json({error:"شماره فاکتور باید متعلق به همین پرونده باشد."},400);
+    }
     let result;
     if (value.action === "delete" || value.action === "destination") {
       const target = value.action === "destination" ? await resolveDestination(value.destination) : null;
       if (value.action === "destination" && !target) return json({ error: "مقصد ارجاع فعال و معتبر نیست." }, 400);
       const mutation = target
         ? store.prepare(
-          "UPDATE researcher_sample_sheets SET destination=?, assigned_to=?, assigned_lab_id=?, updated_at=?, revision=revision+1 WHERE id=? AND revision=? AND deleted_at IS NULL",
+          `UPDATE researcher_sample_sheets SET destination=?, assigned_to=?, assigned_lab_id=?, updated_at=?, revision=revision+1 WHERE id=? AND revision=? AND deleted_at IS NULL AND ${projectCondition}`,
         ).bind(target.label, target.person, target.lab, updatedAt, ...scope)
         : store.prepare(
-          "UPDATE researcher_sample_sheets SET deleted_at=?, updated_at=?, revision=revision+1 WHERE id=? AND revision=? AND deleted_at IS NULL",
+          `UPDATE researcher_sample_sheets SET deleted_at=?, updated_at=?, revision=revision+1 WHERE id=? AND revision=? AND deleted_at IS NULL AND ${projectCondition}`,
         ).bind(updatedAt, updatedAt, ...scope);
       [result] = await store.batch([mutation,
         store.prepare("INSERT INTO staff_events(id,record_id,actor,action,body,created_at) SELECT ?,?,?,?,?,? WHERE changes()=1")
@@ -224,8 +249,20 @@ export async function POST(request: Request) {
       if (value.action === "delete") return result.meta.changes
         ? json({ ok: true }) : json({ error: "برگه پیدا نشد یا تغییر کرده است." }, 409);
     } else {
+      let linkedProject=projectId;
+      if(!linkedProject&&value.revision>0){
+        const prior=await store.prepare("SELECT sheet FROM researcher_sample_sheets WHERE id=? AND deleted_at IS NULL").bind(value.id).first<{sheet:string}>();
+        linkedProject=prior?String(JSON.parse(prior.sheet).projectId||""):"";
+        if(linkedProject){
+          const linked=new URL(request.url);
+          linked.searchParams.set("project",linkedProject);
+          const oldCase=await caseContext(user,new Request(linked));
+          if(oldCase.readonly||invoiceKey(value.sheet.invoice)!==invoiceKey(oldCase.contact?.invoice))return json({error:"تغییر ارتباط برگه با پرونده مجاز نیست."},409);
+        }
+      }
       const signedSheet = JSON.stringify({
         ...value.sheet,
+        ...(linkedProject ? {projectId:linkedProject} : {}),
         acceptanceVersion: 1,
         acceptanceSignedAt: updatedAt,
         acceptanceSignedBy: user.email,
@@ -233,12 +270,12 @@ export async function POST(request: Request) {
       result = value.revision === 0
         ? await store.prepare("INSERT OR IGNORE INTO researcher_sample_sheets (id, created_by, sheet, updated_at) VALUES (?, ?, ?, ?)")
           .bind(value.id, user.email, signedSheet, updatedAt).run()
-        : await store.prepare("UPDATE researcher_sample_sheets SET sheet=?, updated_at=?, revision=revision+1 WHERE id=? AND revision=? AND deleted_at IS NULL")
+        : await store.prepare(`UPDATE researcher_sample_sheets SET sheet=?, updated_at=?, revision=revision+1 WHERE id=? AND revision=? AND deleted_at IS NULL AND ${projectCondition}`)
           .bind(signedSheet, updatedAt, ...scope).run();
     }
     const row = await store.prepare(
-      `SELECT ${fields} FROM researcher_sample_sheets WHERE id=? AND deleted_at IS NULL AND (created_by=? OR ?=1)`,
-    ).bind(value.id, user.email, all ? 1 : 0).first<RecordRow>();
+      `SELECT ${fields} FROM researcher_sample_sheets WHERE id=? AND deleted_at IS NULL AND (created_by=? OR ?=1) AND ${projectCondition}`,
+    ).bind(value.id, user.email, all ? 1 : 0, projectId, projectId).first<RecordRow>();
     if (!row) return json({ error: "برگه در دسترس نیست." }, 404);
     if (!result.meta.changes) {
       if (value.action === "save" && value.revision === 0 && JSON.stringify(sheet.safeParse(JSON.parse(row.sheet)).data) === JSON.stringify(value.sheet)) {
@@ -247,7 +284,8 @@ export async function POST(request: Request) {
       return json({ error: "برگه تغییر کرده است. آن را دوباره از فهرست باز کنید." }, 409);
     }
     return json({ record: publicRecord(row) });
-  } catch {
-    return json({ error: "ذخیرهٔ برگه انجام نشد." }, 500);
+  } catch (error) {
+    const status = (error as {status?:number}).status;
+    return json({ error: status ? (error as Error).message : "ذخیرهٔ برگه انجام نشد." }, status || 500);
   }
 }
