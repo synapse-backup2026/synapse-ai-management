@@ -2,15 +2,32 @@ import {json} from '../../../../lib/staff-server';
 import {OWNER} from '../../../../lib/staff-policy';
 import {validTicketEntry} from '../../../../lib/ticket-support-policy';
 import {submitSupportTicket} from '../../../../lib/ticket-support-submit';
-import {publicSupportLimit,publicSupportRecord,supportPublicBody,supportUuid,verifyPublicSupport} from '../../../../lib/public-support';
+import {publicSupportLimit,publicSupportRecord,requireSupportBridge,supportPublicBody,supportUuid,verifyPublicSupport} from '../../../../lib/public-support';
 import {maxSupportDescriptionWords,supportDescriptionWordCount} from '../../../../lib/support-description';
 import {normalizeIranPhone} from '../../../../lib/unified-intake-routing';
 
+import {intakeTopic,unifiedIntakeCategories} from '../../../../lib/unified-intake-taxonomy';
+
 export const dynamic='force-dynamic';
+
+export async function GET(req:Request){
+ try{
+  requireSupportBridge(req);
+  const categories=unifiedIntakeCategories.map(({id,group,title,topics})=>{
+   const labels=topics.map(topic=>topic.title);
+   if(!labels.includes('سایر موارد')&&intakeTopic(id,'سایر موارد'))labels.push('سایر موارد');
+   return {id,group,title,topics:labels};
+  });
+  return Response.json({categories},{headers:{'Cache-Control':'no-store'}});
+ }catch(error){
+  const failure=error as {status?:number;message?:string};
+  return json({error:failure.status?failure.message:'خواندن دسته‌بندی ممکن نشد.'},failure.status||500);
+ }
+}
 
 export async function POST(req:Request){
  try{
-  const body=await supportPublicBody(req);
+  const {body,hostname}=await supportPublicBody(req);
   if(body?.action==='track'){
    const code=String(body.code||'').trim();
    if(!supportUuid.test(code))return json({error:'کد پیگیری معتبر نیست.'},400);
@@ -32,7 +49,7 @@ export async function POST(req:Request){
   if(form!==undefined){
    return json({error:'این فرم فعلاً فعال نیست.'},400);
   }
-  await verifyPublicSupport(body.turnstileToken);
+  await verifyPublicSupport(body.turnstileToken,hostname);
   await publicSupportLimit('submit',normalizeIranPhone(entry.phone),8);
   return Response.json(await submitSupportTicket({email:OWNER,manager:true,name:'مرکز پشتیبانی پژوهشگر'},entry,true),{headers:{'Cache-Control':'no-store'}});
  }catch(error){

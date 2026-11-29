@@ -1,0 +1,98 @@
+--- a/lib/public-support.ts
++++ b/lib/public-support.ts
+@@ -1,3 +1,4 @@
++import {timingSafeEqual} from 'node:crypto';
+ import {check,limitedText} from './integration-store';
+ import {requestOrigin} from './request-origin';
+ import {digest,rateAllowed} from './staff-auth';
+@@ -11,18 +12,32 @@
+  return SYNAPSE_SUPPORT_PUBLIC==='1'&&SYNAPSE_SUPPORT_TURNSTILE_SECRET&&SYNAPSE_PUBLIC_ORIGIN&&SYNAPSE_SUPPORT_TURNSTILE_KEY||'';
+ }
+ 
++const bridgeOrigins=new Set(['https://synaptome.ir','https://www.synaptome.ir']);
++
++export function requireSupportBridge(req:Request){
++ const origin=process.env.SYNAPSE_SUPPORT_BRIDGE_ORIGIN||'';
++ const secret=process.env.SYNAPSE_SUPPORT_BRIDGE_TOKEN||'';
++ const supplied=req.headers.get('x-synapse-bridge')||'';
++ check(publicSupportSiteKey()&&bridgeOrigins.has(origin)&&/^[a-f0-9]{64}$/.test(secret),'اتصال فرم وردپرس فعال نیست.',503);
++ check(req.headers.get('origin')===origin&&/^[a-f0-9]{64}$/.test(supplied)&&
++  timingSafeEqual(Buffer.from(supplied),Buffer.from(secret)),'درخواست نامعتبر است.',403);
++ return new URL(origin).hostname;
++}
++
+ export function requirePublicSupport(req:Request){
+  check(publicSupportSiteKey(),'ثبت عمومی هنوز فعال نشده است.',503);
++ if(req.headers.has('x-synapse-bridge'))return requireSupportBridge(req);
+  check(req.headers.get('origin')===requestOrigin(req),'درخواست نامعتبر است.',403);
++ return new URL(process.env.SYNAPSE_PUBLIC_ORIGIN!).hostname;
+ }
+ 
+ export async function supportPublicBody(req:Request){
+- requirePublicSupport(req);
++ const hostname=requirePublicSupport(req);
+  const raw=await limitedText(req,128*1024);
+- try{return JSON.parse(raw)}catch{check(false,'فرمت درخواست معتبر نیست.',400);}
++ try{return {body:JSON.parse(raw),hostname}}catch{throw Object.assign(new Error('فرمت درخواست معتبر نیست.'),{status:400});}
+ }
+ 
+-export async function verifyPublicSupport(token:unknown){
++export async function verifyPublicSupport(token:unknown,hostname:string){
+  check(typeof token==='string'&&token.length>0&&token.length<=2048,'بررسی امنیتی را کامل کنید.',400);
+  const response=await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',{
+   method:'POST',
+@@ -31,7 +46,7 @@
+  }).catch(()=>null);
+  check(response?.ok,'سرویس بررسی امنیتی در دسترس نیست.',503);
+  const result=await response!.json() as {success?:boolean;hostname?:string;action?:string};
+- check(result.success===true&&result.action===publicSupportAction&&result.hostname===new URL(process.env.SYNAPSE_PUBLIC_ORIGIN!).hostname,'بررسی امنیتی معتبر نیست. دوباره تلاش کنید.',400);
++ check(result.success===true&&result.action===publicSupportAction&&result.hostname===hostname,'بررسی امنیتی معتبر نیست. دوباره تلاش کنید.',400);
+ }
+ 
+ export async function publicSupportLimit(scope:string,key:string,max:number){
+--- a/app/api/ticket-support/public/route.ts
++++ b/app/api/ticket-support/public/route.ts
+@@ -2,15 +2,32 @@
+ import {OWNER} from '../../../../lib/staff-policy';
+ import {validTicketEntry} from '../../../../lib/ticket-support-policy';
+ import {submitSupportTicket} from '../../../../lib/ticket-support-submit';
+-import {publicSupportLimit,publicSupportRecord,supportPublicBody,supportUuid,verifyPublicSupport} from '../../../../lib/public-support';
++import {publicSupportLimit,publicSupportRecord,requireSupportBridge,supportPublicBody,supportUuid,verifyPublicSupport} from '../../../../lib/public-support';
+ import {maxSupportDescriptionWords,supportDescriptionWordCount} from '../../../../lib/support-description';
+ import {normalizeIranPhone} from '../../../../lib/unified-intake-routing';
+ 
++import {intakeTopic,unifiedIntakeCategories} from '../../../../lib/unified-intake-taxonomy';
++
+ export const dynamic='force-dynamic';
+ 
++export async function GET(req:Request){
++ try{
++  requireSupportBridge(req);
++  const categories=unifiedIntakeCategories.map(({id,group,title,topics})=>{
++   const labels=topics.map(topic=>topic.title);
++   if(!labels.includes('سایر موارد')&&intakeTopic(id,'سایر موارد'))labels.push('سایر موارد');
++   return {id,group,title,topics:labels};
++  });
++  return Response.json({categories},{headers:{'Cache-Control':'no-store'}});
++ }catch(error){
++  const failure=error as {status?:number;message?:string};
++  return json({error:failure.status?failure.message:'خواندن دسته‌بندی ممکن نشد.'},failure.status||500);
++ }
++}
++
+ export async function POST(req:Request){
+  try{
+-  const body=await supportPublicBody(req);
++  const {body,hostname}=await supportPublicBody(req);
+   if(body?.action==='track'){
+    const code=String(body.code||'').trim();
+    if(!supportUuid.test(code))return json({error:'کد پیگیری معتبر نیست.'},400);
+@@ -32,7 +49,7 @@
+   if(form!==undefined){
+    return json({error:'این فرم فعلاً فعال نیست.'},400);
+   }
+-  await verifyPublicSupport(body.turnstileToken);
++  await verifyPublicSupport(body.turnstileToken,hostname);
+   await publicSupportLimit('submit',normalizeIranPhone(entry.phone),8);
+   return Response.json(await submitSupportTicket({email:OWNER,manager:true,name:'مرکز پشتیبانی پژوهشگر'},entry,true),{headers:{'Cache-Control':'no-store'}});
+  }catch(error){

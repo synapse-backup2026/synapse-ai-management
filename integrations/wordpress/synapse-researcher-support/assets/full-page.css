@@ -1,0 +1,5 @@
+html{background:#f8f9fc}body.synapse-support-page{margin:0;min-height:100dvh;color:#172641;font:14px/1.65 SynapseVazirmatn,Tahoma,sans-serif}
+.synapse-support-navigation{margin-inline:auto;max-width:1200px;box-sizing:border-box;padding:10px 16px 0}
+.synapse-support-navigation a{color:#154878;text-decoration:none}
+.synapse-support-navigation a:hover,.synapse-support-navigation a:focus-visible{text-decoration:underline}
+.synapse-support-page [data-synapse-support]{min-height:calc(100dvh - 33px)}
