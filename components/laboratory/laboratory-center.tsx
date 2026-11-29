@@ -290,7 +290,8 @@ const sampleLocations=['یخچال','فریزر'].flatMap(label=>Array.from({len
 function CaseSampleBoard({project,record,items,data,resources,send,sendMother}:any){
  const active=items.filter((row:any)=>!record.archived_entities?.some((entry:any)=>entry.kind==='item'&&entry.id===row.id));
  const [itemId,setItemId]=useState('');
- const item=active.find((row:any)=>row.id===itemId)||active[0];
+ const [adding,setAdding]=useState(false);
+ const item=adding?undefined:active.find((row:any)=>row.id===itemId)||active[0];
  const user=data.user;
  const [place,setPlace]=useState(user.laboratory_id||'institute');
  const [lab,setLab]=useState('');
@@ -301,7 +302,7 @@ function CaseSampleBoard({project,record,items,data,resources,send,sendMother}:a
  const locationName=(id:string)=>id==='institute'?'پذیرش':data.resources.laboratories.find((entry:any)=>entry.id===id)?.name||id;
  const labs=[...new Set<string>(item?.destinations||[])];
  const intakeLabs=[...new Set<string>(data.jobs.filter((job:any)=>job.project_id===project.id).map((job:any)=>job.laboratory_id).filter(Boolean))];
- const labOptions=item?labs:intakeLabs;
+ const labOptions=item?(coordinator?[...new Set([...labs,...intakeLabs])]:labs):intakeLabs;
  const labId=labOptions.includes(lab)?lab:labOptions[0];
  const selectedPlace=place==='institute'||labs.includes(place)?place:(user.laboratory_id||'institute');
  const saved=item?.storage_by_location?.[selectedPlace];
@@ -309,7 +310,7 @@ function CaseSampleBoard({project,record,items,data,resources,send,sendMother}:a
  const canStore=!!item&&!locked&&(coordinator||user.laboratory||canIntake&&selectedPlace==='institute');
  const units=item?compatibleSampleUnits(item.unit):sampleUnits;
  const movements=[
-  {id:'intake',title:'تحویل از محقق به پذیرش',events:['intake'],actions:canIntake&&!item&&project.can_edit&&labId?['intake']:[]},
+  {id:'intake',title:'تحویل از محقق به پذیرش',events:['intake'],actions:canIntake&&!item&&project.can_edit?['intake']:[]},
   {id:'out',title:'تحویل پذیرش به آزمایشگاه',events:['send','receive'],actions:!locked&&item&&labId?[
    ...(coordinator&&item.stock?.institute>0?['send']:[]),...((coordinator||user.laboratory)&&item.pending?.[labId]>0?['receive']:[])]:[]},
   {id:'back',title:'عودت آزمایشگاه به پذیرش',events:['return_send','return_receive'],actions:!locked&&item&&labId?[
@@ -320,8 +321,9 @@ function CaseSampleBoard({project,record,items,data,resources,send,sendMother}:a
   const stage=actions.length===1?actions[0]:body.stage;
   const details={...body,stage,at:caseHandoverTimestamp(body.date,body.clock),quantity:Number(body.quantity),discrepancy:body.discrepancy==='on'};
   if(stage==='intake'){
-   const result=await sendMother({...details,action:'mother_item_add',name:body.sample_code,item_type:'sample',destinations:[labId]});
+   const result=await sendMother({...details,action:'mother_item_add',name:body.sample_code,item_type:'sample',destinations:labId?[labId]:[]});
    setItemId(result.id);
+   setAdding(false);
    return;
   }
   const institute=['send','return_receive','return_to_researcher'].includes(stage);
@@ -333,6 +335,8 @@ function CaseSampleBoard({project,record,items,data,resources,send,sendMother}:a
  return <section className={styles.caseModule}>
   <h3>مدیریت نمونه‌ها | فاکتور {record.invoice_number||'—'}</h3>
   <p className="hint">ثبت گردش و محل نمونه. شرایط نگهداری نیازمند تأیید مسئول آزمایشگاه است.</p>
+  {canIntake&&project.can_edit&&active.length>0&&<button type="button" className="secondary" onClick={()=>{setAdding(!adding);setLab('');setPlace('institute');setEditEvent('');}}>{adding?'بازگشت به نمونه‌های ثبت‌شده':'ثبت نمونه جدید'}</button>}
+  {!item&&movements[0].actions.length>0&&<p className="hint">کد نمونه را وارد کنید و ردیف «تحویل از محقق به پذیرش» را ثبت کنید. پس از ثبت دریافت، انتخاب دما و محل نگهداری فعال می‌شود.</p>}
   <div className={styles.sampleControls}>
    {item?<Select label="کد / شناسه نمونه" options={active.map((row:any)=>({id:row.id,title:row.name+' · '+row.id}))} blank={false} value={item.id} onChange={(e:any)=>{setItemId(e.target.value);setLab('');setEditEvent('');}}/>:<Field label="کد / شناسه نمونه" name="sample_code" form="case-intake-row" maxLength={180} required disabled={!movements[0].actions.length}/>}
    <Form compact button="ذخیره محل و دما" disabled={!canStore} key={itemId+selectedPlace+String(saved?.at)} send={(body:any)=>{
@@ -372,6 +376,7 @@ function CaseSampleBoard({project,record,items,data,resources,send,sendMother}:a
       {(row.actions.includes('receive')||row.actions.includes('return_receive'))&&<label><input type="checkbox" name="discrepancy"/>ثبت مغایرت</label>}
      </div>}
     </Form>
+    {!enabled&&row.id!=='intake'&&<p className="hint">{!item?'پس از ثبت دریافت نمونه فعال می‌شود.':!labId&&row.id!=='researcher'?'پس از صدور سفارش آزمایشگاه و انتخاب مقصد فعال می‌شود.':'این مرحله اکنون با موجودی، گردش یا دسترسی فعلی قابل ثبت نیست.'}</p>}
     {intakeLink&&<a className="secondary" href={'/sample-intake?'+new URLSearchParams({id:record.id,mode:'staff'})}>ثبت محموله یا دریافت</a>}
     {events.length>0&&<details className={styles.custodyHistory}><summary>سوابق این مرحله ({fa(events.length)})</summary>{events.map((event:any)=>{
      const reception=event.location==='institute'&&['intake','return_receive','return_to_researcher'].includes(event.stage);
