@@ -117,3 +117,19 @@
 
 /* Preserve shared toolbar geometry, avatar, live actions and search. */
 .unified-workspace .unified-topbar{background:linear-gradient(110deg,#f9fbff,#edf4fc);border-bottom:1px solid #d9e5f4;box-shadow:0 3px 12px #1b3e690a}.unified-workspace .home-search{background:#fff;border-color:#c8d9ed;border-radius:11px;box-shadow:0 2px 6px #2147770b}.unified-workspace .home-toolbar-icon,.unified-workspace .work-notifications>.icon-button{border-radius:10px;box-shadow:0 2px 5px #2147770b}.unified-workspace .home-toolbar-profile{border-radius:11px;box-shadow:none}
+
+.unified-workspace .unified-topbar,.unified-workspace.reference-work-route .unified-topbar{
+ background:#113865 linear-gradient(100deg,#113e6ecc,#10345dcc 38%,#123c72bd 75%,#0b2b51e8) center/cover!important;
+ background-image:linear-gradient(100deg,#113e6ecc,#10345dcc 38%,#123c72bd 75%,#0b2b51e8),url('/brand/synapse-neural-header.svg')!important;
+ color:#fff;border-bottom-color:#3974ad;min-height:68px;
+}
+.unified-workspace .unified-topbar .workspace-header-logo{display:flex;align-items:center;gap:7px;color:#fff!important;letter-spacing:.5px;font-size:16px;white-space:nowrap}
+.workspace-header-logo img{width:34px;height:34px;border-radius:8px;object-fit:cover}
+.unified-topbar .wrd-institute-identity{display:grid;gap:3px;padding-inline-start:11px;border-inline-start:1px solid #95b8da62;line-height:1.18}
+.unified-topbar .wrd-institute-identity strong{font-size:13px;color:white;white-space:nowrap}
+.unified-topbar .wrd-institute-identity small{font:10px Arial;color:#d1e9fa;direction:ltr}
+.unified-workspace .unified-topbar .home-search{max-width:none}
+.unified-workspace .unified-topbar .home-toolbar-profile{background:#ffffff15;border-color:#c4dff35e}
+.unified-workspace .unified-topbar .home-toolbar-profile b,.unified-workspace:not(.home-route) .unified-topbar .home-toolbar-profile b{color:#fff}
+.unified-workspace .unified-topbar .home-toolbar-profile small{color:#d1e9fa}
+@media(max-width:900px){.unified-topbar .wrd-institute-identity{display:none}}
