@@ -1,7 +1,7 @@
 'use client';
 
 import {useEffect,useState} from 'react';
-import {Clock3,Cloud,CloudFog,CloudLightning,CloudRain,CloudSnow,Sun} from 'lucide-react';
+import {Bell,FileText,Clock3,Cloud,CloudFog,CloudLightning,CloudRain,CloudSnow,Sun} from 'lucide-react';
 import styles from './synapse-dashboard.module.css';
 
 const clock = new Intl.DateTimeFormat('fa-IR',{timeZone:'Asia/Tehran',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
@@ -25,7 +25,7 @@ function weather(code:number) {
 
 const number = new Intl.NumberFormat('fa-IR',{maximumFractionDigits:0});
 
-export default function DashboardSidebar() {
+export default function DashboardSidebar({closeMenu}:{closeMenu:()=>void}) {
  const [now,setNow]=useState<Date|null>(null);
  const [forecast,setForecast]=useState<{date:string;min:number;max:number;code:number}|null>(null);
  const day=now&&tehranDay.format(now);
@@ -64,5 +64,7 @@ export default function DashboardSidebar() {
     {today?<span className={styles.degrees}><bdi dir="ltr" aria-label={`بیشینه ${number.format(today.max)} درجه`}>↑ {number.format(today.max)}°</bdi><bdi dir="ltr" aria-label={`کمینه ${number.format(today.min)} درجه`}>↓ {number.format(today.min)}°</bdi></span>:<span aria-label="در دسترس نیست">—</span>}
    </small>
   </div>
+  <a className={styles.newsLink} href="/#dashboard-notices" onClick={closeMenu}><Bell size={16} aria-hidden="true"/>اخبارهای مهم</a>
+  <a className={styles.noticeLink} href="/#dashboard-management" onClick={closeMenu}><FileText size={16} aria-hidden="true"/>ابلاغ‌های ریاست پژوهشکده</a>
  </section>;
 }
