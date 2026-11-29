@@ -38,13 +38,13 @@ export default function PersonalHome({u,d,message}:{u:any,d:any,message:string[]
    <div className="home-v2-secondary">
     <section className="home-v2-panel home-v2-next"><div className="home-v2-section-title"><h2><span className="home-v2-icon blue"><CalendarDays size={23}/></span>برنامه بعدی</h2></div>{nextPlan?<a href={href(nextPlan)} className="home-v2-note blue"><span className="home-v2-icon blue"><CalendarClock size={25}/></span><div><b>{nextPlan.title}</b><small><Clock3 size={13}/>{date(nextPlan.scheduledDate||nextPlan.due)}{nextPlan.startTime?' · '+nextPlan.startTime+(nextPlan.endTime?' تا '+nextPlan.endTime:''):''}</small>{nextPlan.unit&&<small>{nextPlan.unit}</small>}</div><ChevronLeft size={17}/></a>:<Empty>برنامهٔ دیگری در پیش ندارید.<a href="/staff?view=plans">مشاهده تقویم<ArrowLeft size={14}/></a></Empty>}</section>
     <section id="dashboard-notices" className="home-v2-panel home-v2-notice">
-     <div className="home-v2-section-title"><h2><span className="home-v2-icon orange"><Bell size={23}/></span>اعلان‌های مهم</h2></div>
+     <div className="home-v2-section-title"><h2><span className="home-v2-icon orange"><Bell size={23}/></span>اخبارهای مهم</h2></div>
      {notices.length?<div className={styles.feed}>{notices.map((notice:any)=><a key={notice.id} href={href({id:notice.record_id})} className="home-v2-note purple"><div><b>{notice.body}</b><small>{new Intl.DateTimeFormat('fa-IR',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Tehran'}).format(new Date(notice.created_at))}</small></div><ChevronLeft size={17}/></a>)}</div>:<Empty>اعلان خوانده‌نشده‌ای برای شما وجود ندارد.</Empty>}
     </section>
-    {hasAccess(u,'mail')&&<section id="dashboard-management" className="home-v2-panel">
-     <div className="home-v2-section-title"><h2><span className="home-v2-icon blue"><Mail size={22}/></span>ابلاغ‌های رئیس پژوهشکده</h2><a href="/work/mail">مکاتبات داخلی<ChevronLeft size={15}/></a></div>
+    <section id="dashboard-management" className="home-v2-panel">
+     <div className="home-v2-section-title"><h2><span className="home-v2-icon blue"><Mail size={22}/></span>ابلاغ‌های ریاست پژوهشکده</h2>{hasAccess(u,'mail')&&<a href="/work/mail">مکاتبات داخلی<ChevronLeft size={15}/></a>}</div>
      {management.length?<div className={styles.feed}>{management.map((record:any)=><a key={record.id} href={'/work/mail?id='+encodeURIComponent(record.id)} className="home-v2-note blue"><div><b>{record.title}</b></div><ChevronLeft size={17}/></a>)}</div>:<Empty>پیامی از رئیس پژوهشکده برای شما ثبت نشده است.</Empty>}
-    </section>}
+    </section>
    </div>
   </div>
  </main>
