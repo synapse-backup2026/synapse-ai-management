@@ -14,3 +14,5 @@
 .footer p{margin:0;font-size:.9rem}
 .account{display:flex;justify-content:space-between;align-items:center;margin-block:.7rem}
 @media(prefers-reduced-motion:reduce){.logo{animation:none}}
+
+.payBanner,.payClub{width:100%;margin-block:1rem}.payBanner img,.payClub img{display:block;width:100%;height:auto;border-radius:.75rem}.payClub{background:#10283b;color:#fff;border-radius:1rem;padding:clamp(.8rem,2vw,1.5rem)}.payClub h2,.payClub p{margin:.4rem 0 .8rem}.payClub>div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.6rem}.payClub p{color:#deebf5;text-align:center;margin:1rem 0 0}@media(max-width:850px){.payClub>div{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:520px){.payClub>div{grid-template-columns:repeat(2,minmax(0,1fr))}}
