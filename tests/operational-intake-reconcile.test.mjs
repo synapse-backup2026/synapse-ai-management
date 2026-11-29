@@ -21,8 +21,9 @@ test('shared authorized intake form handles outbound and visits without replacin
  assert.match(form,/پاسخ پشتیبان \/ اقدام یا قول داده‌شده/);
 });
 test('daily operations hide manager bulk UI but ticket desk retains authorized group control',()=>{
- assert.match(app,/tickets&&data\.manualAssignment&&<details/);
- assert.match(app,/tickets&&assignable\(item\)&&<input type="checkbox"/);
+ assert.match(app,/const assignable=\(item:any\)=>\(data\.manualAssignment\|\|\(!u\.laboratory&&item\.assignee===u\.email\)\)&&canUseOpsCategory\(u,item\)&&mayReadRequestSource\(u,item\)/);
+ assert.match(app,/tickets&&\(checked\.length>0\|\|bulkResults\.length>0\)&&<details/);
+ assert.match(app,/tickets&&assignable\(item\)\)&&<input type="checkbox"/);
  assert.match(app,/ticket-bulk-panel/);
 });
 test('operations topic filter matches recorded newline line, escaped, with legacy subtype',()=>{

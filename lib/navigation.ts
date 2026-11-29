@@ -71,6 +71,7 @@ export function resolveWorkspaceRoute(path:string,query:URLSearchParams,user:any
  // A domain / new-case link must win over its parent list.
  const exact=matches.sort((a,b)=>new URL(b.href,'https://synapse.local').searchParams.size-new URL(a.href,'https://synapse.local').searchParams.size)[0];
  if(exact)return exact;
+ if(path==='/operations'&&query.get('view')==='dispatch')return {label:'مدیریت و پیگیری درخواست‌ها',group:'management',groupTitle:'مدیریت و راهبری پژوهشکده',href:'/operations?view=dispatch'};
  const alias=routeAliases[path];
  if(alias)return registry.find(route=>route.href===alias);
  if(path==='/staff'&&query.get('view')==='cases')return {label:'پرونده‌های ارجاع‌شده',group:'work',groupTitle:'کارتابل و برنامه‌ریزی',href:'/staff?view=cases'};
