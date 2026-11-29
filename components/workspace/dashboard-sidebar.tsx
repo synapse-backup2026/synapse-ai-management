@@ -4,8 +4,8 @@ import {useEffect,useState} from 'react';
 import {Bell,FileText,Clock3,Cloud,CloudFog,CloudLightning,CloudRain,CloudSnow,Sun} from 'lucide-react';
 import styles from './synapse-dashboard.module.css';
 
-const clock = new Intl.DateTimeFormat('fa-IR',{timeZone:'Asia/Tehran',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
-const calendar = new Intl.DateTimeFormat('fa-IR',{timeZone:'Asia/Tehran',calendar:'persian',weekday:'long',day:'numeric',month:'long',year:'numeric'});
+const clock = new Intl.DateTimeFormat('fa-IR',{timeZone:'Asia/Dubai',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+const calendar = new Intl.DateTimeFormat('fa-IR',{timeZone:'Asia/Dubai',calendar:'persian',weekday:'long',day:'numeric',month:'long',year:'numeric'});
 
 const tehranDay = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit'});
 function formatDate(now:Date) {
@@ -55,7 +55,7 @@ export default function DashboardSidebar({closeMenu}:{closeMenu:()=>void}) {
  const condition=today?weather(today.code):null;
  return <section className={styles.sidebar} aria-label="اطلاعات روز پژوهشکده">
   <div className={styles.clock}>
-   <span><Clock3 size={16}/> به وقت تهران</span>
+   <span><Clock3 size={16}/> به وقت امارات</span>
    <time dateTime={now?.toISOString()} dir="ltr">{now?clock.format(now):'––:––:––'}</time>
    <small>{now?formatDate(now):' '}</small>
    <small className={styles.weather} data-tone={condition?.tone}>
