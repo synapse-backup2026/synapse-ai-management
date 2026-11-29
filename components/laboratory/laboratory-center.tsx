@@ -238,7 +238,7 @@ function CaseDetail({data,selected,send,openCase,close,setModal,refresh,initialT
  async function sendMother(body:any){
   const response=await fetch('/api/lab-operations?view=mother',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,id:p.id,revision:p.revision})});
   const result:any=await response.json();
-  if(!response.ok)throw Error(result.error);
+  if(!response.ok)throw Error(result.error||'پیوست ذخیره نشد.');
   await refresh();await openCase(p.id);
   return result;
  }
@@ -311,6 +311,7 @@ function CaseSampleBoard({project,record,items,data,resources,send,sendMother}:a
  const selectedPlace=place==='institute'||labs.includes(place)?place:(user.laboratory_id||'institute');
  const saved=item?.storage_by_location?.[selectedPlace];
  const remainder=item?.remainder_by_location?.[selectedPlace];
+ const enteringStorage=!item&&canIntake&&project.can_edit;
  const canStore=!!item&&!locked&&(coordinator||user.laboratory||canIntake&&selectedPlace==='institute');
  const units=item?compatibleSampleUnits(item.unit):sampleUnits;
  const movements=[
@@ -325,7 +326,9 @@ function CaseSampleBoard({project,record,items,data,resources,send,sendMother}:a
   const stage=actions.length===1?actions[0]:body.stage;
   const details={...body,stage,at:caseHandoverTimestamp(body.date,body.clock),quantity:Number(body.quantity),discrepancy:body.discrepancy==='on'};
   if(stage==='intake'){
-   const result=await sendMother({...details,action:'mother_item_add',name:body.sample_code,item_type:'sample',destinations:labId?[labId]:[]});
+   const initialStorage=body.storage_mode||body.equipment||body.storage||body.temperature?storagePayload(body):undefined;
+   if(initialStorage&&(!body.storage_mode||!body.equipment))throw Error('برای ثبت محل نگهداری، دما و محل را انتخاب کنید.');
+   const result=await sendMother({...details,initial_storage:initialStorage,action:'mother_item_add',name:body.sample_code,item_type:'sample',destinations:labId?[labId]:[]});
    setItemId(result.id);
    setAdding(false);
    return;
@@ -334,31 +337,33 @@ function CaseSampleBoard({project,record,items,data,resources,send,sendMother}:a
   await send({...details,action:'sample_move',item_id:item.id,location:institute?'institute':labId,
    destination:stage==='send'?labId:stage==='return_send'?'institute':''});
  };
+ function storagePayload(body:any){
+  const temperatures:Record<string,string>={'۲۵ درجه سانتی‌گراد':'25','۴ درجه سانتی‌گراد':'4','منفی ۲۰ درجه سانتی‌گراد':'-20','منفی ۸۰ درجه سانتی‌گراد':'-80','منفی ۱۰۶ درجه سانتی‌گراد':'-106'};
+  return {storage_mode:body.storage_mode,equipment:body.equipment,storage:[body.equipment,body.storage].filter(Boolean).join(' · '),temperature:body.temperature||temperatures[body.storage_mode]||''};
+ }
+ const storageFields=(form?:string)=><>
+  <Select label="دمای نگهداری (ثبت اطلاعات)" name="storage_mode" options={[...storageTemperatures,...(saved?.mode&&!storageTemperatures.includes(saved.mode)?[saved.mode]:[])]} defaultValue={saved?.mode||''} required={!form} disabled={!form&&!canStore} form={form}/>
+  <Select label="محل نگهداری" name="equipment" options={[...sampleLocations,...(saved?.positions?.equipment&&!sampleLocations.includes(saved.positions.equipment)?[saved.positions.equipment]:[])]} defaultValue={saved?.positions?.equipment||''} required={!form} disabled={!form&&!canStore} form={form}/>
+  <Field label="شماره یا جزئیات محل" name="storage" placeholder="مثلاً کمد ۴۴، قفسه ۲" value={saved?.storage?.includes(' · ')?saved.storage.split(' · ').slice(1).join(' · '):saved?.storage!==saved?.positions?.equipment?saved?.storage:''} disabled={!form&&!canStore} maxLength={900} form={form}/>
+  <Field label="دمای دیگر (در صورت نیاز)" name="temperature" type="number" step="0.01" min="-273.15" max="500" value={saved&&!storageTemperatures.slice(1,6).includes(saved.mode)?saved.temperature:''} disabled={!form&&!canStore} form={form}/>
+ </>;
  const unitChoice=(label:string,initial?:string)=><Select label={label} name="unit" options={units} defaultValue={initial||''} required/>;
 
  return <section className={styles.caseModule}>
   <h3>مدیریت نمونه‌ها | فاکتور {record.invoice_number||'—'}</h3>
   <p className="hint">ثبت گردش و محل نمونه. شرایط نگهداری نیازمند تأیید مسئول آزمایشگاه است.</p>
   {canIntake&&project.can_edit&&active.length>0&&<button type="button" className="secondary" onClick={()=>{setAdding(!adding);setLab('');setPlace('institute');setEditEvent('');}}>{adding?'بازگشت به نمونه‌های ثبت‌شده':'ثبت نمونه جدید'}</button>}
-  {!item&&movements[0].actions.length>0&&<p className="hint">کد نمونه را وارد کنید و ردیف «تحویل از محقق به پذیرش» را ثبت کنید. پس از ثبت دریافت، انتخاب دما و محل نگهداری فعال می‌شود.</p>}
+  {!item&&movements[0].actions.length>0&&<p className="hint">کد نمونه را وارد کنید و ردیف «تحویل از محقق به پذیرش» را ثبت کنید. دما و محل نگهداری را هم می‌توانید همراه همان دریافت ثبت کنید.</p>}
   <div className={styles.sampleControls}>
    {item?<Select label="کد / شناسه نمونه" options={active.map((row:any)=>({id:row.id,title:row.name+' · '+row.id}))} blank={false} value={item.id} onChange={(e:any)=>{setItemId(e.target.value);setLab('');setEditEvent('');}}/>:<Field label="کد / شناسه نمونه" name="sample_code" form="case-intake-row" maxLength={180} required disabled={!movements[0].actions.length}/>}
-   <Form compact button="ذخیره محل و دما" disabled={!canStore} key={itemId+selectedPlace+String(saved?.at)} send={(body:any)=>{
-    const temperatures:Record<string,string>={'۲۵ درجه سانتی‌گراد':'25','۴ درجه سانتی‌گراد':'4','منفی ۲۰ درجه سانتی‌گراد':'-20','منفی ۸۰ درجه سانتی‌گراد':'-80','منفی ۱۰۶ درجه سانتی‌گراد':'-106'};
-    return send({...body,action:'sample_storage',item_id:item.id,location:selectedPlace,storage:[body.equipment,body.storage].filter(Boolean).join(' · '),temperature:body.temperature||temperatures[body.storage_mode]||''});
-   }}>
-    <Select label="دمای نگهداری (ثبت اطلاعات)" name="storage_mode" options={[...storageTemperatures,...(saved?.mode&&!storageTemperatures.includes(saved.mode)?[saved.mode]:[])]} defaultValue={saved?.mode||''} required disabled={!canStore}/>
-    <Select label="محل نگهداری" name="equipment" options={[...sampleLocations,...(saved?.positions?.equipment&&!sampleLocations.includes(saved.positions.equipment)?[saved.positions.equipment]:[])]} defaultValue={saved?.positions?.equipment||''} required disabled={!canStore}/>
-    <Field label="شماره یا جزئیات محل" name="storage" placeholder="مثلاً کمد ۴۴، قفسه ۳" value={saved?.storage?.includes(' · ')?saved.storage.split(' · ').slice(1).join(' · '):saved?.storage!==saved?.positions?.equipment?saved?.storage:''} disabled={!canStore} maxLength={900}/>
-    <Field label="دمای دیگر (در صورت نیاز)" name="temperature" type="number" step="0.01" min="-273.15" max="500" value={saved&&!storageTemperatures.slice(1,6).includes(saved.mode)?saved.temperature:''} disabled={!canStore}/>
-   </Form>
+   {enteringStorage?<div className={styles.storageDraft}>{storageFields('case-intake-row')}</div>:<Form compact button="ذخیره محل و دما" disabled={!canStore} key={itemId+selectedPlace+String(saved?.at)} send={(body:any)=>send({...storagePayload(body),key:body.key,action:'sample_storage',item_id:item.id,location:selectedPlace})}>{storageFields()}</Form>}
   </div>
   <div className={styles.sampleTools}>
    {item&&(user.laboratory?labs.length>1:labs.length>0)&&<Select label="موقعیت ثبت نگهداری و باقی‌مانده" options={(user.laboratory?labs:['institute',...labs]).map(id=>({id,title:locationName(id)}))} blank={false} value={selectedPlace} onChange={(e:any)=>setPlace(e.target.value)}/>}
    {labOptions.length>1&&<Select label="آزمایشگاه گردش" options={labOptions.map(id=>({id,title:locationName(id)}))} blank={false} value={labId} onChange={(e:any)=>setLab(e.target.value)}/>}
   </div>
   <h4>گردش تحویل و عودت نمونه</h4>
-  <div className={styles.custodyHead} aria-hidden="true">{['مرحله','نام تحویل‌دهنده','نام تحویل‌گیرنده','تاریخ و ساعت','مقدار'].map(label=><span key={label}>{label}</span>)}</div>
+  <div className={styles.custodyHead} aria-hidden="true">{['مرحله','نام تحویل‌دهنده','نام تحویل‌گیرنده','تاریخ و ساعت','مقدار و واحد','وضعیت تحویل'].map(label=><span key={label}>{label}</span>)}</div>
   <div className={styles.custodyRows}>{movements.map(row=>{
    const events=(item?.events||[]).filter((event:any)=>row.events.includes(event.stage)).slice().reverse();
    const enabled=row.actions.length>0;
@@ -374,9 +379,10 @@ function CaseSampleBoard({project,record,items,data,resources,send,sendMother}:a
       <Field label="مقدار" name="quantity" type="number" step="0.001" min="0.001" required disabled={!enabled}/>
       <Select label="انتخاب واحد" name="unit" options={units} required disabled={!enabled}/>
      </div>
-     {enabled&&<div className={styles.custodyExtras}>
+     <Field label="وضعیت تحویل" name="condition" required maxLength={2000} disabled={!enabled}/>
+     {enabled&&(row.actions.length>1||row.actions.includes('receive')||row.actions.includes('return_receive'))&&<div className={styles.custodyExtras}>
       {row.actions.length>1&&<Select label="عملیات" name="stage" options={row.actions.map(id=>({id,title:handoverLabels[id]}))} required/>}
-      <Field label="وضعیت تحویل" name="condition" required maxLength={2000}/>
+
       {(row.actions.includes('receive')||row.actions.includes('return_receive'))&&<label><input type="checkbox" name="discrepancy"/>ثبت مغایرت</label>}
      </div>}
     </Form>
@@ -410,7 +416,7 @@ const resultAccept='.pdf,.doc,.docx,.xls,.xlsx,.xlsm,.csv,.tsv,.txt,.png,.jpg,.j
 function CaseResultAttachment({project,section,title,refresh}:any){
  const kind=section?'result_attachment':'result_letterhead';
  const files=(project.documents||[]).filter((file:any)=>file.kind===kind&&(!section||file.section===section)&&file.can_download);
- const canAttach=project.can_edit&&!project.archived;
+ const canAttach=project.can_edit&&!project.archived&&project.status!=='done';
  if(!canAttach&&!files.length)return null;
  async function upload(body:any){
   const form=new FormData();
@@ -442,7 +448,7 @@ function CaseFinance({project,resources,send,refresh}:any){
  const verified=typeof f?.verified_rial==='number'?f.verified_rial:0;
  const canManage=!!resources.can_finance&&project.status!=='done'&&!project.archived;
  const amount=(value:number|null)=>value===null?'—':fa(value)+' ریال';
- const reported=project.payments||[];
+ const reported=(project.payments||[]).filter((p:any)=>p.status!=='void');
  const transactions=f?.receipts||[];
  const linkedProofs=new Set(transactions.map((payment:any)=>payment.file_id).filter(Boolean));
  const docs=project.documents||[];
@@ -478,14 +484,14 @@ function CaseFinance({project,resources,send,refresh}:any){
    <Field label="مبلغ کل فاکتور (ریال)" name="amount" type="number" value={total??''} required min={1} max={900000000000000}/>
   </Form></div>}
   <h4>سوابق پرداخت و اسناد مالی</h4>
-  <div className={styles.caseSingleLine}><Table heads={['مشتری','شماره فاکتور','شرح پرداخت','تاریخ واریز','مبلغ واریز (ریال)','وضعیت','سند پرداخت']} rows={[
-   ...transactions.map((payment:any,index:number)=>[project.customer?.name,project.invoice_number,payment.description||paymentLabel(index),day(payment.at?.slice(0,10)),fa(payment.amount_rial),({verified:'تأییدشده',reported:'اعلام‌شده',void:'باطل‌شده'} as Record<string,string>)[payment.status]||payment.status,proofLink(payment.file_id)]),
+  <div className={styles.caseSingleLine}><Table heads={['مشتری','شماره فاکتور','شرح پرداخت','تاریخ واریز','مبلغ واریز (ریال)','وضعیت','سند پرداخت',...(resources.manager?['مدیریت']:[])]} rows={[
+   ...transactions.map((payment:any,index:number)=>[project.customer?.name,project.invoice_number,payment.description||paymentLabel(index),day(payment.at?.slice(0,10)),fa(payment.amount_rial),({verified:'تأییدشده',reported:'اعلام‌شده',void:'باطل‌شده'} as Record<string,string>)[payment.status]||payment.status,proofLink(payment.file_id),...(resources.manager?['—']:[])]),
    ...reported.flatMap((payment:any,index:number)=>{
     const proofs=docs.filter((doc:any)=>doc.payment_id===payment.id);
     if(proofs.some((doc:any)=>linkedProofs.has(doc.id)))return [];
     const file=proofs[0];
     return [[project.customer?.name,project.invoice_number,payment.notes||paymentLabel(index),day(payment.paid_at),fa(payment.amount*10),payment.status==='needs_correction'?'نیازمند اصلاح':'ثبت اولیه برای تطبیق',
-     file?proofLink(file.id):canManage?<details><summary>افزودن سند</summary><Form button="ذخیره سند" send={async (body:any)=>{await upload(payment.id,body.file,project.revision);await refresh();}}><Field label="فیش یا سند پرداخت" name="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" required/></Form></details>:'—']];
+     file?proofLink(file.id):canManage?<details><summary>افزودن سند</summary><Form button="ذخیره سند" send={async (body:any)=>{await upload(payment.id,body.file,project.revision);await refresh();}}><Field label="فیش یا سند پرداخت" name="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" required/></Form></details>:'—',...(resources.manager?[canManage&&!proofs.length?<Form compact button="ابطال واریز" send={(body:any)=>{if(window.confirm('این اعلام واریز از مانده پرونده کنار گذاشته شود؟'))return send({...body,action:'mother_payment_void',payment_id:payment.id})}}/>: '—']:[])]];
    }),
   ]}/></div>
   {canManage&&<details className={styles.caseInline}><summary>ثبت واریز جدید</summary><Form button="ثبت واریز" resetOnSuccess send={async (body:any)=>{
