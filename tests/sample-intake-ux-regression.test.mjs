@@ -26,7 +26,9 @@ test('real sample records are derived from authorized mother-case snapshots',()=
 });
 test('samples have a direct link to existing approved custody tab without new endpoint',()=>{
  assert.match(stats,/caseTab=samples/);
- assert.match(cases,/initialTab=\{initialQuery\.caseTab==='samples'\?2:0\}/);
+ assert.match(cases,/\[caseDetailTab,setCaseDetailTab\]=useState\(initialQuery\.caseTab==='samples'\?3:0\)/);
+ assert.match(cases,/initialTab=\{caseDetailTab\}/);
+ assert.match(cases,/\{tab===3&&<CaseSampleBoard/);
 });
 test('responsive layout and account toolbar still expose existing profile and actions',()=>{
  assert.match(formCss,/workspaceGrid/);
