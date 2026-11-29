@@ -39,8 +39,8 @@ export function ResearcherPortal({siteKey,enabled}:{siteKey:string;enabled:boole
   finally{setBusy(false);setToken('');setVersion(v=>v+1);}
  }
  return <main ref={root} dir="rtl" className={styles.portal}>
-  <div className={styles.ribbon}><bdi>SYNAPSE PAY</bdi><span>پرداخت مرحله‌ای برای سفارش‌های واجد شرایط</span></div>
-  {access?<><div className={styles.account}><bdi>{access.email}</bdi><button type="button" onClick={()=>{setAccess(undefined);setChallenge('');setCode('');}}>خروج</button></div><ResearcherSupportWizard publicSiteKey={siteKey} session={access.session} verifiedEmail={access.email}/></>:
+  {access?<ResearcherSupportWizard publicSiteKey={siteKey} session={access.session} verifiedEmail={access.email} onPublicLogout={()=>{setAccess(undefined);setChallenge('');setCode('');}}/>:<>
+   <div className={styles.ribbon}><bdi>SYNAPSE PAY</bdi><span>پرداخت مرحله‌ای برای سفارش‌های واجد شرایط</span></div>
    <section className={styles.login}>
     <strong dir="ltr" className={styles.logo}>SYNAPSE</strong>
     <h1>مرکز علمی پشتیبانی</h1>
@@ -51,7 +51,7 @@ export function ResearcherPortal({siteKey,enabled}:{siteKey:string;enabled:boole
      {challenge&&<button type="button" className={styles.back} disabled={busy} onClick={()=>{setChallenge('');setCode('');setError('');}}>تغییر ایمیل یا ارسال دوباره</button>}
      {error&&<p role="alert">{error}</p>}
     </form>:<p role="status">ورود ایمیلی پشتیبانی هنوز فعال نشده است.</p>}
-   </section>}
-  <footer className={styles.footer}><bdi>SYNAPSE PAY</bdi><p>برای اطلاع از امکان پرداخت در چند مرحله، هنگام ثبت درخواست از پشتیبانی بپرسید.</p></footer>
+   </section>
+  <footer className={styles.footer}><bdi>SYNAPSE PAY</bdi><p>برای اطلاع از امکان پرداخت در چند مرحله، هنگام ثبت درخواست از پشتیبانی بپرسید.</p></footer></>}
  </main>;
 }
