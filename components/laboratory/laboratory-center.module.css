@@ -244,11 +244,9 @@
 .registeredCases .casePills{flex-wrap:wrap}
 .registeredCases .casePills span,.registeredCases .caseBadge{white-space:normal}
 .caseTabs button,.resultCards>div{min-width:0;overflow-wrap:anywhere}
-.handoverGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:8px}
-.handoverGrid>section,.sampleBalance{min-width:0;border:1px solid #d7e3ef;border-radius:9px;padding:9px}
-.handoverGrid h5,.sampleBalance h4{margin:0 0 6px;color:#294965}
-.handoverGrid p,.sampleBalance p{margin:4px 0}
-.handoverGrid .grid{grid-template-columns:minmax(0,1fr)}
+.sampleBalance{min-width:0;border:1px solid #d7e3ef;border-radius:9px;padding:9px}
+.sampleBalance h4{margin:0 0 6px;color:#294965}
+.sampleBalance p{margin:4px 0}
 .handoverEvent+.handoverEvent{border-top:1px solid #e7edf4;margin-top:7px;padding-top:7px}
 .sampleBalance{margin-top:10px}
 .sampleBalance .caseBrief{margin:5px 0}
@@ -280,3 +278,39 @@
 .caseListPage .caseCalendar :global(.v3-calendar-grid) small{line-height:1}
 .caseListPage :global(.lab-case-advanced summary){line-height:1.4}
 .registeredCases :global(.archive-list-toolbar){margin:4px 0;padding:4px 7px}
+
+.sampleControls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,4fr);gap:10px;margin-bottom:8px}
+.sampleControls>label{display:grid;align-content:start;gap:7px}
+.sampleControls>label :is(input,select){width:100%;min-height:36px}
+.compactCaseForm{min-width:0;margin:0}
+.compactCaseForm>fieldset{margin:0}
+.sampleControls .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.custodyHead,.custodyRows .grid{display:grid;grid-template-columns:minmax(120px,1fr) repeat(2,minmax(105px,1fr)) minmax(165px,1.4fr) minmax(125px,1fr);gap:9px;align-items:end}
+.custodyHead{padding:8px 10px;background:#e8eff6;color:#324f6e;font-size:12px}
+.custodyRows>section{border:1px solid #d7e3ef;border-radius:8px;padding:8px 10px;margin-top:6px}
+.custodyRows .grid>b{align-self:center;font-size:13px}
+.custodyDate,.custodyQuantity{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;align-items:end}
+.custodyDate{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+.custodyDate :global(.persian-date){min-width:0}
+.custodyExtras{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.custodyHistory{margin-top:5px;font-size:12px}
+.custodyHistory p{margin:4px 0}
+.custodyRows fieldset>button:disabled,.sampleControls fieldset>button:disabled{display:none}
+.sampleBalance .grid{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
+.sampleBalance .grid>label{grid-column:auto}
+.sampleBalance textarea{min-height:40px}
+.caseAttachment{min-width:0;margin-block:6px;font-size:12px;overflow-wrap:anywhere}
+.caseAttachment summary{cursor:pointer}
+.caseAttachment .grid{grid-template-columns:1fr}
+.caseAttachment ul{margin:5px 0;padding-inline-start:16px}
+@media(max-width:950px){
+ .sampleControls{grid-template-columns:1fr}
+ .sampleControls .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .custodyHead{display:none}
+ .custodyRows .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .custodyRows .grid>b,.custodyExtras{grid-column:1/-1}
+}
+@media(max-width:520px){
+ .custodyRows .grid,.sampleBalance .grid{grid-template-columns:1fr}
+ .sampleControls .grid{grid-template-columns:1fr}
+}
