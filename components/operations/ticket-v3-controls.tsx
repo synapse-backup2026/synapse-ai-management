@@ -44,11 +44,11 @@ const researchAreas=[
 type AreaProps={
  role:string;category:string;topic:string;group:string;query:string;source:string;status:string;sort:string;statuses:Record<string,string>;
  onCategory:(v:string)=>void;onTopic:(v:string)=>void;onQuery:(v:string)=>void;onSource:(v:string)=>void;
- onStatus:(v:string)=>void;onSort:(v:string)=>void;
+ onStatus:(v:string)=>void;onSort:(v:string)=>void;onSearch:()=>void;
  onArea:(categories:string[],group:string)=>void;
 };
 
-export function ResponsibilityArea({role,category,topic,group,query,source,status,sort,statuses,onStatus,onSort,onCategory,onTopic,onQuery,onSource,onArea}:AreaProps){
+export function ResponsibilityArea({role,category,topic,group,query,source,status,sort,statuses,onStatus,onSort,onCategory,onTopic,onQuery,onSource,onArea,onSearch}:AreaProps){
  const [expanded,setExpanded]=useState(false);
  const label=intakeResponsibleRoles.find(r=>r.id===role)?.label;
  const categories=responsibilityCategories(label?role:'director');
@@ -57,7 +57,7 @@ export function ResponsibilityArea({role,category,topic,group,query,source,statu
  const count=categories.reduce((n,c)=>n+responsibilityTopics(label?role:'director',c).length,0);
  return <section className="v3-responsibility" dir="rtl">
   <header className="v3-role-header"><h3><Layers size={15}/> {label?'حوزه مسئولیت '+label:role==='unclassified'?'نیازمند تعیین حوزه':'حوزه مسئولیت سازمانی'}</h3>
-   <label className="v3-role-search"><Search size={14}/><input aria-label="جستجوی تیکت‌ها" placeholder="نام محقق، شماره فاکتور، موبایل، آدرس ایمیل" value={query} onChange={e=>onQuery(e.target.value)}/></label>
+   <form className="v3-search-band" role="search" onSubmit={e=>{e.preventDefault();onSearch()}}><label className="v3-role-search"><input aria-label="جستجوی تیکت‌ها" placeholder="نام محقق / شماره فاکتور / موبایل / آدرس ایمیل" value={query} onChange={e=>onQuery(e.target.value)}/></label><button type="submit" aria-label="جستجو"><Search size={20}/></button></form>
    {label&&<button type="button" className="v3-role-description" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}><Info size={14}/>{expanded?'بستن شرح مسئولیت‌ها':'مشاهده شرح کامل مسئولیت‌ها'}</button>}
   </header>
   {role==='senior_research'&&<div className="v3-topics">{researchAreas.map(({id,label,Icon,categories:ids})=><button key={id} type="button" aria-pressed={ids.length===1?category===ids[0]:group==='consultation'&&!category} onClick={()=>onArea(ids,ids.length>1?'consultation':'')}><Icon size={14}/>{label}</button>)}</div>}
