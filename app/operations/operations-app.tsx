@@ -7,7 +7,7 @@ import {TicketSupportCreate} from '../../components/operations/ticket-support-cr
 import {HeaderControls,ResearcherPreview,TicketListSkeleton,TicketError,TicketEmpty} from '../../components/operations/ticket-v3-states';
 import {ticketSourceLabel} from '../../lib/ticket-sources-mapping';
 import {ResearcherSupportWizard} from '../../components/support/ResearcherSupportWizard';
-import TicketDashboard from '../../components/operations/ticket-dashboard';
+import TicketDashboard,{TicketOverviewFrame} from '../../components/operations/ticket-dashboard';
 import {TicketCalendar,RoleSidebar,ResponsibilityArea} from '../../components/operations/ticket-v3-controls';
 import {receiptDateLabel,tehranDay} from '../../lib/operations-date-filter';
 import {UnifiedIntakeFilters} from '../../components/operations/unified-intake-filters';
@@ -115,9 +115,7 @@ export default function OperationsApp({initialData,initialFilters={}}:{initialDa
  const pageSize=tickets?ticketPageSize:50;
  const phoneHref=(value:string)=>{const number=String(value||'').replace(/[۰-۹]/g,c=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace(/[٠-٩]/g,c=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(c)));return /^[+\d\s()-]{3,80}$/.test(number)?'tel:'+number.replace(/[^+\d]/g,''):''};
  return <div className={"module-content ops-module"+(tickets?" ticket-v3":reception?" ops-reception":"")}><main>
-  <div className="page-heading"><div><div className="eyebrow">SYNAPSE / CUSTOMER OPERATIONS</div><h1>{heading}</h1></div><div className="heading-buttons">{canCall&&reception&&<span className="ops-call-state"><button className="ops-call-action" disabled aria-describedby="ops-phone-status"><Phone size={16}/>ثبت خودکار تماس</button><small id="ops-phone-status">پس از اتصال تلفن</small></span>}<button className={reception?"primary ops-reception-create":"primary"} onClick={()=>tickets?setModal('ticket-create'):create()}><Plus size={16}/>{tickets?'ثبت تیکت جدید':isVisit?'ثبت مراجعه حضوری':isOutbound?'ثبت ارتباط خروجی':'ثبت ارتباط ورودی'}</button></div></div>
-  {tickets&&<HeaderControls researcher={false} role={unifiedRole} onView={changeView} onRole={changeRole}/>}
-
+  {!tickets&&<div className="page-heading"><div><div className="eyebrow">SYNAPSE / CUSTOMER OPERATIONS</div><h1>{heading}</h1></div><div className="heading-buttons">{canCall&&reception&&<span className="ops-call-state"><button className="ops-call-action" disabled aria-describedby="ops-phone-status"><Phone size={16}/>ثبت خودکار تماس</button><small id="ops-phone-status">پس از اتصال تلفن</small></span>}<button className={reception?"primary ops-reception-create":"primary"} onClick={()=>tickets?setModal('ticket-create'):create()}><Plus size={16}/>{tickets?'ثبت تیکت جدید':isVisit?'ثبت مراجعه حضوری':isOutbound?'ثبت ارتباط خروجی':'ثبت ارتباط ورودی'}</button></div></div>}
   <div className={tickets?'v3-workdesk':'v3-passthrough'} dir="rtl"><div className={tickets?'v3-main':'v3-passthrough'}>
   {tickets&&false&&<div className="lab-crosslinks"><Link href="/operations?view=tickets">پیام‌های ورودی ←</Link><Link href="/operations?view=tickets&direction=outbound">سوابق پیام‌های خروجی ←</Link></div>}
   {!tickets&&source!=='incoming'&&!isVisit&&!history&&<div className="communication-channels">{communicationChannels.filter(c=>c.id!=='linkedin'&&(!tickets||c.id!=='phone')).map(c=>{const Icon:any={mail:Mail,phone:Phone,system:Monitor,message:MessageCircle,send:Send,blocks:Blocks,instagram:Camera,linkedin:()=> <b>in</b>}[c.icon];const pending=!['gmail','phone','manual'].includes(c.id);return <button key={c.id} className={channel===c.id?'selected':''} style={{'--channel-color':c.color} as any} onClick={()=>{setChannel(channel===c.id?'':c.id);setOffset(0)}}><Icon size={19}/><b>{c.name}</b><small>{pending?'ثبت دستی · اتصال خودکار ندارد':c.id==='gmail'?'سوابق Gmail':c.id==='phone'?'ثبت و پیگیری تماس':'ثبت در سامانه'}</small></button>})}</div>}
@@ -141,17 +139,17 @@ export default function OperationsApp({initialData,initialFilters={}}:{initialDa
   {category==='billing'&&<div className="notice"><ShieldCheck size={18}/><p>اعلام واریز یا برچسب Gmail به معنی تأیید بانکی نیست. صورت‌حساب بانک و حسابداری داخلی در دسترس عمومی نیستند.</p></div>}
 
 
-  {!tickets&&<div className="intake-active-filters" aria-label="فیلترهای فعال">{[[channel,communicationChannels.find(c=>c.id===channel)?.name,()=>setChannel('')],[category,data.categories.find((c:any)=>c.id===category)?.title,()=>{setCategory('');setSubtype('')}],[subtype,subtype,()=>setSubtype('')],[query,'جستجو: '+query,()=>setQuery('')],[status,statuses[status],()=>setStatus('')],[followup,followupLabels[followup],()=>setFollowup('')],[requestType,requestTypes[requestType],()=>setRequestType('')],[assignee,assignedRole(assignee),()=>setAssignee('')],[intakeState,intakeStates[intakeState],()=>setIntakeState('')]].filter(([value])=>!!value).map(([value,label,clear]:any)=><button type="button" className="secondary" key={String(value)+'-'+label} onClick={()=>{clear();setOffset(0)}}>{label} ×</button>)}</div>
-  }
-  <p className="hint" role="status" aria-live="polite">{loading?'در حال به‌روزرسانی فهرست…':followupLabels[followup]+' · '+fa(data.total)+' مورد'}</p>{error&&<div className="error-banner">{error}</div>}
-
-
-
-  {tickets&&<div className="v3-ticket-top">
+  {tickets&&<TicketOverviewFrame>
+   <div className="v3-overview-banner">
+    <div className="v3-overview-brand"><img src="/brand/synapse-ticket.webp" alt="SYNAPSE"/><h1>{heading}</h1></div>
+    <button className="primary" type="button" onClick={()=>setModal('ticket-create')}><Plus size={16}/>ثبت تیکت جدید</button>
+   </div>
+   <HeaderControls researcher={false} role={unifiedRole} onView={changeView} onRole={changeRole}/>
+   <div className="v3-ticket-top">
    <RoleSidebar selected={unifiedRole} counts={data.roleCounts??null} onSelect={changeRole}/>
    <div className="v3-ticket-top-main">
-  {tickets&&<div className="v3-overview"><TicketDashboard total={Number(data.ticketSummary?.all||0)} newCount={Number(data.ticketSummary?.new||0)} today={Number(data.ticketSummary?.today||0)} waiting={Number(data.ticketSummary?.waiting||0)} overdue={Number(data.ticketSummary?.overdue||0)} unassigned={Number(data.ticketSummary?.unassigned||0)} active={followup==='today'?'today':followup==='overdue'?'overdue':followup==='unassigned'?'unassigned':status==='waiting'?'waiting':status==='open'?'new':!followup&&!status?'all':''} onSelect={id=>{setFollowup(['today','overdue','unassigned'].includes(id)?id:'');setStatus(id==='waiting'?'waiting':id==='new'?'open':'');setOffset(0)}}/><TicketCalendar selected={datePreset==='today'?tehranDay():datePreset==='custom'&&dateFrom===dateTo?dateFrom:''} onDay={v=>{setDatePreset('custom');setDateFrom(v);setDateTo(v);setOffset(0)}} onAll={()=>{setDatePreset('all');setOffset(0)}}/></div>}
-  {tickets&&<ResponsibilityArea key={unifiedRole} role={unifiedRole} category={unifiedCategory} topic={unifiedTopic} group={unifiedGroup} query={query} source={ticketSourceFilter} status={status} sort={sortOrder} statuses={statuses}
+  <div className="v3-overview"><TicketDashboard total={Number(data.ticketSummary?.all||0)} newCount={Number(data.ticketSummary?.new||0)} today={Number(data.ticketSummary?.today||0)} waiting={Number(data.ticketSummary?.waiting||0)} overdue={Number(data.ticketSummary?.overdue||0)} unassigned={Number(data.ticketSummary?.unassigned||0)} active={followup==='today'?'today':followup==='overdue'?'overdue':followup==='unassigned'?'unassigned':status==='waiting'?'waiting':status==='open'?'new':!followup&&!status?'all':''} onSelect={id=>{setFollowup(['today','overdue','unassigned'].includes(id)?id:'');setStatus(id==='waiting'?'waiting':id==='new'?'open':'');setOffset(0)}}/><TicketCalendar selected={datePreset==='today'?tehranDay():datePreset==='custom'&&dateFrom===dateTo?dateFrom:''} onDay={v=>{setDatePreset('custom');setDateFrom(v);setDateTo(v);setOffset(0)}} onAll={()=>{setDatePreset('all');setOffset(0)}}/></div>
+  <ResponsibilityArea key={unifiedRole} role={unifiedRole} category={unifiedCategory} topic={unifiedTopic} group={unifiedGroup} query={query} source={ticketSourceFilter} status={status} sort={sortOrder} statuses={statuses}
    onStatus={value=>{setStatus(value);setFollowup('');setOffset(0)}} onSort={value=>{setSortOrder(value);setOffset(0)}}
    onCategory={id=>{setUnifiedCategory(id);setUnifiedGroup('');setUnifiedTopic('');setOffset(0)}}
    onTopic={title=>{setUnifiedTopic(title);setOffset(0)}}
@@ -161,11 +159,18 @@ export default function OperationsApp({initialData,initialFilters={}}:{initialDa
     const next=ids.length===1?(unifiedCategory===ids[0]?'':ids[0]):'';
     setUnifiedCategory(next);setUnifiedTopic('');
     setUnifiedGroup(next?'':!unifiedCategory&&unifiedGroup===group?'':group);setOffset(0);
-   }}/>}
+   }} onSearch={()=>void refresh()}/>
    </div>
-  </div>}
-  {tickets&&<div className="v3-list-heading"><h3>{unifiedRole==='unclassified'?'پیام‌های نیازمند تعیین حوزه':unifiedRole?'پیام‌های مرتبط با '+(intakeResponsibleRoles.find(r=>r.id===unifiedRole)?.label||'مسئولیت نامشخص'):'همه پیام‌های مرتبط'}</h3><label>تعداد در صفحه <select value={ticketPageSize} onChange={e=>{setTicketPageSize(Number(e.target.value));setOffset(0)}}><option value={5}>۵</option><option value={10}>۱۰</option></select></label></div>}
+  </div>
+  </TicketOverviewFrame>}
+  {!tickets&&<div className="intake-active-filters" aria-label="فیلترهای فعال">{[[channel,communicationChannels.find(c=>c.id===channel)?.name,()=>setChannel('')],[category,data.categories.find((c:any)=>c.id===category)?.title,()=>{setCategory('');setSubtype('')}],[subtype,subtype,()=>setSubtype('')],[query,'جستجو: '+query,()=>setQuery('')],[status,statuses[status],()=>setStatus('')],[followup,followupLabels[followup],()=>setFollowup('')],[requestType,requestTypes[requestType],()=>setRequestType('')],[assignee,assignedRole(assignee),()=>setAssignee('')],[intakeState,intakeStates[intakeState],()=>setIntakeState('')]].filter(([value])=>!!value).map(([value,label,clear]:any)=><button type="button" className="secondary" key={String(value)+'-'+label} onClick={()=>{clear();setOffset(0)}}>{label} ×</button>)}</div>
+  }
   {canDeleteData(u)&&<ArchiveSelection rows={data.items} picked={picked} setPicked={setPicked} archive={archiveOperation} after={refresh} disabled={loading||busy||!!error}/>}
+  <p className="hint" role="status" aria-live="polite">{loading?'در حال به‌روزرسانی فهرست…':followupLabels[followup]+' · '+fa(data.total)+' مورد'}</p>{error&&<div className="error-banner">{error}</div>}
+
+
+
+  {tickets&&<div className="v3-list-heading"><h3>{unifiedRole==='unclassified'?'پیام‌های نیازمند تعیین حوزه':unifiedRole?'پیام‌های مرتبط با '+(intakeResponsibleRoles.find(r=>r.id===unifiedRole)?.label||'مسئولیت نامشخص'):'همه پیام‌های مرتبط'}</h3><label>تعداد در صفحه <select value={ticketPageSize} onChange={e=>{setTicketPageSize(Number(e.target.value));setOffset(0)}}><option value={5}>۵</option><option value={10}>۱۰</option></select></label></div>}
   <section className="panel ops-list" aria-busy={loading}>{tickets&&data.items.length>0&&<div className="v3-ticket-table-head" aria-hidden="true"><span>منبع</span><span>تاریخ دریافت</span><span>موضوع و خلاصه</span><span>درخواست‌دهنده</span><span>مسئولیت و ارجاع</span><span>وضعیت</span><span>عملیات</span></div>}{tickets&&loading?<TicketListSkeleton size={ticketPageSize}/>:tickets&&error?<TicketError onRetry={()=>void refresh()}/>:data.items.length?data.items.map((item:any)=><div className={'ops-item-row'+(canDeleteData(u)?' ops-owner-archive-row':'')} key={item.id}>{(canDeleteData(u)||tickets&&assignable(item))&&<input type="checkbox" aria-label={'انتخاب '+item.title} disabled={busy||loading} checked={Object.hasOwn(picked,item.id)} onChange={e=>{setPicked(p=>{const n={...p};if(e.target.checked)n[item.id]=item.revision;else delete n[item.id];return n});setBulkResults([])}}/>}{tickets?<button className="ops-item v3-ticket-item" onClick={()=>open(item)}>
    <span className="v3-row-source">{ticketSourceLabel(item)||communicationChannels.find(c=>c.id===item.channel)?.name||sources[item.sourceType]}</span>
    <time className="v3-received">{receiptDateLabel(item)}</time>

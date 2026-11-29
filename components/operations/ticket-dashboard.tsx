@@ -1,4 +1,5 @@
 'use client';
+import {useEffect,useRef,type ReactNode} from 'react';
 import {Inbox,MailOpen,CalendarClock,Hourglass,ClockAlert,UserRoundX} from 'lucide-react';
 import './ticket-dashboard.css';
 type Kind='all'|'new'|'today'|'waiting'|'overdue'|'unassigned';
@@ -20,4 +21,22 @@ export default function TicketDashboard({total,newCount,today,waiting,overdue,un
    <strong>{Number(counts[id]||0).toLocaleString('fa-IR')}</strong>
   </button>)}</div>
  </section>;
+}
+
+export function TicketOverviewFrame({children}:{children:ReactNode}){
+ const frame=useRef<HTMLElement>(null);
+ useEffect(()=>{
+  const element=frame.current;
+  if(!element)return;
+  const resize=()=>{
+   const height=window.innerHeight-Math.max(0,element.getBoundingClientRect().top);
+   element.style.setProperty('--ticket-first-screen',element.clientWidth>=840?Math.max(0,Math.floor(height))+'px':'0px');
+  };
+  const observer=new ResizeObserver(resize);
+  observer.observe(element);
+  window.addEventListener('resize',resize);
+  resize();
+  return ()=>{observer.disconnect();window.removeEventListener('resize',resize);};
+ },[]);
+ return <section ref={frame} className="v3-first-screen" aria-label="نمای کلی تیکت و پشتیبانی">{children}</section>;
 }
