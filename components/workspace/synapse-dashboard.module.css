@@ -77,3 +77,11 @@
 .clock .weather[data-tone="sunny"] { color:#ffd479; }
 .clock .weather[data-tone="cloudy"] { color:#c2d9f3; }
 .clock .weather[data-tone="rainy"] { color:#81e1e3; }
+
+.clock .degrees { display:flex; gap:.25rem; margin-inline-start:auto; }
+.degrees bdi { border-radius:.3rem; padding-inline:.25rem; background:#ffd38e20; color:#ffdb9d; }
+.degrees bdi:last-child { background:#93e7ff20; color:#a0eaff; }
+
+:global(.unified-sidebar) .sidebar > .newsLink { background:#40386b; border-color:#957dca; color:#f6eeff; }
+:global(.unified-sidebar) .sidebar > .noticeLink { background:#154f50; border-color:#5caaa2; color:#e0fff9; }
+:global(.unified-sidebar) .sidebar > a:is(.newsLink,.noticeLink):hover { filter:brightness(1.18); }
