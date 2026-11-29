@@ -1,0 +1,6 @@
+import {check,stamp} from './integration-store';
+
+export function sampleStorageRecord(b:any,u:any) {
+ const modes=['دمای محیط','دمای اتاق','یخچال، محدوده مناسب ثبت‌شده','فریزر منفی ۲۰ درجه','فریزر منفی ۸۰ درجه','شرایط اختصاصی','سایر شرایط مستند','۲۵ درجه سانتی‌گراد','۴ درجه سانتی‌گراد','منفی ۲۰ درجه سانتی‌گراد','منفی ۸۰ درجه سانتی‌گراد','منفی ۱۰۶ درجه سانتی‌گراد','سایر'];check(!b.storage_mode||modes.includes(b.storage_mode),'شرایط نگهداری معتبر انتخاب شود.');for(const k of ['temperature','temperature_min','temperature_max'])check(b[k]===undefined||b[k]===''||Number.isFinite(Number(b[k]))&&Number(b[k])>=-273.15&&Number(b[k])<=500,'دمای ثبت‌شده باید عدد معتبر باشد.');check(b.temperature_min===undefined||b.temperature_min===''||b.temperature_max===undefined||b.temperature_max===''||Number(b.temperature_min)<=Number(b.temperature_max),'حداقل دما از حداکثر بیشتر است.');check(String(b.storage||'').trim(),'محل دقیق نگهداری لازم است.');
+ return {storage:String(b.storage||'').slice(0,1000),conditions:String(b.conditions||'').slice(0,2000),mode:b.storage_mode||'',temperature:String(b.temperature??''),temperature_min:String(b.temperature_min??''),temperature_max:String(b.temperature_max??''),positions:Object.fromEntries(['building','equipment','freezer','shelf','box','position'].map(k=>[k,String(b[k]||'').slice(0,180)])),by:u.email,at:stamp()};
+}
