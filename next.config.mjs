@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
-import type { NextConfig } from "next";
 
-const nextConfig: NextConfig = {
+/** @type {import("next").NextConfig} */
+const nextConfig = {
   serverExternalPackages: ["pg"],
   env: { SYNAPSE_STANDALONE_BUILD: "1" },
   webpack(config, { webpack }) {
