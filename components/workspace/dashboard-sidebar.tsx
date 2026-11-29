@@ -1,7 +1,7 @@
 'use client';
 
 import {useEffect,useState} from 'react';
-import {Bell,ChevronLeft,Clock3,FileText,Cloud,CloudFog,CloudLightning,CloudRain,CloudSnow,Sun} from 'lucide-react';
+import {Clock3,Cloud,CloudFog,CloudLightning,CloudRain,CloudSnow,Sun} from 'lucide-react';
 import styles from './synapse-dashboard.module.css';
 
 const clock = new Intl.DateTimeFormat('fa-IR',{timeZone:'Asia/Tehran',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
@@ -25,12 +25,12 @@ function weather(code:number) {
 
 const number = new Intl.NumberFormat('fa-IR',{maximumFractionDigits:0});
 
-export default function DashboardSidebar({showManagement,showDashboard,closeMenu}:{showManagement:boolean;showDashboard:boolean;closeMenu:()=>void}) {
+export default function DashboardSidebar() {
  const [now,setNow]=useState<Date|null>(null);
  const [forecast,setForecast]=useState<{date:string;min:number;max:number;code:number}|null>(null);
  const day=now&&tehranDay.format(now);
  useEffect(()=>{
-  if(!showDashboard||!day)return;
+  if(!day)return;
   const controller=new AbortController();
   const refresh=async()=>{
    try{
@@ -44,7 +44,7 @@ export default function DashboardSidebar({showManagement,showDashboard,closeMenu
   void refresh();
   const timer=window.setInterval(refresh,900000);
   return ()=>{controller.abort();window.clearInterval(timer)};
- },[day,showDashboard]);
+ },[day]);
  useEffect(()=>{
   const update=()=>setNow(new Date());
   update();
@@ -54,17 +54,15 @@ export default function DashboardSidebar({showManagement,showDashboard,closeMenu
  const today=forecast?.date===day?forecast:null;
  const condition=today?weather(today.code):null;
  return <section className={styles.sidebar} aria-label="اطلاعات روز پژوهشکده">
-  {showDashboard&&<div className={styles.clock}>
-   <span><Clock3 size={16}/> وقت تهران</span>
+  <div className={styles.clock}>
+   <span><Clock3 size={16}/> به وقت تهران</span>
    <time dateTime={now?.toISOString()} dir="ltr">{now?clock.format(now):'––:––:––'}</time>
    <small>{now?formatDate(now):' '}</small>
    <small className={styles.weather} data-tone={condition?.tone}>
     {condition&&<condition.Icon size={17} role="img" aria-label={condition.label}/>}
-    <span>دمای امروز</span>
-    {today?<bdi aria-label={`کمینه ${number.format(today.min)}، بیشینه ${number.format(today.max)} درجهٔ سانتی‌گراد`}>{number.format(today.min)}° / {number.format(today.max)}°</bdi>:<span aria-label="در دسترس نیست">—</span>}
+    <span>دمای هوا</span>
+    {today?<span className={styles.degrees}><bdi dir="ltr" aria-label={`بیشینه ${number.format(today.max)} درجه`}>↑ {number.format(today.max)}°</bdi><bdi dir="ltr" aria-label={`کمینه ${number.format(today.min)} درجه`}>↓ {number.format(today.min)}°</bdi></span>:<span aria-label="در دسترس نیست">—</span>}
    </small>
-  </div>}
-  {showDashboard&&<a href="/#dashboard-notices" onClick={closeMenu}><Bell size={17}/>اعلان‌های مهم<ChevronLeft size={15}/></a>}
-  {showManagement&&<a href="/#dashboard-management" onClick={closeMenu}><FileText size={17}/>ابلاغ‌های رئیس پژوهشکده<ChevronLeft size={15}/></a>}
+  </div>
  </section>;
 }
