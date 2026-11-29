@@ -2,9 +2,12 @@
 
 import {useEffect, useRef} from 'react';
 
-export default function ResearcherSampleFormFrame({referrals = false}: {referrals?: boolean}) {
+export default function ResearcherSampleFormFrame({referrals = false, projectId}: {referrals?: boolean; projectId?: string}) {
   const frame = useRef<HTMLIFrameElement>(null);
-  const src = referrals ? '/synapse-sample-form.html?mode=referrals' : '/synapse-sample-form.html';
+  const params = new URLSearchParams();
+  if (referrals) params.set('mode', 'referrals');
+  if (projectId) params.set('project', projectId);
+  const src = '/synapse-sample-form.html' + (params.size ? '?' + params : '');
 
   useEffect(() => {
     const element = frame.current;

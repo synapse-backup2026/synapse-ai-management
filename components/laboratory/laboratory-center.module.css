@@ -148,3 +148,47 @@
 .referrals li { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.45rem; padding:.5rem .65rem; background:#f0f6ff; border-radius:.5rem; overflow-wrap:anywhere; }
 .referrals small { display:block; margin-top:.25rem; color:#45617e; }
 .referrals summary { cursor:pointer; padding:.4rem 0; color:#215e9d; }
+
+.caseOverview{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,25%);gap:14px;margin-block:12px}
+.caseMetrics,.caseCalendar,.registeredCases,.caseModule{border:1px solid #d7e3ef;background:#fff;border-radius:15px;padding:14px;min-width:0}
+.caseMetrics{display:flex;flex-direction:column;justify-content:center;gap:10px}
+.caseMetrics>input{width:100%;min-height:38px}
+.caseCards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid #d7e3ef;border-radius:13px;overflow:hidden}
+.caseCards button{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:62px;padding:9px 12px;border:1px solid #e0e9f4;background:linear-gradient(#fcfdff,#f0f6fc);color:#2a4561;font:inherit;font-weight:700}
+.caseCards button[aria-pressed=true]{border-color:#5888bc;background:#e6f0fa}
+.caseCards strong{color:#2467ad;font-size:clamp(19px,2vw,28px)}
+.caseCards [data-stage=preparing] strong{color:#078f95}
+.caseCards [data-stage=running] strong{color:#1684cc}
+.caseCards [data-stage=paused] strong{color:#bc5151}
+.caseCards [data-stage=finishing] strong{color:#a57112}
+.caseCards [data-stage=completed] strong{color:#258263}
+.caseCalendar h2,.registeredCases h2{margin:0 0 7px;font-size:17px;color:#294965}
+.caseCalendar h2{color:#137281}
+.caseCalendar :global(.v3-calendar){border:0;padding:0;background:none}
+.caseCalendar :global(.v3-calendar header),.caseCalendar :global(.v3-calendar footer){display:flex;align-items:center;justify-content:space-between;gap:3px}
+.caseCalendar :global(.v3-calendar-grid){display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center;margin:5px 0}
+.caseCalendar button{border:1px solid transparent;border-radius:6px;min-height:25px;padding:1px;background:#edf3f9;color:#263e58}
+.caseCalendar button[data-has-records=true]{border-bottom:3px solid #119884}
+.caseCalendar button[aria-pressed=true]{border-color:#2673c5;background:#e0eeff}
+.registeredCases{margin-top:13px}
+.casePills{display:flex;flex-wrap:wrap;gap:4px}
+.casePills span,.caseBadge{display:inline-block;border:1px solid #d9e5f2;border-radius:999px;padding:2px 7px;background:#eff5fb;color:#385d78;line-height:1.4}
+.caseDialog{padding:0!important}
+.caseDialog>article{width:100%;max-width:none;height:100dvh;max-height:none;border-radius:0;background:#f4f7fa;padding:clamp(12px,1.7vw,25px)}
+.caseDialog>article h2{color:#26415a;font-size:clamp(16px,2vw,26px);line-height:1.45}
+.caseBrief{display:flex;flex-wrap:wrap;gap:8px 17px;margin:12px 0;padding:9px 12px;border:1px solid #d7e3ef;border-radius:9px;background:white}
+.caseBrief>div{display:flex;gap:5px;align-items:baseline}
+.caseBrief dt{color:#637b94}
+.caseBrief dd{margin:0;font-weight:700;color:#273f57}
+.caseTabs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-bottom:13px}
+.caseTabs button{--tone:#44668c;min-height:43px;padding:5px;border:1px solid color-mix(in srgb,var(--tone) 34%,white);border-bottom-width:4px;background:#fff;border-radius:8px;color:var(--tone);font:inherit;font-size:clamp(11px,1vw,14px);text-align:center}
+.caseTabs button:nth-child(2){--tone:#36798a}.caseTabs button:nth-child(3){--tone:#786597}.caseTabs button:nth-child(4){--tone:#906b31}.caseTabs button:nth-child(5){--tone:#426f9f}.caseTabs button:nth-child(6){--tone:#397e65}.caseTabs button:nth-child(7){--tone:#6b6387}
+.caseTabs button[aria-pressed=true]{border-color:var(--tone);background:color-mix(in srgb,var(--tone) 9%,white)}
+.financeCards,.resultCards{display:grid;gap:8px;margin:10px 0}
+.financeCards{grid-template-columns:repeat(4,minmax(0,1fr))}
+.resultCards{grid-template-columns:repeat(7,minmax(0,1fr))}
+.financeCards>div,.resultCards>div{min-width:0;padding:8px;border:1px solid #d7e3ef;border-radius:8px;background:#f3f8fc;display:flex;flex-direction:column;gap:5px}
+.resultCards>div{border-color:#c4dfd2;background:#f1f8f5;color:#28634d}
+.caseModule{margin-block:10px}
+@media(max-width:900px){.caseTabs,.resultCards{display:flex;overflow-x:auto}.caseTabs button,.resultCards>div{flex:0 0 140px}.financeCards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.caseOverview{grid-template-columns:1fr}.caseCards{grid-template-columns:repeat(2,minmax(0,1fr))}.caseCards button{min-height:48px}}

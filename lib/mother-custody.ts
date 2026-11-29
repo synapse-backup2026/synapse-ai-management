@@ -4,12 +4,29 @@ export const departmentAreas:Record<string,string>={'حیوانی':'مطالعا
 export function motherJob(j:any){try{return JSON.parse(j.notes||'{}').mother_project||''}catch{return ''}}
 export function custodyMovement(item:any,b:any,u:any){
  check(typeof b.key==='string'&&b.key.length>0&&b.key.length<=160,'شناسه درخواست پایدار لازم است.');const previous=(item.events||[]).find((e:any)=>e.key===b.key);if(previous){check(previous.quantity===b.quantity&&previous.stage===b.stage&&previous.location===b.location&&previous.destination===(b.destination||''),'شناسه تحویل به اطلاعات دیگری تعلق دارد.',409);return item;}
- check(['intake','send','receive','consume','dispose'].includes(b.stage)&&Number.isSafeInteger(b.quantity)&&b.quantity>0&&b.quantity<=100000,'مرحله و تعداد معتبر وارد شود.');
+ check(['intake','send','receive','consume','dispose','return_send','return_receive','return_to_researcher'].includes(b.stage)&&Number.isSafeInteger(b.quantity)&&b.quantity>0&&b.quantity<=100000,'مرحله و تعداد معتبر وارد شود.');
  check(typeof b.from==='string'&&b.from.trim()&&b.from.length<=180&&typeof b.to==='string'&&b.to.trim()&&b.to.length<=180&&typeof b.condition==='string'&&b.condition.trim()&&b.condition.length<=2000,'طرفین تحویل و شرایط لازم است.');const time=Date.parse(b.at);check(Number.isFinite(time)&&/(Z|[+-]\d\d:\d\d)$/.test(b.at)&&time<=Date.now()+300000&&(!(item.events||[]).some((e:any)=>e.stage!=='storage')||time>=Date.parse(item.events.filter((e:any)=>e.stage!=='storage').at(-1).at)),'تاریخ و ساعت تحویل معتبر نیست.');
  const stock={...(item.stock||{})},pending={...(item.pending||{})},issues={...(item.issues||{})},location=String(b.location||''),destination=String(b.destination||''),q=b.quantity;
  if(b.stage==='intake'){check(location==='institute','دریافت اولیه در پژوهشکده ثبت می‌شود.');stock.institute=(stock.institute||0)+q;}
  else if(b.stage==='send'){check(item.destinations.includes(destination)&&destination!==location&&(location==='institute'||item.destinations.includes(location)),'مقصد معتبر همین مورد انتخاب شود.');check((stock[location]||0)>=q,'موجودی کافی نیست.');stock[location]-=q;pending[destination]=(pending[destination]||0)+q;}
  else if(b.stage==='receive'){check(item.destinations.includes(location)&&(pending[location]||0)>=q,'تعداد در انتظار دریافت کافی نیست.');pending[location]-=q;stock[location]=(stock[location]||0)+q;issues[location]=b.discrepancy===true;}
+ else if(b.stage==='return_send'){
+  check(destination==='institute'&&item.destinations.includes(location),'عودت باید از آزمایشگاه همین نمونه به پذیرش باشد.');
+  check((stock[location]||0)>=q,'موجودی کافی نیست.');
+  stock[location]-=q;
+  pending.institute=(pending.institute||0)+q;
+ }
+ else if(b.stage==='return_receive'){
+  check(!u.laboratory&&location==='institute'&&(pending.institute||0)>=q,'مقدار در انتظار عودت به پذیرش کافی نیست.');
+  pending.institute-=q;
+  stock.institute=(stock.institute||0)+q;
+  issues.institute=b.discrepancy===true;
+ }
+ else if(b.stage==='return_to_researcher'){
+  check(!u.laboratory&&location==='institute'&&!issues.institute,'رفع مغایرت عودت پیش از تحویل لازم است.',409);
+  check((stock.institute||0)>=q,'موجودی پذیرش کافی نیست.');
+  stock.institute-=q;
+ }
  else if(b.stage==='dispose'){check(u.manager&&(location==='institute'||item.destinations.includes(location))&&typeof b.evidence_url==='string'&&/^https:\/\//.test(b.evidence_url)&&typeof b.reason==='string'&&b.reason.trim(),'امحای مستند فقط با مدیریت و مدرک معتبر است.',403);check((stock[location]||0)>=q,'موجودی کافی نیست.');stock[location]-=q;}
  else {check(item.destinations.includes(location)&&(stock[location]||0)>=q,'موجودی دریافت‌شده کافی نیست.');stock[location]-=q;}
  return {...item,stock,pending,issues,total:(item.total||0)+(b.stage==='intake'?q:0),storage:String(b.storage??item.storage??'').slice(0,1000),events:[...(item.events||[]),{key:b.key,stage:b.stage,quantity:q,location,destination,from:b.from.trim(),to:b.to.trim(),condition:b.condition.trim(),at:new Date(time).toISOString(),actor:u.email,...(b.stage==='dispose'?{evidence_url:b.evidence_url,reason:b.reason}:{}),notes:String(b.notes||'').slice(0,4000)}]};
