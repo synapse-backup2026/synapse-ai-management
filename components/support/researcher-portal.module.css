@@ -1,0 +1,16 @@
+.portal{background:#f2f6fb;color:#112a46;padding:clamp(.6rem,2vw,1.4rem);display:flow-root;max-width:100%}
+.ribbon,.footer{display:flex;align-items:center;justify-content:center;gap:.7rem;flex-wrap:wrap;text-align:center;padding:.7rem;background:#122c48;color:#e5effb;border-radius:1rem}
+.ribbon bdi,.footer bdi{color:#f6cd79;font-weight:800;letter-spacing:.08em}
+.login{width:min(100%,28rem);margin:1.5rem auto;padding:clamp(1rem,4vw,2rem);border:1px solid #d7e5f6;background:white;border-radius:1.4rem;box-shadow:0 15px 35px #132a4714;text-align:center}
+.logo{display:inline-block;letter-spacing:.12em;font-size:clamp(1.7rem,7vw,2.7rem);background:linear-gradient(110deg,#153352 35%,#1378ba 45%,#1b5f9b 51%,#153352 66%);background-size:250%;color:transparent;background-clip:text;animation:shine 1.7s ease-out 1 both}
+@keyframes shine{from{background-position:100%}to{background-position:0}}
+.login h1{font-size:1.3rem;margin:.5rem 0 1rem}
+.login form,.login label{display:grid;gap:.65rem;text-align:start}
+.login input{width:100%;padding:.7rem;border:1px solid #bacde4;border-radius:.65rem;color:#112a46;background:#fff;font:inherit}
+.login button,.account button{padding:.65rem;border:0;border-radius:.65rem;background:#164e89;color:white;font:inherit;cursor:pointer}
+.login button:disabled{opacity:.55;cursor:default}
+.login .back{background:#e8f1fc;color:#164e89}
+.login [role=alert]{color:#a22e34}
+.footer p{margin:0;font-size:.9rem}
+.account{display:flex;justify-content:space-between;align-items:center;margin-block:.7rem}
+@media(prefers-reduced-motion:reduce){.logo{animation:none}}
