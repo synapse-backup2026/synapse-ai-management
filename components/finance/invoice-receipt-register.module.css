@@ -29,3 +29,6 @@
 .dateCell :global(.persian-date-row) { display:flex; gap:.3rem; }
 
 .percentHeader { display:inline-flex; direction:rtl; gap:.25rem; }
+
+.scroll .editorTable td { vertical-align:top; }
+.editorTable td button { white-space:nowrap; min-height:2rem; }
