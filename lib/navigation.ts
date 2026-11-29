@@ -28,8 +28,6 @@ function navigationDefinitions(user:any):NavGroup[]{const can=(scope:string)=>ha
  item('حساب‌های کارکنان','/accounts',!!user.manager),
  item('منابع ورودی و اتصال‌ها','/manage/connections',!!user.manager&&user.email==='ekramiihamid@gmail.com'),
  item('گفتگوهای من','/manage/chats',!!user.manager),
- item('اعلان‌های مهم','/#dashboard-notices'),
- item('ابلاغ‌های رئیس پژوهشکده','/#dashboard-management',can('mail')),
  ]},
 ]}
 export function activeNavigation(path:string,query:URLSearchParams,href:string){const u=new URL(href,'https://synapse.local');if(u.hash)return false;if(u.pathname==='/finance/compare'&&['/manage/finance','/work/contracts'].includes(path))return true;if(u.pathname==='/finance/compare'&&path==='/staff'&&query.get('view')==='resellers')return true;if(path==='/operations'&&query.get('category')==='billing'&&u.pathname==='/operations'&&!u.search)return false;if(path!==u.pathname)return false;if(u.pathname==='/operations'&&!u.search)return query.get('source')!=='incoming'&&!query.get('direction')&&!query.get('view');const expected=[...u.searchParams];if(!expected.length)return (path!=='/laboratories'||!query.get('domain'))&&!query.get('view')&&!query.get('category')&&!query.get('source');return expected.every(([key,value])=>(query.get(key)||(key==='view'?'overview':''))===value)}
