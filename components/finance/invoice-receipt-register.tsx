@@ -28,12 +28,15 @@ function dateValue(value:string) {
 }
 function paymentDate(value:string){const date=dateValue(value);return date?dateFormat.format(date):value||'—'}
 
-type Entry={document_id:string;expected_document_revision:number;paid_at:string;amount:string;account:string;reference:string;installment_stage:number|'settlement';declared_status:string;receipt_details:{customer:string;phone:string;invoice_total_rial:number}};
+type Entry={entry_key:string;id?:string;revision?:number;invoice_number:string;document_id:string;expected_document_revision?:number;paid_at:string;amount:string;account:string;reference:string;installment_stage:number|'settlement';declared_status:string;receipt_details:{customer:string;phone:string;invoice_total_rial:number}};
 const stageLabel=(stage:number|string)=>stage==='settlement'?'تسویه':'پرداخت '+fa.format(Number(stage));
 
-export default function InvoiceReceiptRegister({data,busy,onSave,onVoid}:{data:any;busy:boolean;onVoid:(id:string,revision:number,reason:string)=>Promise<unknown>;onSave:(entry:Entry)=>Promise<unknown>}) {
+export default function InvoiceReceiptRegister({data,busy,onSave,onVoid}:{data:any;busy:boolean;onVoid:(id:string,revision:number,reason:string,historical?:boolean)=>Promise<unknown>;onSave:(entry:Entry)=>Promise<unknown>}) {
  const [view,setView]=useState<'invoice'|'payment'>('invoice');
  const [editing,setEditing]=useState('');
+ const [entryKey,setEntryKey]=useState('');
+ const [invoiceNumber,setInvoiceNumber]=useState('');
+ const [historicalEdit,setHistoricalEdit]=useState<any>(null);
  const [documentId,setDocumentId]=useState('');
  const [formError,setFormError]=useState('');
  const [paymentDay,setPaymentDay]=useState('');
@@ -53,15 +56,28 @@ export default function InvoiceReceiptRegister({data,busy,onSave,onVoid}:{data:a
   });
   return {doc,total,paid:Number(doc.paid_rial),payments};
  }),[data,paymentMetadata]);
- const allPayments=rows.flatMap((row:any)=>row.payments.map((payment:any)=>({row,payment})));
+ const historicalGroups=new Map<string,any>();
+ for(const tx of data.historicalReceipts||[]){
+  const code=normalize(tx.invoice_number);
+  const group=historicalGroups.get(code)||{doc:{id:'historical:'+code,number:tx.invoice_number,payload:{client:tx.receipt_details.customer,contact:tx.receipt_details.phone},created_at:tx.created_at},historical:true,total:tx.receipt_details.invoice_total_rial,paid:0,payments:[]};
+  const sortDate=dateValue(tx.paid_at)?.getTime()??0;
+  group.payments.push({...tx,historical:true,declared:tx.declared_status,details:tx.receipt_details,kind:stageLabel(tx.installment_stage),sortDate});
+  group.payments.sort((a:any,b:any)=>a.sortDate-b.sortDate||a.created_at.localeCompare(b.created_at));
+  group.total=group.payments.at(-1).receipt_details.invoice_total_rial;
+  group.paid+=Number(tx.amount_rial);
+  historicalGroups.set(code,group);
+ }
+ const registerRows=[...rows,...historicalGroups.values()];
+ const allPayments=registerRows.flatMap((row:any)=>row.payments.map((payment:any)=>({row,payment})));
  const accounts=[...new Set<string>(allPayments.map(({payment}:any)=>payment.account).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fa'));
  const visiblePayments=allPayments.sort((a:any,b:any)=>a.payment.sortDate-b.payment.sortDate||String(a.payment.created_at).localeCompare(String(b.payment.created_at)));
- const visibleInvoices=rows.slice().sort((a:any,b:any)=>String(a.doc.issued_at||a.doc.created_at||'').localeCompare(String(b.doc.issued_at||b.doc.created_at||'')));
- const canVoid=data.user.manager&&data.user.approve;
- const voidAction=(payment:any)=>canVoid&&<button type="button" disabled={busy} onClick={()=>{const reason=window.prompt('دلیل ابطال واریز را بنویسید.');if(reason?.trim())void onVoid(payment.id,payment.revision,reason.trim());}}>ابطال</button>;
+ const visibleInvoices=registerRows.slice().sort((a:any,b:any)=>String(a.doc.issued_at||a.doc.created_at||'').localeCompare(String(b.doc.issued_at||b.doc.created_at||'')));
+ const canVoid=data.user.manager;
+ const editAction=(payment:any)=>canVoid&&payment.historical&&<button type="button" disabled={busy} onClick={()=>{setHistoricalEdit(payment);setInvoiceNumber(payment.invoice_number);setDocumentId('');setPaymentDay(paymentDate(payment.paid_at));setFormError('');setEditing(payment.id);}}>ویرایش</button>;
+ const voidAction=(payment:any)=>canVoid&&(payment.historical||data.user.approve)&&<button type="button" disabled={busy} onClick={()=>{const reason=window.prompt('دلیل ابطال واریز را بنویسید.');if(reason?.trim())void onVoid(payment.id,payment.revision,reason.trim(),payment.historical);}}>ابطال</button>;
  const selected=rows.find((row:any)=>row.doc.id===documentId);
  const columns=Array.from({length:Math.max(8,...visibleInvoices.map((row:any)=>row.payments.length))},(_,index)=>index);
- const nextStage=(selected?.payments.length??0)+1;
+ const nextStage=(selected?.payments.length??historicalGroups.get(normalize(invoiceNumber))?.payments.length??0)+1;
  const editor=<form key={editing} onSubmit={async event=>{
   event.preventDefault();
   const fields=new FormData(event.currentTarget);
@@ -69,25 +85,24 @@ export default function InvoiceReceiptRegister({data,busy,onSave,onVoid}:{data:a
   const totalText=normalize(fields.get('invoice_total')).replace(/[,٬]/g,'');
   const declaredTotal=Number(totalText);
   if(!/^\d+$/.test(totalText)||!Number.isSafeInteger(declaredTotal)){setFormError('مبلغ کل فاکتور را به ریال و با عدد صحیح وارد کنید.');return;}
-  if(!selected){setFormError('این شماره در فاکتورهای صادرشده پیدا نشد. ابتدا فاکتور را صادر کنید یا شماره فاکتور موجود را انتخاب کنید.');return;}
   if(!date){setFormError('تاریخ معتبر وارد کنید.');return;}
   setFormError('');
   const stage=String(fields.get('stage'));
-  const result=await onSave({document_id:documentId,expected_document_revision:selected.doc.revision,paid_at:date.toISOString().slice(0,10),amount:normalize(fields.get('amount')).replace(/[,٬]/g,''),account:String(fields.get('account')).trim(),reference:String(fields.get('reference')).trim(),installment_stage:stage==='settlement'?'settlement':Number(stage),declared_status:String(fields.get('status')),receipt_details:{customer:String(fields.get('customer')).trim(),phone:String(fields.get('phone')).trim(),invoice_total_rial:declaredTotal}});
+  const result=await onSave({entry_key:entryKey,id:historicalEdit?.id,revision:historicalEdit?.revision,invoice_number:invoiceNumber.trim(),document_id:historicalEdit?'':documentId,expected_document_revision:selected?.doc.revision,paid_at:date.toISOString().slice(0,10),amount:normalize(fields.get('amount')).replace(/[,٬]/g,''),account:String(fields.get('account')).trim(),reference:String(fields.get('reference')).trim(),installment_stage:stage==='settlement'?'settlement':Number(stage),declared_status:String(fields.get('status')),receipt_details:{customer:String(fields.get('customer')).trim(),phone:String(fields.get('phone')).trim(),invoice_total_rial:declaredTotal}});
   if(result)setEditing('');
  }}>
   <div className={styles.scroll}><table className={styles.editorTable}><thead><tr>{['شماره فاکتور','نام مشتری','تلفن','مبلغ کل فاکتور','تاریخ واریز','مبلغ واریز (ریال)','مرحله پرداخت','حساب بانکی','شناسه بانکی','وضعیت اعلامی','ثبت'].map(label=><th scope="col" key={label}>{label}</th>)}</tr></thead>
   <tbody><tr>
-   <td><input list="receipt-invoices" aria-label="شماره فاکتور" required defaultValue={selected?.doc.number||''} onChange={event=>setDocumentId(rows.find((row:any)=>normalize(row.doc.number)===normalize(event.target.value))?.doc.id||'')}/><datalist id="receipt-invoices">{rows.map((row:any)=><option key={row.doc.id} value={row.doc.number}>{row.doc.payload.client}</option>)}</datalist></td>
-   <td><input key={'customer'+documentId} aria-label="نام مشتری" name="customer" defaultValue={selected?.doc.payload.client||''} required maxLength={240}/></td>
-   <td><input key={'phone'+documentId} aria-label="تلفن" name="phone" type="tel" defaultValue={selected?.doc.payload.contact||''} maxLength={180}/></td>
-   <td><input key={'total'+documentId} aria-label="مبلغ کل فاکتور به ریال" name="invoice_total" inputMode="numeric" defaultValue={selected?fa.format(selected.total):''} onBlur={formatMoneyInput} required/></td>
+   <td><input list="receipt-invoices" aria-label="شماره فاکتور" required value={invoiceNumber} onChange={event=>{setInvoiceNumber(event.target.value);if(!historicalEdit)setDocumentId(rows.find((row:any)=>normalize(row.doc.number)===normalize(event.target.value))?.doc.id||'')}}/><datalist id="receipt-invoices">{rows.map((row:any)=><option key={row.doc.id} value={row.doc.number}>{row.doc.payload.client}</option>)}</datalist></td>
+   <td><input key={'customer'+documentId} aria-label="نام مشتری" name="customer" defaultValue={historicalEdit?.details.customer||selected?.doc.payload.client||''} required maxLength={240}/></td>
+   <td><input key={'phone'+documentId} aria-label="تلفن" name="phone" type="tel" defaultValue={historicalEdit?.details.phone||selected?.doc.payload.contact||''} maxLength={180}/></td>
+   <td><input key={'total'+documentId} aria-label="مبلغ کل فاکتور به ریال" name="invoice_total" inputMode="numeric" defaultValue={historicalEdit?fa.format(historicalEdit.details.invoice_total_rial):selected?fa.format(selected.total):''} onBlur={formatMoneyInput} required/></td>
    <td className={styles.dateCell}><PersianDateInput label="تاریخ واریز" value={paymentDay} onChange={setPaymentDay} required/></td>
-   <td><input aria-label="مبلغ واریز به ریال" name="amount" inputMode="numeric" onBlur={formatMoneyInput} required/></td>
-   <td><select key={documentId} aria-label="مرحله پرداخت" name="stage" defaultValue={nextStage}>{Array.from({length:Math.max(8,nextStage)},(_,i)=><option key={i} value={i+1}>{stageLabel(i+1)}</option>)}<option value="settlement">تسویه</option></select></td>
-   <td><input aria-label="حساب بانکی" name="account" list="receipt-accounts" required/><datalist id="receipt-accounts">{accounts.map(account=><option key={account} value={account}/>)}</datalist></td>
-   <td><input aria-label="شناسه بانکی" name="reference"/></td>
-   <td><select aria-label="وضعیت اعلامی" name="status"><option value="open">بدهکار</option><option value="settled">تسویه</option></select></td>
+   <td><input aria-label="مبلغ واریز به ریال" name="amount" defaultValue={historicalEdit?fa.format(historicalEdit.amount_rial):''} inputMode="numeric" onBlur={formatMoneyInput} required/></td>
+   <td><select key={documentId} aria-label="مرحله پرداخت" name="stage" defaultValue={historicalEdit?.installment_stage??nextStage}>{Array.from({length:Math.max(8,nextStage,typeof historicalEdit?.installment_stage==='number'?Math.min(100,historicalEdit.installment_stage):0)},(_,i)=><option key={i} value={i+1}>{stageLabel(i+1)}</option>)}<option value="settlement">تسویه</option></select></td>
+   <td><input aria-label="حساب بانکی" name="account" defaultValue={historicalEdit?.account||''} list="receipt-accounts" required={!!documentId}/><datalist id="receipt-accounts">{accounts.map(account=><option key={account} value={account}/>)}</datalist></td>
+   <td><input aria-label="شناسه بانکی" name="reference" defaultValue={historicalEdit?.reference||''}/></td>
+   <td><select aria-label="وضعیت اعلامی" name="status" defaultValue={historicalEdit?.declared||'open'}><option value="open">بدهکار</option><option value="settled">تسویه</option></select></td>
    <td><button disabled={busy}>ثبت</button> <button type="button" onClick={()=>setEditing('')} disabled={busy}>لغو</button></td>
   </tr></tbody></table></div>
   {formError&&<p role="alert">{formError}</p>}
@@ -98,21 +113,21 @@ export default function InvoiceReceiptRegister({data,busy,onSave,onVoid}:{data:a
    <button type="button" aria-pressed={view==='payment'} onClick={()=>setView('payment')}>پرداخت‌های روزانه مشتریان</button>
   </div>
   <div className={styles.filters}>
-   {!editing&&<button type="button" onClick={()=>{setDocumentId('');setFormError('');setPaymentDay('');setEditing('new')}}>افزودن واریز</button>}
+   {!editing&&<button type="button" onClick={()=>{setHistoricalEdit(null);setInvoiceNumber('');setDocumentId('');setFormError('');setPaymentDay('');setEntryKey(crypto.randomUUID());setEditing('new')}}>افزودن واریز</button>}
   </div>
   {editing&&editor}
   <div className={styles.scroll} tabIndex={0} aria-label="جدول واریزی‌ها">
    {view==='invoice'?<table><thead><tr>{['ردیف','نام مشتری','تلفن','شماره فاکتور','مبلغ فاکتور (ریال)',...columns.flatMap(n=>['تاریخ پرداخت '+fa.format(n+1),'مبلغ پرداخت '+fa.format(n+1)]),'ثبت واریز','مجموع واریز','درصد واریز','مانده بدهی','تسویه'].map(h=><th scope="col" key={h}>{h==='درصد واریز'?<span className={styles.percentHeader} aria-label="درصد واریز"><span aria-hidden="true">٪</span><span>واریز</span></span>:h}</th>)}</tr></thead><tbody>
-    {visibleInvoices.map(({doc,total,paid,payments}:any,i:number)=>{
+    {visibleInvoices.map(({doc,total,paid,payments,historical}:any,i:number)=>{
      const settled=total>0&&paid>=total;
-     return <tr key={doc.id}><td>{fa.format(i+1)}</td><td>{doc.payload.client}</td><td><bdi>{doc.payload.contact||'—'}</bdi></td><td><bdi>{doc.number}</bdi></td><td>{fa.format(total)}</td>
-      {columns.map(n=>{const p=payments[n];return <Fragment key={n}><td>{p?paymentDate(p.paid_at):'—'}</td><td>{p?fa.format(p.amount_rial):'—'}{p?.status==='reported'&&<small>منتظر تأیید</small>}{p&&voidAction(p)}</td></Fragment>})}
-      <td><button type="button" onClick={()=>{setDocumentId(doc.id);setFormError('');setPaymentDay('');setEditing(doc.id)}}>افزودن</button></td>
+     return <tr key={doc.id}><td>{fa.format(i+1)}</td><td>{doc.payload.client}</td><td><bdi>{doc.payload.contact||'—'}</bdi></td><td><bdi>{doc.number}</bdi>{historical&&<small>سابقه دستی</small>}</td><td>{fa.format(total)}</td>
+      {columns.map(n=>{const p=payments[n];return <Fragment key={n}><td>{p?paymentDate(p.paid_at):'—'}</td><td>{p?fa.format(p.amount_rial):'—'}{p?.status==='reported'&&!p.historical&&<small>منتظر تأیید</small>}{p&&editAction(p)}{p&&voidAction(p)}</td></Fragment>})}
+      <td><button type="button" onClick={()=>{setHistoricalEdit(null);setInvoiceNumber(doc.number);setDocumentId(historical?'':doc.id);setFormError('');setPaymentDay('');setEntryKey(crypto.randomUUID());setEditing(doc.id)}}>افزودن</button></td>
       <td>{fa.format(paid)}</td><td>{total>0?percent.format(paid/total):'—'}</td><td>{fa.format(Math.max(0,total-paid))}{paid>total&&<small>مازاد {fa.format(paid-total)}</small>}</td>
       <td>{settled?<span className={styles.settled}>تسویه</span>:<span className={styles.open}>بدهکار</span>}</td></tr>;
     })}
    </tbody></table>:<table><thead><tr>{['ردیف','مشتری','فاکتور','مبلغ فاکتور','تاریخ واریز','مبلغ واریز','مرحله پرداخت','٪ از فاکتور','محل پرداخت','وضعیت اعلامی','تأیید بانکی',...(canVoid?['مدیریت']:[])].map(h=><th scope="col" key={h}>{h}</th>)}</tr></thead><tbody>
-    {visiblePayments.map(({row,payment}:any,i:number)=><tr key={row.doc.id+':'+payment.id}><td>{fa.format(i+1)}</td><td>{payment.details?.customer||row.doc.payload.client}{payment.details?.phone&&<small><bdi>{payment.details.phone}</bdi></small>}</td><td><bdi>{row.doc.number}</bdi></td><td>{fa.format(row.total)}{payment.details&&payment.details.invoice_total_rial!==row.total&&<small>مبلغ اعلامی {fa.format(payment.details.invoice_total_rial)}</small>}</td><td>{paymentDate(payment.paid_at)}</td><td>{fa.format(payment.amount_rial)}</td><td>{payment.kind}</td><td>{row.total>0?percent.format(payment.amount_rial/row.total):'—'}</td><td>{payment.account||'—'}</td><td>{payment.declared?(payment.declared==='settled'?'تسویه':'بدهکار'):row.total>0&&row.paid>=row.total?'تسویه':'بدهکار'}</td><td>{payment.status==='verified'?'تأییدشده':'منتظر تأیید'}</td>{canVoid&&<td>{voidAction(payment)}</td>}</tr>)}
+    {visiblePayments.map(({row,payment}:any,i:number)=><tr key={row.doc.id+':'+payment.id}><td>{fa.format(i+1)}</td><td>{payment.details?.customer||row.doc.payload.client}{payment.details?.phone&&<small><bdi>{payment.details.phone}</bdi></small>}</td><td><bdi>{row.doc.number}</bdi></td><td>{fa.format(row.total)}{payment.details&&payment.details.invoice_total_rial!==row.total&&<small>مبلغ اعلامی {fa.format(payment.details.invoice_total_rial)}</small>}</td><td>{paymentDate(payment.paid_at)}</td><td>{fa.format(payment.amount_rial)}</td><td>{payment.kind}</td><td>{row.total>0?percent.format(payment.amount_rial/row.total):'—'}</td><td>{payment.account||'—'}</td><td>{payment.declared?(payment.declared==='settled'?'تسویه':'بدهکار'):row.total>0&&row.paid>=row.total?'تسویه':'بدهکار'}</td><td>{payment.historical?'سابقه دستی':payment.status==='verified'?'تأییدشده':'منتظر تأیید'}</td>{canVoid&&<td>{editAction(payment)}{voidAction(payment)}</td>}</tr>)}
    </tbody></table>}
    {!(view==='invoice'?visibleInvoices:visiblePayments).length&&<p className={styles.empty}>هنوز واریزی یا فاکتوری برای نمایش ثبت نشده است.</p>}
   </div>

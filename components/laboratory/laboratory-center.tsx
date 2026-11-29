@@ -446,7 +446,7 @@ function CaseFinance({project,resources,send,refresh}:any){
  const f=project.financial_summary;
  const total=typeof f?.total_rial==='number'?f.total_rial:project.case_invoice_rial??(project.invoice_amount?Number(project.invoice_amount)*10:null);
  const verified=typeof f?.verified_rial==='number'?f.verified_rial:0;
- const canManage=!!resources.can_finance&&project.status!=='done'&&!project.archived;
+ const canManage=(resources.can_finance||project.can_edit)&&!resources.laboratory&&project.status!=='done'&&!project.archived;
  const amount=(value:number|null)=>value===null?'—':fa(value)+' ریال';
  const reported=(project.payments||[]).filter((p:any)=>p.status!=='void');
  const transactions=f?.receipts||[];
@@ -480,7 +480,7 @@ function CaseFinance({project,resources,send,refresh}:any){
   ].map(([label,value])=><div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>
   {!needsDocument&&pending>0&&<p role="status" className={styles.notice}>واریز در انتظار تأیید: {amount(pending)} · پرداخت تأییدشده: {amount(verified)}</p>}
   {canManage&&project.invoice_id&&<p><a href="/finance/receipts#customer-receipts">بررسی و تطبیق واریزها در امور مالی</a></p>}
-  {canManage&&!project.invoice_id&&<div className={styles.caseInline}><Form button="ذخیره مبلغ فاکتور" send={(body:any)=>send({...body,action:'mother_case_invoice_amount',amount:Number(body.amount)})}>
+  {canManage&&resources.can_finance&&!project.invoice_id&&<div className={styles.caseInline}><Form button="ذخیره مبلغ فاکتور" send={(body:any)=>send({...body,action:'mother_case_invoice_amount',amount:Number(body.amount)})}>
    <Field label="مبلغ کل فاکتور (ریال)" name="amount" type="number" value={total??''} required min={1} max={900000000000000}/>
   </Form></div>}
   <h4>سوابق پرداخت و اسناد مالی</h4>
@@ -491,7 +491,13 @@ function CaseFinance({project,resources,send,refresh}:any){
     if(proofs.some((doc:any)=>linkedProofs.has(doc.id)))return [];
     const file=proofs[0];
     return [[project.customer?.name,project.invoice_number,payment.notes||paymentLabel(index),day(payment.paid_at),fa(payment.amount*10),payment.status==='needs_correction'?'نیازمند اصلاح':'ثبت اولیه برای تطبیق',
-     file?proofLink(file.id):canManage?<details><summary>افزودن سند</summary><Form button="ذخیره سند" send={async (body:any)=>{await upload(payment.id,body.file,project.revision);await refresh();}}><Field label="فیش یا سند پرداخت" name="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" required/></Form></details>:'—',...(resources.manager?[canManage&&!proofs.length?<Form compact button="ابطال واریز" send={(body:any)=>{if(window.confirm('این اعلام واریز از مانده پرونده کنار گذاشته شود؟'))return send({...body,action:'mother_payment_void',payment_id:payment.id})}}/>: '—']:[])]];
+     file?proofLink(file.id):canManage?<details><summary>افزودن سند</summary><Form button="ذخیره سند" send={async (body:any)=>{await upload(payment.id,body.file,project.revision);await refresh();}}><Field label="فیش یا سند پرداخت" name="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" required/></Form></details>:'—',...(resources.manager?[canManage&&!proofs.length?<><details><summary>ویرایش واریز</summary><Form compact send={(body:any)=>send({...body,action:'mother_payment_edit',payment_id:payment.id,amount:Number(body.amount)})}>
+      <Field label="مبلغ (تومان)" name="amount" type="number" min={1} required value={payment.amount}/>
+      <Field label="تاریخ واریز" name="paid_at" type="date" required value={payment.paid_at}/>
+      <Field label="شماره پیگیری" name="reference" maxLength={180} value={payment.reference}/>
+      <Field label="حساب بانکی" name="bank" maxLength={180} value={payment.bank}/>
+      <Field label="شرح" name="notes" maxLength={4000} value={payment.notes}/>
+     </Form></details><Form compact button="ابطال واریز" send={(body:any)=>{if(window.confirm('این اعلام واریز از مانده پرونده کنار گذاشته شود؟'))return send({...body,action:'mother_payment_void',payment_id:payment.id})}}/></>: '—']:[])]];
    }),
   ]}/></div>
   {canManage&&<details className={styles.caseInline}><summary>ثبت واریز جدید</summary><Form button="ثبت واریز" resetOnSuccess send={async (body:any)=>{

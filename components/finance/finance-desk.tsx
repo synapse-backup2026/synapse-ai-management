@@ -50,7 +50,7 @@ if(section==='invoices')return <main className="finance-desk financial-page">
  <h1>پرونده‌های مالی پروژه‌ها</h1>
  {error&&<div role="alert" className="fin-alert error">{error}</div>}
  {success&&<div role="status" className="fin-alert success">{success}</div>}
- <InvoiceReceiptRegister data={data} busy={busy} onVoid={(id,revision,reason)=>act({action:'transaction_void',origin_view:'project_payment_grid',id,revision,reason})} onSave={entry=>act({action:'transaction_create',kind:'receipt',currency:'IRR',...entry})}/>
+ <InvoiceReceiptRegister data={data} busy={busy} onVoid={(id,revision,reason,historical)=>act({action:historical?'historical_receipt_void':'transaction_void',origin_view:'project_payment_grid',id,revision,reason})} onSave={entry=>act({action:entry.document_id?'transaction_create':'historical_receipt_save',kind:'receipt',currency:'IRR',...entry})}/>
 </main>;
 return <main className="finance-desk financial-page"><div className="page-heading"><div><div className="eyebrow">SYNAPSE / FINANCE & CONTRACTS</div><h1>{titles[section]}</h1><p>از برآورد و قرارداد تا دریافت، بدهی مجری و ثبت حسابداری</p></div><button className="button secondary" disabled={busy} onClick={()=>{setError('');refresh().catch(e=>setError(e.message))}}><RefreshCw size={16}/> به‌روزرسانی</button></div>
 {tariffCompanySelector}{error&&<div role="alert" className="fin-alert error">{error}</div>}{success&&<div role="status" className="fin-alert success">{success}</div>}
