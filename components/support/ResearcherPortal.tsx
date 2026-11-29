@@ -3,6 +3,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {ResearcherSupportWizard} from './ResearcherSupportWizard';
 import {SupportChallenge} from './SupportChallenge';
+import {payBanner,payCards,payFooter} from './synapse-pay-art';
 import styles from './researcher-portal.module.css';
 
 type Access={session:string;email:string};
@@ -39,8 +40,7 @@ export function ResearcherPortal({siteKey,enabled}:{siteKey:string;enabled:boole
   finally{setBusy(false);setToken('');setVersion(v=>v+1);}
  }
  return <main ref={root} dir="rtl" className={styles.portal}>
-  {access?<ResearcherSupportWizard publicSiteKey={siteKey} session={access.session} verifiedEmail={access.email} onPublicLogout={()=>{setAccess(undefined);setChallenge('');setCode('');}}/>:<>
-   <div className={styles.ribbon}><bdi>SYNAPSE PAY</bdi><span>پرداخت مرحله‌ای برای سفارش‌های واجد شرایط</span></div>
+  {access?<><div className={styles.payBanner}><img src={payBanner} alt="سیناپس پی · فرصت‌های بیشتر، مسیر پژوهشی هموارتر"/></div><ResearcherSupportWizard publicSiteKey={siteKey} session={access.session} verifiedEmail={access.email} onPublicLogout={()=>{setAccess(undefined);setChallenge('');setCode('');}}/><footer className={styles.payClub}><h2>سطوح باشگاه پژوهشگران</h2><div>{payCards.map(([label,source])=><img key={label} src={source} alt={label} loading="lazy"/>)}</div><p>{payFooter}</p></footer></>:<>
    <section className={styles.login}>
     <strong dir="ltr" className={styles.logo}>SYNAPSE</strong>
     <h1>مرکز علمی پشتیبانی</h1>
@@ -52,6 +52,6 @@ export function ResearcherPortal({siteKey,enabled}:{siteKey:string;enabled:boole
      {error&&<p role="alert">{error}</p>}
     </form>:<p role="status">ورود ایمیلی پشتیبانی هنوز فعال نشده است.</p>}
    </section>
-  <footer className={styles.footer}><bdi>SYNAPSE PAY</bdi><p>برای اطلاع از امکان پرداخت در چند مرحله، هنگام ثبت درخواست از پشتیبانی بپرسید.</p></footer></>}
+  </>}
  </main>;
 }
