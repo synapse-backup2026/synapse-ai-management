@@ -1,9 +1,9 @@
 import Link from 'next/link';
-import {Globe, LogIn, Mail, MapPin, Phone, UserRoundPlus, Users} from 'lucide-react';
+import {LogIn, Mail, MapPin, Phone, UserRoundPlus, Users} from 'lucide-react';
 import styles from './public.module.css';
 
 const menu = ['معرفی پژوهشکده', 'گروه‌های پژوهشی', 'خدمات آزمایشگاهی', 'مطالب علمی', 'درباره ما', 'تماس با ما'];
-const emails = ['info@visionofresearch.co', 'info@visionofresearch.ae'];
+const email = 'info@visionofresearch.ae';
 
 export default function PublicHome() {
  return <main className={styles.landing}>
@@ -12,8 +12,7 @@ export default function PublicHome() {
     <address className={styles.contactDetails}>
      <span><MapPin size={14} aria-hidden="true"/> تهران، اتوبان چمران جنوب، خیابان باقرخان غربی، پلاک ۷۶</span>
      <a href="tel:+982166121981"><Phone size={14} aria-hidden="true"/><bdi>02166121981</bdi></a>
-     {emails.map(email => <a key={email} href={'mailto:'+email}><Mail size={14} aria-hidden="true"/><bdi>{email}</bdi></a>)}
-     <Link href="/"><Globe size={14} aria-hidden="true"/><bdi>visionofresearch.co</bdi></Link>
+     <a href={'mailto:'+email}><Mail size={14} aria-hidden="true"/><bdi>{email}</bdi></a>
     </address>
     <Link className={styles.staff} href="/login"><Users size={16} aria-hidden="true"/> ورود کارکنان</Link>
    </div>
@@ -31,8 +30,8 @@ export default function PublicHome() {
     <h2>درگاه یکپارچه خدمات پژوهشی</h2>
     <p>از مشاوره تا تحویل نتایج آزمایشگاهی</p>
     <div className={styles.actions}>
-     <Link href="/researcher/register"><UserRoundPlus size={19} aria-hidden="true"/><span><strong>ثبت‌نام پژوهشگران</strong><small>ایجاد حساب</small></span></Link>
-     <Link href="/researcher/login"><LogIn size={19} aria-hidden="true"/><span><strong>ورود به پنل پژوهشی</strong><small>ورود به حساب اختصاصی پژوهشگر</small></span></Link>
+     <Link href="/researcher/register"><UserRoundPlus size={16} aria-hidden="true"/><span><strong>ثبت‌نام پژوهشگران</strong><small>ایجاد حساب کاربری جدید</small></span></Link>
+     <Link href="/researcher/login"><LogIn size={16} aria-hidden="true"/><span><strong>ورود به پنل پژوهشی</strong><small>ورود به حساب اختصاصی پژوهشگر</small></span></Link>
     </div>
    </div>
   </section>
