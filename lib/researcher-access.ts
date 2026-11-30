@@ -11,7 +11,7 @@ const scryptAsync=promisify(scrypt);
 const hash=(value:string)=>createHash('sha256').update(value).digest('hex');
 const token=()=>randomBytes(32).toString('base64url');
 
-function emailSettings(){
+function emailSettings():{key?:string;from?:string}{
  const senders=[
   {key:process.env.SYNAPSE_RESEARCHER_EMAIL_KEY,from:process.env.SYNAPSE_RESEARCHER_FROM},
   {key:process.env.SYNAPSE_SUPPORT_RESEND_KEY,from:process.env.SYNAPSE_SUPPORT_FROM},
