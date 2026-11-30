@@ -67,7 +67,7 @@ export function WorkspaceClock() {
 
 export default function DashboardSidebar({closeMenu}:{closeMenu:()=>void}) {
  return <section className={styles.sidebar} aria-label="اطلاعیه‌های پژوهشکده">
-  <a className={styles.newsLink} href="/#dashboard-notices" onClick={closeMenu}><Bell size={16} aria-hidden="true"/>اخبارهای مهم</a>
-  <a className={styles.noticeLink} href="/#dashboard-management" onClick={closeMenu}><FileText size={16} aria-hidden="true"/>ابلاغ‌های ریاست پژوهشکده</a>
+  <a className={styles.newsLink} href="/dashboard#dashboard-notices" onClick={closeMenu}><Bell size={16} aria-hidden="true"/>اخبارهای مهم</a>
+  <a className={styles.noticeLink} href="/dashboard#dashboard-management" onClick={closeMenu}><FileText size={16} aria-hidden="true"/>ابلاغ‌های ریاست پژوهشکده</a>
  </section>;
 }

@@ -1,0 +1,47 @@
+.landing,.access{min-height:100dvh;color:#fff;background:#041a46;font-family:Vazirmatn,Tahoma,sans-serif}
+.header{display:grid;grid-template-columns:minmax(140px,1fr) auto minmax(140px,1fr);gap:1rem;align-items:center;padding:1rem clamp(1rem,2.5vw,2.5rem);border-bottom:1px solid #36caff75;background:#06244f}
+.brand{justify-self:start;display:block}
+.brand img{display:block;width:clamp(140px,19vw,278px);height:auto;border-radius:9px}
+.header nav{display:flex;flex-wrap:wrap;justify-content:center;border:1px solid #299ac8;border-radius:30px;padding:.5rem;box-shadow:inset 0 0 12px #288cc259}
+.header nav a{padding:.3rem clamp(.4rem,1vw,1rem);color:#fff;font-weight:650;text-decoration:none;font-size:clamp(.75rem,1.08vw,1rem)}
+.header nav a+a{border-inline-start:1px solid #287aa1}
+.staff{justify-self:end;display:flex;align-items:center;gap:.5rem;background:#f5fbff;color:#073064;padding:.55rem .85rem;border-radius:30px;white-space:nowrap;font-weight:750;text-decoration:none}
+.hero{position:relative;isolation:isolate;min-height:43.88vw;background:radial-gradient(ellipse at 28% 65%,#0a397b,#041a46 70%);}
+.workflow{position:absolute;inset:auto 0 0;aspect-ratio:1536/674;z-index:-1;background:url('/home/research-workflow-reference.jpeg') center bottom/100% auto no-repeat;clip-path:polygon(0 0,39.5% 0,39.5% 67%,100% 67%,100% 100%,0 100%)}
+.heroCopy{width:58%;padding:clamp(1.25rem,2.2vw,2rem) clamp(1rem,4vw,4rem);text-align:center}
+.heroCopy h1,.heroCopy h2,.heroCopy p{margin:0;color:inherit}
+.heroCopy h1{font-size:clamp(1.6rem,3.45vw,3.8rem);font-weight:850}
+.heroCopy h2{font-size:clamp(1.25rem,2.6vw,3rem);font-weight:800}
+.heroCopy p{font-size:clamp(1rem,1.8vw,2rem);color:#caeaff}
+.heroCopy .tagline{color:#61e2ff;font-weight:700}
+.heroCopy hr{border:0;height:2px;margin:1.1rem 0;background:linear-gradient(90deg,transparent,#36caff,transparent);box-shadow:0 0 12px #38ddff77}
+.actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin-top:1.25rem}
+.actions a{display:flex;align-items:center;justify-content:center;gap:.65rem;padding:.7rem .45rem;border:2px solid #69e7ff;border-radius:1.45rem;color:#fff;text-decoration:none;box-shadow:inset 0 0 16px #29bfff55,0 0 12px #4bd6ff55}
+.actions a:first-child{background:linear-gradient(#138bcc,#075088)}
+.actions strong,.actions small{display:block}
+.actions strong{font-size:clamp(.95rem,1.55vw,1.5rem)}
+.actions small{font-size:clamp(.7rem,1.05vw,1rem)}
+.actions svg{flex:none;width:1.35rem}
+.access{display:grid;align-content:center;justify-items:center;gap:1rem;padding:2rem 1rem;background:#0b2144}
+.card{width:min(100%,640px);padding:clamp(1rem,4vw,2.5rem);border-radius:1.4rem;background:#fff;color:#191919}
+.card h1{text-align:center;color:#151515;margin:.25rem 0 1rem}
+.card p{margin:.5rem 0;color:#50565c}
+.card form{display:grid;gap:.9rem}
+.card label{display:grid;gap:.35rem;color:#333}
+.card input:not([type=checkbox]),.card select{width:100%;border:1px solid #cbd3df;border-radius:1.3rem;padding:.7rem .8rem;min-height:44px;background:#fff;color:#151515}
+.card .check{display:flex;align-items:center;gap:.5rem}
+.card button{min-height:44px;border:1px solid #b8c5d5;border-radius:1.3rem;padding:.5rem 1rem}
+.card form button[type=submit]{background:#181818;color:white}
+.card button:disabled{opacity:.55}
+.card a{color:#125d96;text-decoration:underline}
+.steps,.methods,.cardLinks{display:flex;flex-wrap:wrap;justify-content:center;gap:.6rem;margin:1rem 0}
+.steps{padding-bottom:1rem;border-bottom:1px solid #cad5e3;color:#49566a}
+.steps [aria-current]{color:#086caa;font-weight:800}
+.support{color:#e4f0ff;text-decoration:underline}
+@media(max-width:1000px){.header{grid-template-columns:1fr 1fr}.header nav{grid-area:2/1/3/-1}.heroCopy{width:63%;padding-inline:1rem}.hero{min-height:490px}}
+@media(max-width:700px){.hero{min-height:0}.heroCopy{width:100%;padding:1.5rem 1rem 1rem}.workflow{position:relative;inset:auto;height:auto;background-position:center bottom}.hero{display:flex;flex-direction:column-reverse}.actions{gap:.5rem}}
+@media(max-width:380px){.actions{grid-template-columns:1fr}}
+.card h1 svg,.support svg{display:inline-block;vertical-align:middle;color:#267ab5}
+.nameFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}
+.methods button[aria-pressed=true]{background:#e5edf7;color:#123c61}
+@media(max-width:420px){.nameFields{grid-template-columns:1fr}}

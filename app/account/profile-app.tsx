@@ -34,7 +34,7 @@ export default function ProfileApp(){
  }
  if(!data)return <main className="synapse-profile-page" dir="rtl"><div className="profile-loading" role="status">{error||'در حال دریافت اطلاعات حساب…'}</div></main>;
  return <main className="synapse-profile-page" dir="rtl">
-  <div className="profile-topline"><a href="/" className="profile-back"><ChevronRight size={16}/> بازگشت به سامانه</a><span className="profile-top-label">SYNAPSE / ACCOUNT</span></div>
+  <div className="profile-topline"><a href="/dashboard" className="profile-back"><ChevronRight size={16}/> بازگشت به سامانه</a><span className="profile-top-label">SYNAPSE / ACCOUNT</span></div>
   <header className="profile-heading"><h1>تنظیمات حساب</h1><p>تصویر، نام و اطلاعات تماس خود را از اینجا مدیریت کنید.</p></header>
   <div className="profile-layout">
    <aside className="profile-card profile-identity">
