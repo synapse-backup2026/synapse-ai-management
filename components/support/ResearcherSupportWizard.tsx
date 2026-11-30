@@ -13,17 +13,17 @@ import {researcherForms,ticketSourceOptions,type WebsiteFormId} from '../../lib/
 import {SupportChallenge} from './SupportChallenge';
 import './support-wizard.css';
 
-type Props={isInternalStaff?:boolean;onCancel?:()=>void;onSaved?:()=>void;publicSiteKey?:string;form?:WebsiteFormId};
+type Props={onPublicLogout?:()=>void;session?:string;verifiedEmail?:string;isInternalStaff?:boolean;onCancel?:()=>void;onSaved?:()=>void;publicSiteKey?:string;form?:WebsiteFormId};
 type Receipt={id:string;trackingCode:string};
 type Upload={file:File;key:string};
 type SubmissionResponse={ok?:unknown;id?:unknown;trackingCode?:unknown;error?:unknown};
 type Attempt={key:string;data:SupportWizardData;group:string};
 
-export function ResearcherSupportWizard({isInternalStaff=false,onCancel,onSaved,publicSiteKey,form}:Props){
+export function ResearcherSupportWizard({isInternalStaff=false,onCancel,onSaved,publicSiteKey,form,session,verifiedEmail,onPublicLogout}:Props){
  const profile=form?researcherForms[form]:undefined;
  const topic=profile&&'topic' in profile?profile.topic:'';
  const firstStep=topic?3:profile?.category?2:1;
- const draft=()=>({...initialSupportData(),categoryId:profile?.category||'',topicTitle:topic});
+ const draft=()=>({...initialSupportData(),...(verifiedEmail?{email:verifiedEmail}:{}),categoryId:profile?.category||'',topicTitle:topic});
  const publicLive=!!publicSiteKey&&!isInternalStaff;
  const live=isInternalStaff&&!!onSaved||publicLive;
  const [turnstileToken,setTurnstileToken]=useState('');
@@ -52,7 +52,7 @@ export function ResearcherSupportWizard({isInternalStaff=false,onCancel,onSaved,
     form.set('ticket_id',id);
     form.set('file',file);
     form.set('upload_key',key);
-    const response=await fetch(publicLive?'/api/ticket-support/public/files':'/api/ticket-support/files',{method:'POST',body:form,headers:publicLive?{'x-support-tracking-code':id}:undefined});
+    const response=await fetch(publicLive?'/api/ticket-support/public/files':'/api/ticket-support/files',{method:'POST',body:form,headers:publicLive?{'x-support-tracking-code':id,...(session?{'x-support-session':session}:{})}:undefined});
     const result=await response.json() as SubmissionResponse|null;
     if(!response.ok||result?.ok!==true)throw new Error(typeof result?.error==='string'?result.error:'پیوست ذخیره نشد.');
     setPendingFiles(files.slice(index+1));
@@ -79,8 +79,8 @@ export function ResearcherSupportWizard({isInternalStaff=false,onCancel,onSaved,
     method:'POST',
     headers:{'Content-Type':'application/json'},
     body:JSON.stringify({
-     source:publicLive?'site':'direct',turnstileToken,form,group:attempt.group,category:d.categoryId,topic:d.topicTitle,title:d.topicTitle,
-     description:d.description,clientName:d.name,phone:d.mobile,email:d.email,reference:d.orderNumber,
+     source:publicLive?'site':'direct',turnstileToken,form,session,group:attempt.group,category:d.categoryId,topic:d.topicTitle,title:d.topicTitle,
+     description:d.description,clientName:d.name,phone:d.mobile,email:verifiedEmail||d.email,reference:d.orderNumber,
      organization:d.organization,due:d.followUpDate,requestKey:attempt.key
     })
    });
@@ -151,6 +151,7 @@ export function ResearcherSupportWizard({isInternalStaff=false,onCancel,onSaved,
    {isInternalStaff&&<small>ثبت داخلی سامانه</small>}
   </header>
   <div className="sw-body">
+   {onPublicLogout&&<button type="button" onClick={onPublicLogout}>خروج</button>}
    {publicLive&&<button type="button" onClick={()=>{setTrackingOpen(v=>!v);setTrackingStatus('')}}>{trackingOpen?'بازگشت به ثبت درخواست':'پیگیری درخواست'}</button>}
    {trackingOpen?<form className="sw-fields" onSubmit={track}>
     <label>کد پیگیری<input required maxLength={36} dir="ltr" value={trackingCode} onChange={e=>setTrackingCode(e.target.value)}/></label>
@@ -184,7 +185,7 @@ export function ResearcherSupportWizard({isInternalStaff=false,onCancel,onSaved,
       </div>
      </fieldset>}
      {step===3&&<fieldset disabled={locked}>
-      <Step3Details {...props} live={live}/>
+      <Step3Details {...props} live={live} verifiedEmail={verifiedEmail}/>
      </fieldset>}
    {step===4&&(receipt?<section className="sw-notice">
     <h2>درخواست با موفقیت ثبت شد</h2>

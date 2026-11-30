@@ -2,6 +2,11 @@ import { resolve } from "node:path";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  async headers() {
+    return [{source:"/support/embed",headers:[{
+      key:"Content-Security-Policy",value:"frame-ancestors https://synaptome.ir https://www.synaptome.ir"
+    }]}];
+  },
   serverExternalPackages: ["pg"],
   env: { SYNAPSE_STANDALONE_BUILD: "1" },
   webpack(config, { webpack }) {

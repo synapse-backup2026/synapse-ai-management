@@ -1,3 +1,4 @@
+import {supportAccessReady,supportSession} from '../../../../lib/public-support-access';
 import {json} from '../../../../lib/staff-server';
 import {OWNER} from '../../../../lib/staff-policy';
 import {validTicketEntry} from '../../../../lib/ticket-support-policy';
@@ -21,7 +22,8 @@ export async function POST(req:Request){
     ticket.request_state.startsWith('waiting_')||ticket.status==='waiting'?'در انتظار پاسخ':'در حال بررسی';
    return Response.json({ok:true,status},{headers:{'Cache-Control':'no-store'}});
   }
-  const entry={...body,source:'site',title:'',due:''};
+  const session=supportAccessReady()?supportSession(body?.session):null;
+  const entry={...body,...(session?{email:session.email}:{}),source:'site',title:'',due:''};
   if(!validTicketEntry(entry)||!entry.description.trim()||typeof entry.requestKey!=='string'||!supportUuid.test(entry.requestKey)){
    return json({error:'اطلاعات درخواست معتبر نیست.'},400);
   }
