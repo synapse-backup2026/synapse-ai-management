@@ -52,7 +52,7 @@ export function ResearcherSupportWizard({isInternalStaff=false,onCancel,onSaved,
     form.set('ticket_id',id);
     form.set('file',file);
     form.set('upload_key',key);
-    const response=await fetch(publicLive?'/api/ticket-support/public/files':'/api/ticket-support/files',{method:'POST',body:form,headers:publicLive?{'x-support-tracking-code':id,...(session?{'x-support-session':session}:{})}:undefined});
+    const response=await fetch(publicLive?'/api/ticket-support/public/files':'/api/ticket-support/files',{method:'POST',body:form,headers:publicLive?{'x-support-tracking-code':id,...(profile===researcherForms.research_order?{'x-researcher-order':'1'}:{}),...(session?{'x-support-session':session}:{})}:undefined});
     const result=await response.json() as SubmissionResponse|null;
     if(!response.ok||result?.ok!==true)throw new Error(typeof result?.error==='string'?result.error:'پیوست ذخیره نشد.');
     setPendingFiles(files.slice(index+1));

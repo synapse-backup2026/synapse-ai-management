@@ -1,3 +1,5 @@
+import {researcherIdentity} from '../../../../lib/researcher-access';
+import {limitedText} from '../../../../lib/integration-store';
 import {motherProject} from '../../../../lib/laboratory-mother';
 import {invoiceKey} from '../../../../lib/laboratory-case-policy';
 import {workflowMember} from '../../../../lib/workflow-core';
@@ -168,8 +170,28 @@ async function caseContext(user: any, request: Request) {
   };
 }
 
+async function researcherSheets(request:Request,save=false){
+  const user=await researcherIdentity();
+  if(!user)return forbidden();
+  const owner='researcher:'+user.id;
+  const contact={name:[user.first_name,user.last_name].join(' '),email:user.email,...(user.phone_verified?{mobile:user.phone}:{})};
+  const store=db();
+  if(save){
+    const value=payload.safeParse(JSON.parse(await limitedText(request,1000000)));
+    if(!value.success||value.data.action!=='save'||value.data.revision!==0)return json({error:'اطلاعات برگه معتبر نیست یا برگه قبلاً ثبت شده است.'},400);
+    const updatedAt=new Date().toISOString();
+    await store.prepare("INSERT OR IGNORE INTO researcher_sample_sheets (id,created_by,sheet,updated_at,destination) VALUES (?,?,?,?,?)")
+      .bind(value.data.id,owner,JSON.stringify({...value.data.sheet,...contact,acceptanceVersion:1,acceptanceSignedAt:updatedAt,acceptanceSignedBy:user.email}),updatedAt,warehouse).run();
+    const row=await store.prepare(`SELECT ${fields} FROM researcher_sample_sheets WHERE id=? AND created_by=? AND deleted_at IS NULL`).bind(value.data.id,owner).first<RecordRow>();
+    return row?json({ok:true,record:{...publicRecord(row),destination:'',destinationKey:''}}):json({error:'ثبت برگه انجام نشد.'},409);
+  }
+  const rows=await store.prepare(`SELECT ${fields} FROM researcher_sample_sheets WHERE created_by=? AND deleted_at IS NULL ORDER BY updated_at DESC`).bind(owner).all<RecordRow>();
+  return json({records:rows.results.map(row=>({...publicRecord(row),destination:'',destinationKey:''})),contact,canCreate:true,canEdit:false,canRefer:false,destinations:[]});
+}
+
 export async function GET(request: Request) {
   try {
+    if(new URL(request.url).searchParams.get("researcher")==="1")return await researcherSheets(request);
     const accessInfo = await access();
     if (!accessInfo) return forbidden();
     const { user, isOwner, all, canCreate } = accessInfo;
@@ -210,6 +232,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   if (!mutationAllowed(request)) return forbidden();
   try {
+    if(new URL(request.url).searchParams.get("researcher")==="1")return await researcherSheets(request,true);
     const accessInfo = await access();
     if (!accessInfo) return forbidden();
     const { user, isOwner, all, canCreate } = accessInfo;

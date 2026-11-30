@@ -1,29 +1,61 @@
 import Link from 'next/link';
-import {ClipboardList, FlaskConical, FileText, Headset, Wallet, UserRound} from 'lucide-react';
+import {Bell, Headset, House, Mail, Search, Settings, Sparkles, UserRound} from 'lucide-react';
+import {ResearcherSupportWizard} from '../../../../components/support/ResearcherSupportWizard';
+import {publicSupportSiteKey} from '../../../../lib/public-support';
+import {db} from '../../../../lib/staff-server';
 import styles from '../../public.module.css';
 
 const sections=[
- {id:'orders',title:'سفارش‌های من',icon:ClipboardList},
- {id:'samples',title:'نمونه‌های من',icon:FlaskConical},
- {id:'results',title:'نتایج پژوهشی',icon:FileText},
- {id:'finance',title:'امور مالی',icon:Wallet},
+ {id:'home',title:'داشبورد اصلی',keywords:'داشبورد خانه اصلی'},
+ {id:'order',title:'سفارش خدمات پژوهشی',keywords:'سفارش ثبت خدمات پژوهشی آزمایشگاه'},
+ {id:'samples',title:'نمونه‌ها و اقلام تحویلی',keywords:'نمونه تحویل اقلام'},
+ {id:'support',title:'تیکت و پشتیبانی',keywords:'تیکت پشتیبانی مشاوره'},
+ {id:'finance',title:'پرداخت و هزینه‌ها',keywords:'مالی پرداخت هزینه'},
+ {id:'orders',title:'پروژه‌ها و سفارش‌ها',keywords:'پروژه سفارش وضعیت'},
+ {id:'invoices',title:'فاکتورهای من',keywords:'فاکتور مالی'},
+ {id:'payments',title:'پرداخت‌های من',keywords:'پرداخت مالی'},
 ] as const;
+const panel='/researcher/account';
+const href=(id:string)=>panel+'?section='+id;
 
-export default function ResearcherPanel({name,email,section,logout}:{name:string;email:string;section?:string;logout:React.ReactNode}){
- const active=sections.find(item=>item.id===section);
- return <section className={styles.researcherPanel}>
-  <header className={styles.panelHeader}>
-   <div><h1>پنل پژوهشگری</h1><p>{name}، خوش آمدید.</p></div>
-   {logout}
+export default async function ResearcherPanel({accountId,name,email,section,query,logout}:{accountId:string;name:string;email:string;section?:string;query?:string;logout:React.ReactNode}){
+ const active=sections.find(item=>item.id===section)||sections[0];
+ const search=query?.trim().slice(0,100);
+ const matches=search?sections.filter(item=>item.keywords.includes(search)||item.title.includes(search)):null;
+ const siteKey=publicSupportSiteKey();
+ const orders=active.id==='orders'&&!search?await db().prepare("SELECT title,created_at,status FROM ops_items WHERE archived_at IS NULL AND json_extract(source_labels,'$.researcher_account_id')=? AND json_extract(source_labels,'$.website_form')='research_order' ORDER BY created_at DESC LIMIT 100").bind(accountId).all<{title:string;created_at:string;status:string}>():null;
+ return <section className={styles.researcherWorkspace}>
+  <header className={styles.researcherHeader}>
+   <Link href={panel}><img src="/brand/synapse-menu.jpeg" alt="سیناپس" width={150} height={53}/></Link>
+   <div className={styles.researcherGreeting}><strong>{name}، خوش آمدید</strong><Link href="/researcher/register?promotion=1#synapse-pay" prefetch={false}>SYNAPSE PAY</Link></div>
+   <form action={panel} className={styles.researcherSearch}><input name="q" defaultValue={search} placeholder="جست‌وجو در بخش‌های پنل" aria-label="جست‌وجو در بخش‌های پنل"/><button aria-label="جست‌وجو"><Search size={19}/></button></form>
+   <div className={styles.researcherTools}>
+    <details><summary aria-label="اعلان‌ها"><Bell size={20}/></summary><p>اعلان‌های پژوهشگری هنوز به این پنل متصل نشده‌اند.</p></details>
+    <Link href={href('support')} aria-label="پیام‌ها و پشتیبانی"><Mail size={20}/></Link>
+    <details><summary aria-label="دستیار پژوهش"><Sparkles size={20}/></summary><p>برای راهنمایی پژوهشی، <Link href={href('support')}>مرکز پشتیبانی</Link> را باز کنید.</p></details>
+    <Link href={href('profile')} aria-label="تنظیمات حساب"><Settings size={20}/></Link>
+    <details><summary><UserRound size={18}/>{name}</summary><div>
+     <Link href={href('profile')}>اطلاعات حساب</Link>
+     <Link href="/researcher/recover">بازیابی رمز عبور</Link>
+     <Link href="/"><House size={16}/>صفحهٔ اصلی سایت</Link>
+     {logout}
+    </div></details>
+   </div>
   </header>
-  <nav className={styles.panelNav} aria-label="بخش‌های پنل پژوهشگری">
-   {sections.map(({id,title,icon:Icon})=><Link key={id} href={'/researcher/account?section='+id} aria-current={active?.id===id?'page':undefined}><Icon size={20} aria-hidden="true"/>{title}</Link>)}
-   <Link href="/researcher/account" aria-current={!active?'page':undefined}><UserRound size={20} aria-hidden="true"/>حساب من</Link>
-   <Link href="/support"><Headset size={20} aria-hidden="true"/>پشتیبانی</Link>
-  </nav>
-  <section className={styles.panelContent}>
-   <h2>{active?.title||'حساب من'}</h2>
-   {active?<p>نمایش {active.title} پس از اتصال پروندهٔ پژوهشی به این حساب در دسترس خواهد بود. برای پیگیری پرونده، <Link href="/support">درخواست پشتیبانی ثبت کنید</Link>.</p>:<dl><dt>ایمیل ورود</dt><dd><bdi>{email}</bdi></dd></dl>}
-  </section>
+  <div className={styles.researcherGrid}>
+   <nav className={styles.researcherSidebar} aria-label="منوی پنل پژوهشگر">
+    {sections.map(item=><Link key={item.id} href={href(item.id)} aria-current={!search&&section!=='profile'&&active.id===item.id?'page':undefined}>{item.title}</Link>)}
+   </nav>
+   <main className={styles.researcherMain}>
+    {matches?<><h1>نتایج جست‌وجو</h1>{matches.length?<ul>{matches.map(item=><li key={item.id}><Link href={href(item.id)}>{item.title}</Link></li>)}</ul>:<p>بخشی با این نام پیدا نشد.</p>}</>:
+     section==='profile'?<><h1>اطلاعات حساب</h1><p>{name}</p><p><bdi>{email}</bdi></p></>:
+     active.id==='home'?<><h1>داشبورد اصلی</h1><img className={styles.servicesArtwork} src="/home/researcher-services.webp" width={899} height={698} alt="خدمات پشتیبانی پژوهشی سیناپس"/></>:
+     active.id==='order'?<><h1>{active.title}</h1>{siteKey?<ResearcherSupportWizard key="order" form="research_order" publicSiteKey={siteKey} verifiedEmail={email}/>:<p>فرم ثبت سفارش پس از فعال‌سازی تنظیمات عمومی پشتیبانی در دسترس است.</p>}</>:
+     active.id==='samples'?<><h1>{active.title}</h1><iframe className={styles.sampleFrame} src="/synapse-sample-form.html?researcher=1" title="برگهٔ تحویل و اطلاعات نمونه‌های محقق"/></>:
+     active.id==='support'?<><h1>{active.title}</h1><Link href="/support">باز کردن فرم ثبت تیکت و پیگیری</Link></>:
+     active.id==='orders'?<><h1>{active.title}</h1>{orders?.results.length?<div className={styles.researcherTable}><table><thead><tr><th>عنوان درخواست</th><th>تاریخ ثبت</th><th>وضعیت</th></tr></thead><tbody>{orders.results.map((row,index)=><tr key={index}><td>{row.title}</td><td>{new Date(row.created_at).toLocaleDateString('fa-IR')}</td><td>{row.status==='closed'?'بسته‌شده':'در حال پیگیری'}</td></tr>)}</tbody></table></div>:<p>سفارشی از این حساب ثبت نشده است.</p>}</>:
+     <><h1>{active.title}</h1><p>نمایش سوابق مالی پس از اتصال پرونده به حساب پژوهشگری در دسترس است.</p></>}
+   </main>
+  </div>
  </section>;
 }

@@ -1,3 +1,5 @@
+import {researcherIdentity} from '../../../../lib/researcher-access';
+import {researcherFormAllows} from '../../../../lib/ticket-sources-mapping';
 import {supportAccessReady,supportSession} from '../../../../lib/public-support-access';
 import {json} from '../../../../lib/staff-server';
 import {OWNER} from '../../../../lib/staff-policy';
@@ -22,7 +24,10 @@ export async function POST(req:Request){
     ticket.request_state.startsWith('waiting_')||ticket.status==='waiting'?'در انتظار پاسخ':'در حال بررسی';
    return Response.json({ok:true,status},{headers:{'Cache-Control':'no-store'}});
   }
-  const session=supportAccessReady()?supportSession(body?.session):null;
+  const form=body?.form;
+  const researcher=form==='research_order'?await researcherIdentity():null;
+  if(form!==undefined&&(!researcher||form!=='research_order'||!researcherFormAllows(form,body.category,body.topic)))return json({error:'این فرم برای این حساب در دسترس نیست.'},403);
+  const session=researcher||(supportAccessReady()?supportSession(body?.session):null);
   const entry={...body,...(session?{email:session.email}:{}),source:'site',title:'',due:''};
   if(!validTicketEntry(entry)||!entry.description.trim()||typeof entry.requestKey!=='string'||!supportUuid.test(entry.requestKey)){
    return json({error:'اطلاعات درخواست معتبر نیست.'},400);
@@ -30,13 +35,9 @@ export async function POST(req:Request){
   if(supportDescriptionWordCount(entry.description)>maxSupportDescriptionWords){
    return json({error:'شرح درخواست حداکثر ۱٬۰۰۰ کلمه باشد.'},400);
   }
-  const form=body.form;
-  if(form!==undefined){
-   return json({error:'این فرم فعلاً فعال نیست.'},400);
-  }
   await verifyPublicSupport(body.turnstileToken);
   await publicSupportLimit('submit',normalizeIranPhone(entry.phone),8);
-  return Response.json(await submitSupportTicket({email:OWNER,manager:true,name:'مرکز پشتیبانی پژوهشگر'},entry,true),{headers:{'Cache-Control':'no-store'}});
+  return Response.json(await submitSupportTicket({email:OWNER,manager:true,name:'مرکز پشتیبانی پژوهشگر'},entry,true,form==='research_order'?'research_order':undefined,undefined,researcher?.id),{headers:{'Cache-Control':'no-store'}});
  }catch(error){
   const failure=error as {status?:number;message?:string};
   return json({error:failure.status?failure.message:'انجام درخواست ممکن نشد.'},failure.status||500);
