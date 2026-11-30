@@ -10,7 +10,7 @@ type Props={
  item:any; ready:boolean; sourceVisible:boolean; communications:Message[]; events:Event[];
  responsibility?:string; assignedTo:string; nameOf:(id:string)=>string; phoneHref:(number:string)=>string;
  canOpenLab:boolean; canDraft:boolean; busy:boolean; feedback:string; comment:string;
- onComment:(text:string)=>void; onHistory:()=>void; onReply:(draft:boolean)=>Promise<void>;
+ onSendEmail?:()=>void; onComment:(text:string)=>void; onHistory:()=>void; onReply:(draft:boolean)=>Promise<void>;
 };
 
 const messageDate=new Intl.DateTimeFormat('fa-IR',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Tehran'});
@@ -19,7 +19,7 @@ function formatDate(value:string){
  return Number.isFinite(stamp.getTime())?messageDate.format(stamp):'';
 }
 
-export default function OperationsConversation({item,ready,sourceVisible,communications,events,responsibility,assignedTo,nameOf,phoneHref,canOpenLab,canDraft,busy,feedback,comment,onComment,onHistory,onReply}:Props){
+export default function OperationsConversation({item,ready,sourceVisible,communications,events,responsibility,assignedTo,nameOf,phoneHref,canOpenLab,canDraft,busy,feedback,comment,onComment,onHistory,onReply,onSendEmail}:Props){
  if(!ready)return <p role={feedback?'alert':'status'}>{feedback||'در حال دریافت پیام…'}</p>;
  if(!sourceVisible)return <p>متن این پیام فقط برای واحد مجاز قابل مشاهده است.</p>;
 
@@ -58,6 +58,7 @@ export default function OperationsConversation({item,ready,sourceVisible,communi
      a.filename||a.name||'پیوست'}</li>)}</ul>}
    </article>
    <nav className="ops-message-links" aria-label="پیوندهای پیام">
+    {onSendEmail&&<button type="button" className="secondary" disabled={busy} onClick={onSendEmail}>ارسال پاسخ ایمیلی</button>}
     {source&&<a href={source} target="_blank" rel="noopener noreferrer">باز کردن منبع اصلی ↗</a>}
     {canOpenLab&&<Link href={'/laboratories?operation='+encodeURIComponent(item.id)}>پرونده آزمایشگاهی و پذیرش نمونه</Link>}
     {contact&&<Link onClick={onHistory} href={'/operations?view=history&contact='+encodeURIComponent(contact)}>سوابق همین مشتری</Link>}
