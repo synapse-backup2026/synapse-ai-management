@@ -142,6 +142,29 @@ export async function verifyRegistration(body:Record<string,unknown>,consume:boo
  return 0;
 }
 
+export async function sendResearcherEmailLoginCode(input:unknown){
+ check(researcherAccessStatus().registration,'سرویس رمز یک‌بارمصرف ایمیلی هنوز فعال نیست.',503);
+ const email=emailOf(input);
+ await publicSupportLimit('research-email-global','all',90);
+ await publicSupportLimit('research-email-send',email,3);
+ const id=randomUUID(),code=String(randomInt(100000,1000000));
+ const account=await db().prepare('SELECT password_hash FROM researcher_accounts WHERE email=?').bind(email).first<Account>();
+ if(!account?.password_hash)return id;
+ await db().prepare('DELETE FROM researcher_phone_challenges WHERE expires_at<?').bind(Date.now()).run();
+ await db().prepare('INSERT INTO researcher_phone_challenges(id,phone,purpose,code_hash,expires_at) VALUES(?,?,?,?,?)').bind(id,hash(email),'login_email',codeHash(id,code),Date.now()+300000).run();
+ await sendEmail(email,'رمز یک‌بارمصرف ورود به سیناپس','کد ورود شما: '+code+' — اعتبار: ۵ دقیقه');
+ return id;
+}
+
+async function verifyResearcherEmailLogin(body:Record<string,unknown>,email:string){
+ check(researcherAccessStatus().registration,'سرویس رمز یک‌بارمصرف ایمیلی هنوز فعال نیست.',503);
+ const id=text(body.challenge,38),code=digits(text(body.code,8));
+ check(/^[0-9a-f-]{36}$/.test(id)&&/^\d{6}$/.test(code),'کد ورود معتبر وارد کنید.');
+ await publicSupportLimit('research-code-attempt',id,8);
+ const row=await db().prepare('DELETE FROM researcher_phone_challenges WHERE id=? AND phone=? AND purpose=? AND code_hash=? AND expires_at>? RETURNING id').bind(id,hash(email),'login_email',codeHash(id,code),Date.now()).first();
+ check(row,'کد ورود نادرست یا منقضی است.',401);
+}
+
 export async function registerResearcher(body:Record<string,unknown>){
  check(researcherAccessStatus().registration,'سرویس تأیید ایمیل هنوز فعال نیست.',503);
  const {first,last,phone,email}=registrationIdentity(body);
@@ -195,12 +218,15 @@ export async function setResearcherPassword(proof:string,password:string,body:Re
 
 export async function researcherLogin(body:Record<string,unknown>,otp:boolean){
  const identifier=text(body.phone,255);
- const email=!otp&&identifier.includes('@')?emailOf(identifier):null;
+ const email=identifier.includes('@')?emailOf(identifier):null;
  const key=email||phoneOf(identifier);
  await publicSupportLimit('research-login-global','all',120);
  await publicSupportLimit('research-login',key,8);
  const account=email?await db().prepare('SELECT id,password_hash,session_version FROM researcher_accounts WHERE email=?').bind(email).first<Account>():await byPhone(key);
- if(otp)await verifyPhone(body,'login',true);
+ if(otp){
+  if(email)await verifyResearcherEmailLogin(body,email);
+  else await verifyPhone(body,'login',true);
+ }
  else{
   const password=typeof body.password==='string'?body.password:'';
   check(password.length>=12&&password.length<=128,'ایمیل، شماره موبایل یا رمز عبور صحیح نیست.',401);
