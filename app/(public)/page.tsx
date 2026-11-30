@@ -17,8 +17,8 @@ export default function PublicHome() {
     <Link className={styles.staff} href="/login"><Users size={16} aria-hidden="true"/> ورود کارکنان</Link>
    </div>
    <div className={styles.navigation}>
-    <Link href="/" className={styles.brand} aria-label="صفحه اصلی سیناپس"><img src="/brand/synapse-horizontal.jpeg" alt="SYNAPSE"/></Link>
-    <nav aria-label="منوی اصلی">{menu.map(label => <a key={label} href={'https://synaptome.ir/?s='+encodeURIComponent(label)}>{label}</a>)}</nav>
+    <nav aria-label="منوی اصلی"><Link href="/">صفحه اصلی</Link>{menu.map(label => <a key={label} href={'https://synaptome.ir/?s='+encodeURIComponent(label)}>{label}</a>)}</nav>
+    <Link href="/" className={styles.brand} aria-label="صفحه اصلی سیناپس"><img src="/brand/synapse-menu.jpeg" width={1280} height={455} alt="SYNAPSE"/></Link>
    </div>
   </header>
   <section className={styles.hero} aria-labelledby="institute-title">
