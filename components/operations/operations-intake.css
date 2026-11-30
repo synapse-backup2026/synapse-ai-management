@@ -64,7 +64,7 @@
 
 .ops-reception > main .ops-reception-actions{
  display:flex;
- flex-wrap:nowrap;
+ flex-wrap:wrap;
  align-items:flex-start;
  max-width:100%;
 }
@@ -72,12 +72,15 @@
  display:flex;
  justify-content:center;
  align-items:center;
- width:100%;
+ width:auto;
  min-height:44px;
- padding:4px 8px;
+ padding:4px 12px;
+ border-radius:10px;
+ white-space:nowrap;
  font-size:12px;
  line-height:1.35;
 }
+.ops-reception > main .ops-reception-actions .ops-call-state { position:relative; }
 .ops-reception-actions button svg{flex-shrink:0}
 .ops-module .ops-outbound-link{display:inline-flex;margin-block:4px}
 .ops-module .ops-email-composer fieldset{
