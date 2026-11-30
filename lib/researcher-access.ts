@@ -12,12 +12,23 @@ const hash=(value:string)=>createHash('sha256').update(value).digest('hex');
 const token=()=>randomBytes(32).toString('base64url');
 
 function emailSettings(){
- const specific=process.env.SYNAPSE_RESEARCHER_EMAIL_KEY&&process.env.SYNAPSE_RESEARCHER_FROM;
- return specific?{key:process.env.SYNAPSE_RESEARCHER_EMAIL_KEY,from:process.env.SYNAPSE_RESEARCHER_FROM}:{key:process.env.SYNAPSE_SUPPORT_RESEND_KEY,from:process.env.SYNAPSE_SUPPORT_FROM};
+ const senders=[
+  {key:process.env.SYNAPSE_RESEARCHER_EMAIL_KEY,from:process.env.SYNAPSE_RESEARCHER_FROM},
+  {key:process.env.SYNAPSE_SUPPORT_RESEND_KEY,from:process.env.SYNAPSE_SUPPORT_FROM},
+  {key:process.env.SYNAPSE_OPERATIONS_RESEND_KEY,from:process.env.SYNAPSE_OPERATIONS_EMAIL_FROM},
+ ];
+ return senders.find(({key,from})=>key&&from)||{};
+}
+
+function challengeSecret(){
+ const dedicated=process.env.SYNAPSE_RESEARCHER_SECRET;
+ if(dedicated&&dedicated.length>=32)return dedicated;
+ const fallback=process.env.SYNAPSE_SUPPORT_ACCESS_SECRET||emailSettings().key;
+ return fallback&&createHmac('sha256',fallback).update('synapse:researcher:challenge:v1').digest('hex');
 }
 
 export function researcherAccessStatus(){
- const secret=(process.env.SYNAPSE_RESEARCHER_SECRET||'').length>=32;
+ const secret=!!challengeSecret();
  const {key,from}=emailSettings();
  const email=!!(key&&from&&process.env.SYNAPSE_PUBLIC_ORIGIN?.startsWith('https://'));
  const sms=secret&&!!(process.env.SYNAPSE_RESEARCHER_SMS_KEY&&process.env.SYNAPSE_RESEARCHER_SMS_OTP_TEMPLATE);
@@ -45,7 +56,7 @@ function registrationIdentity(body:Record<string,unknown>){
  return {first,last,phone:phoneOf(body.phone),email:emailOf(body.email)};
 }
 
-const codeHash=(id:string,code:string)=>createHmac('sha256',process.env.SYNAPSE_RESEARCHER_SECRET!).update(id+':'+code).digest('hex');
+const codeHash=(id:string,code:string)=>createHmac('sha256',challengeSecret()!).update(id+':'+code).digest('hex');
 
 async function sms(phone:string,code:string,template:string){
  const endpoint='https://api.kavenegar.com/v1/'+encodeURIComponent(process.env.SYNAPSE_RESEARCHER_SMS_KEY!)+'/verify/lookup.json';
