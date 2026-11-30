@@ -23,16 +23,20 @@ test('scoped counts and status filters never mutate original tickets',()=>{
 });
 test('staff desk omits noisy channel selector, retains categories, roles and history',()=>{
  assert.match(app,/!tickets&&source!=='incoming'/);
- assert.match(app,/ticket-source-select/);
- assert.match(app,/getTicketCategories/);
+ const filters=readFileSync('components/operations/ticket-v3-controls.tsx','utf8');
+ assert.match(app,/<ResponsibilityArea/);
+ assert.match(filters,/aria-label="منبع تیکت"/);
+ assert.match(filters,/aria-label="دسته اصلی"/);
  assert.match(app,/setTicketTopicFilter\(''\)/);
  assert.match(app,/owner=\{unifiedRole\}/);
  assert.match(readFileSync('components/operations/unified-intake-filters.tsx','utf8'),/intakeResponsibleRoles\.map/);
  assert.match(app,/ticket-bulk-panel/);
  assert.match(app,/ticket-detail-modal/);
- assert.match(app,/selected\.attachments/);
- assert.match(app,/selected\.sourceBody/);
- assert.match(app,/selected\.sourceUrl/);
+ const conversation=readFileSync('components/operations/operations-conversation.tsx','utf8');
+ assert.match(app,/<OperationsConversation[^>]*item=\{selected\}/);
+ assert.match(conversation,/item\.attachments\.map/);
+ assert.match(conversation,/item\.sourceBody/);
+ assert.match(conversation,/item\.sourceUrl/);
 });
 test('manual assignment projects to stable one-to-one task id with access checks',()=>{
  assert.match(link,/const id='ops-work:'\+r.id/);

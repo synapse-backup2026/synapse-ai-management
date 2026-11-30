@@ -21,7 +21,7 @@ test('core authentication, migration and authorization are not bypassed',()=>{
 test('read behavior retains actual records and id-scoped authorization',()=>{
  assert.match(engine,/const r=await authorized\(u,id\)/);
  assert.match(engine,/if\(!mayReadRequest\(u,r\)\)continue/);
- assert.match(engine,/SELECT \* FROM ops_items WHERE request_state!=''/);
+ assert.match(engine,/SELECT \* FROM ops_items WHERE archived_at IS NULL AND request_state!=''/);
 });
 
 test('dispatch page read does not synchronously run maintenance jobs by default',()=>{

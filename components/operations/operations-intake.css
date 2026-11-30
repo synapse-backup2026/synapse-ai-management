@@ -62,21 +62,32 @@
 /* Compact ticket desk, same visual hierarchy as reception. */
 .ops-module .ticket-inline-compact{scroll-margin-top:90px;padding:12px 15px}.ops-module .ticket-inline-compact form{display:grid;gap:8px}.ops-module .ticket-inline-compact form label{font-size:12px;gap:4px;color:#264564}.ops-module .ticket-inline-compact form :is(input,select,textarea){font-size:12px;min-height:34px;padding:6px 9px;border-radius:8px;border:1px solid #cdddec;background:white;color:#213c5b}.ops-module .ticket-inline-compact form textarea{min-height:62px;resize:vertical}.ops-module .ticket-inline-compact form button{min-height:34px;font-size:12px}.ops-module .ticket-inline-compact form .hint{margin:0;padding:4px 0;font-size:11px}.ops-module .ticket-inline-compact form>div{gap:8px}.ops-module .ticket-inline-compact form>div:has(>label){grid-template-columns:repeat(3,minmax(0,1fr))}.ops-module .ticket-inline-compact form>div:has(>label)>label{min-width:0}.ops-module .ticket-staff-panel{padding:7px 12px;margin:6px 0;border-radius:10px}.ops-module .ticket-source-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.ops-module .ticket-source-row h3{font-size:12px;margin:0}.ops-module .ticket-source-row select{min-height:32px;font-size:12px}.ops-module details.ticket-bulk-panel{margin-top:10px;padding:9px 12px;border:1px solid #dce5ef;border-radius:10px;background:#f8faff}.ops-module details.ticket-bulk-panel>summary{font-size:12px;cursor:pointer;color:#315477}.ops-module .ticket-inline-compact input[type=file]{min-width:0;max-width:100%}@media(max-width:850px){.ops-module .ticket-inline-compact form>div:has(>label){grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.ops-module .ticket-inline-compact form>div:has(>label){grid-template-columns:1fr}}
 
-.ops-reception > main .heading-buttons:has(.ops-call-state){
- display:grid;
- grid-template-columns:repeat(2,minmax(0,1fr));
- align-items:start;
+.ops-reception > main .ops-reception-actions{
+ display:flex;
+ flex-wrap:nowrap;
+ align-items:flex-start;
+ max-width:100%;
 }
-.ops-reception > main .heading-buttons :is(.ops-reception-create,.ops-call-action){
+.ops-reception > main .ops-reception-actions button{
  display:flex;
  justify-content:center;
+ align-items:center;
  width:100%;
- height:44px;
  min-height:44px;
  padding:4px 8px;
  font-size:12px;
  line-height:1.35;
 }
+.ops-reception-actions button svg{flex-shrink:0}
+.ops-module .ops-outbound-link{display:inline-flex;margin-block:4px}
+.ops-module .ops-email-composer fieldset{
+ display:grid;
+ gap:12px;
+ min-width:0;
+ padding:0;
+ border:0;
+}
+.ops-module .ops-email-composer input[type=file]{width:100%;min-width:0}
 .ops-reception > main .page-heading{margin-bottom:7px}
 .ops-reception .communication-channels{margin:5px 0;gap:5px}
 .ops-reception .communication-channels button{min-height:55px;padding:4px;gap:3px}

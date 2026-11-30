@@ -25,7 +25,7 @@ test('home remains a role-scoped projection of actual dashboard and notification
  assert.match(home,/nextPlan/);
  assert.match(home,/workspacePreviews\(u\)/);
  assert.match(home,/hasAccess\(u,'sample_intake'\)/);
- assert.match(home,/hasAccess\(u,'projects'\)/);
+ assert.match(home,/hasAccess\(u,'lab_operations'\)\|\|hasAccess\(u,'sample_intake'\).*href:'\/laboratories\?view=new'/);
  assert.match(home,/u.name\|\|'همکار پژوهشکده'/);
  assert.doesNotMatch(home,/mountain-sunrise\.png/);
 });
