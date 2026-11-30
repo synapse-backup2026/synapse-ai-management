@@ -11,25 +11,40 @@ const scryptAsync=promisify(scrypt);
 const hash=(value:string)=>createHash('sha256').update(value).digest('hex');
 const token=()=>randomBytes(32).toString('base64url');
 
+function emailSettings(){
+ const specific=process.env.SYNAPSE_RESEARCHER_EMAIL_KEY&&process.env.SYNAPSE_RESEARCHER_FROM;
+ return specific?{key:process.env.SYNAPSE_RESEARCHER_EMAIL_KEY,from:process.env.SYNAPSE_RESEARCHER_FROM}:{key:process.env.SYNAPSE_SUPPORT_RESEND_KEY,from:process.env.SYNAPSE_SUPPORT_FROM};
+}
+
 export function researcherAccessStatus(){
  const secret=(process.env.SYNAPSE_RESEARCHER_SECRET||'').length>=32;
- const email=!!(process.env.SYNAPSE_RESEARCHER_EMAIL_KEY&&process.env.SYNAPSE_RESEARCHER_FROM&&process.env.SYNAPSE_PUBLIC_ORIGIN?.startsWith('https://'));
+ const {key,from}=emailSettings();
+ const email=!!(key&&from&&process.env.SYNAPSE_PUBLIC_ORIGIN?.startsWith('https://'));
  const sms=secret&&!!(process.env.SYNAPSE_RESEARCHER_SMS_KEY&&process.env.SYNAPSE_RESEARCHER_SMS_OTP_TEMPLATE);
- return {sms,registration:sms&&email,recovery:email};
+ return {sms,registration:secret&&email,recovery:email};
 }
 
 export const digits=(value:string)=>value.replace(/[۰-۹]/g,c=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace(/[٠-٩]/g,c=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(c)));
 export function text(value:unknown,max:number){return typeof value==='string'?value.trim().slice(0,max):'';}
 export function phoneOf(value:unknown){
  const raw=digits(text(value,40)).replace(/[\s-]/g,'').replace(/^(\+98|0098|98)(?=9)/,'0');
- check(/^09\d{9}$/.test(raw),'شماره موبایل معتبر وارد کنید.');
+ check(/^09(?:0[0-5]\d{7}|[13]\d{8}|2[0-3]\d{7}|9(?:[0-46]\d{7}|5[15]0\d{5}|8(?:[12]\d{6}|88\d{5})|9(?:0[0-3]\d{5}|[1589]\d{6}|21\d{5}|69\d{5}|77\d{5})))$/.test(raw),'شماره موبایل معتبر وارد کنید.');
  return raw;
 }
 export function emailOf(value:unknown){
  const email=text(value,255).toLowerCase();
- check(email.length<255&&/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email),'ایمیل معتبر وارد کنید.');
+ const [local,domain,extra]=email.split('@');
+ check(email.length<255&&local?.length<=64&&/^[a-z0-9_+%-]+(?:\.[a-z0-9_+%-]+)*$/.test(local)&&domain&&!extra&&/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(domain),'ایمیل معتبر وارد کنید.');
  return email;
 }
+function registrationIdentity(body:Record<string,unknown>){
+ const first=text(body.firstName,81).normalize('NFC').replaceAll('ي','ی').replaceAll('ك','ک');
+ const last=text(body.lastName,81).normalize('NFC').replaceAll('ي','ی').replaceAll('ك','ک');
+ const name=/^[آاأإءؤئبپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی]{2,}(?:[ \u200c][آاأإءؤئبپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی]+)*$/u;
+ check(first.length<=80&&last.length<=80&&name.test(first)&&name.test(last),'نام و نام خانوادگی را با حروف فارسی وارد کنید.');
+ return {first,last,phone:phoneOf(body.phone),email:emailOf(body.email)};
+}
+
 const codeHash=(id:string,code:string)=>createHmac('sha256',process.env.SYNAPSE_RESEARCHER_SECRET!).update(id+':'+code).digest('hex');
 
 async function sms(phone:string,code:string,template:string){
@@ -47,7 +62,7 @@ export async function sendPhoneChallenge(phone:string,purpose:'register'|'login'
  const id=randomUUID(),code=String(randomInt(100000,1000000));
  await db().prepare('DELETE FROM researcher_phone_challenges WHERE expires_at<?').bind(Date.now()).run();
  // Keep the response shape identical for existing and unknown mobile numbers.
- const account=await db().prepare('SELECT password_hash FROM researcher_accounts WHERE phone=?').bind(phone).first<{password_hash:string|null}>();
+ const account=await db().prepare('SELECT password_hash FROM researcher_accounts WHERE phone=? AND phone_verified=1').bind(phone).first<{password_hash:string|null}>();
  if(purpose==='login'&&!account?.password_hash||purpose==='register'&&account)return id;
  await db().prepare('INSERT INTO researcher_phone_challenges(id,phone,purpose,code_hash,expires_at) VALUES(?,?,?,?,?)').bind(id,phone,purpose,codeHash(id,code),Date.now()+300000).run();
  await sms(phone,code,process.env.SYNAPSE_RESEARCHER_SMS_OTP_TEMPLATE!);
@@ -66,33 +81,68 @@ export async function verifyPhone(body:Record<string,unknown>,purpose:'register'
  return phone;
 }
 
-type Account={id:string;phone:string;email:string;password_hash:string|null;session_version:number};
-const byPhone=(phone:string)=>db().prepare('SELECT id,phone,email,password_hash,session_version FROM researcher_accounts WHERE phone=?').bind(phone).first<Account>();
+type Account={id:string;phone:string;email:string;password_hash:string|null;session_version:number;phone_verified:number};
+const byPhone=(phone:string)=>db().prepare('SELECT id,phone,email,password_hash,session_version FROM researcher_accounts WHERE phone=? AND phone_verified=1').bind(phone).first<Account>();
 
-async function sendPasswordLink(account:{id:string;email:string;phone:string;password_hash?:string|null},recovery:boolean,proof:string){
- const url=new URL('/researcher/password',process.env.SYNAPSE_PUBLIC_ORIGIN!);
- if(!recovery||!account.password_hash)url.searchParams.set('activation','1');
- url.hash=proof;
+async function sendEmail(email:string,subject:string,message:string){
+ const {key,from}=emailSettings();
  const reply=await fetch('https://api.resend.com/emails',{
   method:'POST',signal:AbortSignal.timeout(8000),
-  headers:{Authorization:'Bearer '+process.env.SYNAPSE_RESEARCHER_EMAIL_KEY,'Content-Type':'application/json'},
-  body:JSON.stringify({from:process.env.SYNAPSE_RESEARCHER_FROM,to:[account.email],subject:recovery?'بازیابی رمز پژوهشگر سیناپس':'فعال‌سازی حساب پژوهشگری سیناپس',text:'شناسه ورود شما: '+account.phone+'\nپیوند یک‌بارمصرف تعیین رمز (اعتبار ۳۰ دقیقه):\n'+url.href}),
+  headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
+  body:JSON.stringify({from,to:[email],subject,text:message}),
  }).catch(()=>null);
- check(reply?.ok,'ارسال ایمیل فعال‌سازی انجام نشد. از فراموشی رمز دوباره تلاش کنید.',503);
+ check(reply?.ok,'ارسال ایمیل انجام نشد. دوباره تلاش کنید.',503);
+}
+
+async function sendPasswordLink(account:{email:string;phone:string;password_hash?:string|null;phone_verified:number},recovery:boolean,proof:string){
+ const url=new URL('/researcher/password',process.env.SYNAPSE_PUBLIC_ORIGIN!);
+ if(account.phone_verified&&!account.password_hash)url.searchParams.set('activation','1');
+ url.hash=proof;
+ await sendEmail(account.email,recovery?'بازیابی رمز پژوهشگر سیناپس':'فعال‌سازی حساب پژوهشگری سیناپس','شناسه ورود شما: '+account.email+'\nپیوند یک‌بارمصرف تعیین رمز (اعتبار ۳۰ دقیقه):\n'+url.href);
+}
+
+const registrationChannel=(body:Record<string,unknown>)=>body.channel==='sms'?'sms':'email';
+
+export async function sendRegistrationCode(body:Record<string,unknown>){
+ check(researcherAccessStatus().registration,'سرویس تأیید ایمیل هنوز فعال نیست.',503);
+ const {email,phone}=registrationIdentity(body);
+ if(registrationChannel(body)==='sms')return sendPhoneChallenge(phone,'register');
+ await publicSupportLimit('research-email-global','all',90);
+ await publicSupportLimit('research-email-send',email,3);
+ const id=randomUUID(),code=String(randomInt(100000,1000000));
+ const binding=hash(email+':'+phone);
+ await db().prepare('DELETE FROM researcher_phone_challenges WHERE expires_at<?').bind(Date.now()).run();
+ await db().prepare('INSERT INTO researcher_phone_challenges(id,phone,purpose,code_hash,expires_at) VALUES(?,?,?,?,?)').bind(id,binding,'register_email',codeHash(id,code),Date.now()+900000).run();
+ await sendEmail(email,'کد ثبت‌نام پژوهشگران سیناپس','کد تأیید شما: '+code+' — اعتبار: ۱۵ دقیقه');
+ return id;
+}
+
+export async function verifyRegistration(body:Record<string,unknown>,consume:boolean){
+ const {phone,email}=registrationIdentity(body);
+ if(registrationChannel(body)==='sms'){await verifyPhone(body,'register',consume);return 1;}
+ check(researcherAccessStatus().registration,'سرویس تأیید ایمیل هنوز فعال نیست.',503);
+ const id=text(body.challenge,38),code=digits(text(body.code,8));
+ check(/^[0-9a-f-]{36}$/.test(id)&&/^\d{6}$/.test(code),'کد تأیید معتبر وارد کنید.');
+ await publicSupportLimit('research-code-attempt',id,8);
+ await publicSupportLimit('research-email-attempt',email,15);
+ const query=consume?'DELETE FROM researcher_phone_challenges WHERE id=? AND phone=? AND purpose=? AND code_hash=? AND expires_at>? RETURNING id':'SELECT id FROM researcher_phone_challenges WHERE id=? AND phone=? AND purpose=? AND code_hash=? AND expires_at>?';
+ const row=await db().prepare(query).bind(id,hash(email+':'+phone),'register_email',codeHash(id,code),Date.now()).first();
+ check(row,'کد تأیید نادرست یا منقضی است.',401);
+ return 0;
 }
 
 export async function registerResearcher(body:Record<string,unknown>){
- check(researcherAccessStatus().registration,'ثبت‌نام پس از فعال‌سازی پیامک و ایمیل در دسترس است.',503);
- const first=text(body.firstName,80),last=text(body.lastName,80),email=emailOf(body.email);
+ check(researcherAccessStatus().registration,'سرویس تأیید ایمیل هنوز فعال نیست.',503);
+ const {first,last,phone,email}=registrationIdentity(body);
  check(first&&last&&body.accepted===true,'نام، نام خانوادگی و پذیرش شرایط الزامی است.');
  const profile=JSON.stringify({activity:text(body.activity,80),degree:text(body.degree,100),organization:text(body.organization,160),field:text(body.field,160),previous:body.previous===true,reference:body.previous===true?text(body.reference,100):''});
- const phone=await verifyPhone(body,'register',true);
+ const phoneVerified=await verifyRegistration(body,true);
  const id=randomUUID(),proof=token(),now=Date.now();
- const created=await db().prepare('INSERT INTO researcher_accounts(id,phone,email,first_name,last_name,profile,accepted_at,activation_hash,activation_expires) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING RETURNING id').bind(id,phone,email,first,last,profile,now,hash(proof),now+1800000).first();
+ const created=await db().prepare('INSERT INTO researcher_accounts(id,phone,email,first_name,last_name,profile,accepted_at,activation_hash,activation_expires,phone_verified) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING RETURNING id').bind(id,phone,email,first,last,profile,now,hash(proof),now+1800000,phoneVerified).first();
  check(created,'ساخت حساب انجام نشد. برای حساب موجود از بازیابی استفاده کنید.',409);
- await sendPasswordLink({id,email,phone},false,proof);
+ await sendPasswordLink({email,phone,phone_verified:phoneVerified},false,proof);
  const template=process.env.SYNAPSE_RESEARCHER_SMS_WELCOME_TEMPLATE;
- if(template)await sms(phone,'SYNAPSE',template).catch(()=>console.warn('Researcher welcome SMS unavailable'));
+ if(template&&phoneVerified)await sms(phone,'SYNAPSE',template).catch(()=>console.warn('Researcher welcome SMS unavailable'));
 }
 
 export async function recoverResearcher(email:string){
@@ -100,21 +150,21 @@ export async function recoverResearcher(email:string){
  await publicSupportLimit('research-recovery-global','all',90);
  await publicSupportLimit('research-recovery',email,3);
  const proof=token();
- const account=await db().prepare('UPDATE researcher_accounts SET activation_hash=?,activation_expires=? WHERE email=? RETURNING id,email,phone,password_hash').bind(hash(proof),Date.now()+1800000,email).first<Account>();
+ const account=await db().prepare('UPDATE researcher_accounts SET activation_hash=?,activation_expires=? WHERE email=? RETURNING id,email,phone,password_hash,phone_verified').bind(hash(proof),Date.now()+1800000,email).first<Account>();
  if(account)await sendPasswordLink(account,true,proof).catch(()=>console.warn('Researcher recovery email unavailable'));
 }
 
 async function derive(password:string,salt:string){return Buffer.from(await scryptAsync(password,salt,64) as Buffer);}
 async function passwordLinkAccount(proof:string){
  check(/^[\w-]{43}$/.test(proof),'پیوند معتبر نیست.',400);
- const row=await db().prepare('SELECT id,phone,password_hash FROM researcher_accounts WHERE activation_hash=? AND activation_expires>?').bind(hash(proof),Date.now()).first<Account>();
+ const row=await db().prepare('SELECT id,phone,password_hash,phone_verified FROM researcher_accounts WHERE activation_hash=? AND activation_expires>?').bind(hash(proof),Date.now()).first<Account>();
  check(row,'پیوند نامعتبر، استفاده‌شده یا منقضی است.',400);
  return row!;
 }
 
 export async function activationCode(proof:string,phone:string){
  const row=await passwordLinkAccount(proof);
- check(!row.password_hash&&row.phone===phone,'شماره موبایل با حساب مطابقت ندارد.',400);
+ check(row.phone_verified&&!row.password_hash&&row.phone===phone,'شماره موبایل با حساب مطابقت ندارد.',400);
  return sendPhoneChallenge(phone,'activate');
 }
 
@@ -123,7 +173,7 @@ export async function setResearcherPassword(proof:string,password:string,body:Re
  check(password.length>=12&&password.length<=128,'رمز باید بین ۱۲ و ۱۲۸ نویسه باشد.');
  await publicSupportLimit('research-password-set-global','all',120);
  const account=await passwordLinkAccount(proof);
- if(!account.password_hash){
+ if(account.phone_verified&&!account.password_hash){
   check(phoneOf(body.phone)===account.phone,'شماره موبایل با حساب مطابقت ندارد.');
   await verifyPhone(body,'activate',true);
  }
@@ -133,16 +183,18 @@ export async function setResearcherPassword(proof:string,password:string,body:Re
 }
 
 export async function researcherLogin(body:Record<string,unknown>,otp:boolean){
- const phone=phoneOf(body.phone);
+ const identifier=text(body.phone,255);
+ const email=!otp&&identifier.includes('@')?emailOf(identifier):null;
+ const key=email||phoneOf(identifier);
  await publicSupportLimit('research-login-global','all',120);
- await publicSupportLimit('research-login',phone,8);
- const account=await byPhone(phone);
+ await publicSupportLimit('research-login',key,8);
+ const account=email?await db().prepare('SELECT id,password_hash,session_version FROM researcher_accounts WHERE email=?').bind(email).first<Account>():await byPhone(key);
  if(otp)await verifyPhone(body,'login',true);
  else{
   const password=typeof body.password==='string'?body.password:'';
-  check(password.length>=12&&password.length<=128,'شماره موبایل یا رمز عبور صحیح نیست.',401);
+  check(password.length>=12&&password.length<=128,'ایمیل، شماره موبایل یا رمز عبور صحیح نیست.',401);
   const [salt,expected]=(account?.password_hash||'dummy:'+('0'.repeat(128))).split(':');
-  check(timingSafeEqual(await derive(password,salt),Buffer.from(expected,'hex')),'شماره موبایل یا رمز عبور صحیح نیست.',401);
+  check(timingSafeEqual(await derive(password,salt),Buffer.from(expected,'hex')),'ایمیل، شماره موبایل یا رمز عبور صحیح نیست.',401);
  }
  check(account?.password_hash,'حساب فعال نیست یا اطلاعات ورود صحیح نیست.',401);
  const session=token(),now=Date.now();

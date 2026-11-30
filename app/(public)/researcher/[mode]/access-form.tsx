@@ -16,6 +16,7 @@ export default function AccessForm({mode,status,activation,name}:{mode:Mode;stat
  const router=useRouter();
  const [step,setStep]=useState(0),[method,setMethod]=useState<'login'|'otp'>('login'),[busy,setBusy]=useState(false);
  const [challenge,setChallenge]=useState(''),[proof,setProof]=useState(''),[values,setValues]=useState<Record<string,string>>({});
+ const [channel,setChannel]=useState<'email'|'sms'>('email');
  const [previous,setPrevious]=useState(false),[accepted,setAccepted]=useState(false),[done,setDone]=useState(''),[error,setError]=useState('');
  useEffect(()=>{
   if(mode!=='password')return;
@@ -26,9 +27,9 @@ export default function AccessForm({mode,status,activation,name}:{mode:Mode;stat
   <input name={id} type={options.type??'text'} autoComplete={options.autoComplete} dir={options.direction} required={options.required} maxLength={options.max??160} value={values[id]??''} onChange={event=>setValues({...values,[id]:event.target.value})}/>
  </label>;
  const phone=()=>field('phone','شماره موبایل *',{required:true,type:'tel',autoComplete:'tel',direction:'ltr',max:40});
- const code=()=>field('code','کد تأیید پیامکی *',{required:true,autoComplete:'one-time-code',direction:'ltr',max:6});
+ const code=()=>field('code',mode==='register'&&channel==='email'?'کد تأیید ایمیل *':'کد تأیید پیامکی *',{required:true,autoComplete:'one-time-code',direction:'ltr',max:6});
  async function request(action:string){
-  const response=await fetch('/api/researcher/access',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...values,action,challenge,previous,accepted,token:proof})});
+  const response=await fetch('/api/researcher/access',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...values,action,challenge,channel,previous,accepted,token:proof})});
   const data=await response.json() as {challenge?:string;error?:string};
   if(!response.ok)throw Error(data.error||'عملیات انجام نشد.');
   return data;
@@ -65,13 +66,14 @@ export default function AccessForm({mode,status,activation,name}:{mode:Mode;stat
    <button type="button" disabled={busy} aria-pressed={method==='login'} onClick={()=>{setMethod('login');setChallenge('');setError('');}}>رمز عبور</button>
   </div>{!status.sms&&<p>ورود پیامکی هنوز فعال نیست.</p>}</>}
   {mode==='register'&&<div className={styles.steps}>{stepLabels.map((label,index)=><span key={label} aria-current={step===index?'step':undefined}>{(index+1).toLocaleString('fa-IR')} · {label}</span>)}</div>}
-  {mode==='register'&&!status.registration&&<p>ثبت‌نام پس از فعال‌سازی سرویس پیامک و ایمیل در دسترس است.</p>}
+  {mode==='register'&&!status.registration&&<p>ثبت‌نام پس از فعال‌سازی سرویس ایمیل در دسترس است.</p>}
   {mode==='recover'&&!status.recovery&&<p>بازیابی ایمیلی هنوز فعال نیست.</p>}
   {mode==='account'&&<p>{name}، خوش آمدید.</p>}
   {done?<p role="status">{done}</p>:<form onSubmit={submit}>
    {mode==='register'&&step===0&&<>
     <div className={styles.nameFields}>{field('firstName','نام *',{required:true,autoComplete:'given-name',max:80})}{field('lastName','نام خانوادگی *',{required:true,autoComplete:'family-name',max:80})}</div>
     {phone()}{field('email','ایمیل پژوهشگر *',{required:true,type:'email',autoComplete:'email',direction:'ltr',max:254})}
+    {status.sms&&<label>روش دریافت کد<select value={channel} disabled={!!challenge||busy} onChange={event=>setChannel(event.target.value==='sms'?'sms':'email')}><option value="email">ایمیل</option><option value="sms">پیامک</option></select></label>}
     {challenge&&code()}
    </>}
    {mode==='register'&&step===1&&<>
@@ -84,7 +86,7 @@ export default function AccessForm({mode,status,activation,name}:{mode:Mode;stat
     <details><summary>شرایط استفاده و حریم خصوصی</summary><p>اطلاعات هویتی برای ایجاد حساب و بازیابی دسترسی، و کد سوابق برای بررسی تطبیق آن با پروندهٔ پژوهشی دریافت می‌شوند. اطلاعات و کد تأیید باید متعلق به خود پژوهشگر باشند. مشاهدهٔ سوابق به احراز مالکیت و بررسی تطبیق نیاز دارد.</p></details>
     <label className={styles.check}><input type="checkbox" checked={accepted} required onChange={event=>setAccepted(event.target.checked)}/> شرایط استفاده و حریم خصوصی را می‌پذیرم.</label>
    </>}
-   {mode==='login'&&<>{phone()}{method==='login'?field('password','رمز عبور *',{required:true,type:'password',autoComplete:'current-password',max:128}):challenge&&code()}</>}
+   {mode==='login'&&<>{method==='login'?field('phone','ایمیل یا شماره موبایل *',{required:true,autoComplete:'username',direction:'ltr',max:254}):phone()}{method==='login'?field('password','رمز عبور *',{required:true,type:'password',autoComplete:'current-password',max:128}):challenge&&code()}</>}
    {mode==='recover'&&field('email','ایمیل پژوهشگر *',{required:true,type:'email',autoComplete:'email',direction:'ltr',max:254})}
    {mode==='password'&&<>
     {activation&&phone()}{activation&&challenge&&code()}
