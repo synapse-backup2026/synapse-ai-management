@@ -1,7 +1,7 @@
 import {NextResponse} from 'next/server';
 import {check,IntegrationError,limitedText} from '../../../../lib/integration-store';
 import {requestOrigin} from '../../../../lib/request-origin';
-import {activationCode,emailOf,phoneOf,recoverResearcher,registerResearcher,researcherCookie,researcherLogin,revokeResearcherSession,sendPhoneChallenge,sendRegistrationCode,verifyRegistration,sessionAge,setResearcherPassword,text} from '../../../../lib/researcher-access';
+import {activationCode,emailOf,phoneOf,recoverResearcher,registerResearcher,researcherCookie,researcherLogin,revokeResearcherSession,sendPhoneChallenge,sendRegistrationCode,sendResearcherEmailLoginCode,verifyRegistration,sessionAge,setResearcherPassword,text} from '../../../../lib/researcher-access';
 
 function json(data:Record<string,unknown>,status=200){
  return NextResponse.json(data,{status,headers:{'Cache-Control':'no-store'}});
@@ -19,6 +19,8 @@ export async function POST(req:Request){
    case 'verify-register-code':
     await verifyRegistration(body,false);
     break;
+   case 'login-email-code':
+    return json({challenge:await sendResearcherEmailLoginCode(body.phone)});
    case 'login-code':
     return json({challenge:await sendPhoneChallenge(phoneOf(body.phone),'login')});
    case 'register':

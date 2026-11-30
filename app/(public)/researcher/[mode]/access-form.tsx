@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import {useRouter} from 'next/navigation';
 import {GraduationCap} from 'lucide-react';
 import {useEffect,useState,type FormEvent} from 'react';
 import styles from '../../public.module.css';
@@ -12,8 +11,7 @@ const titles={register:'ثبت‌نام پژوهشگران',login:'ورود به
 const stepLabels=['اطلاعات هویتی','اطلاعات علمی','سوابق و تأیید'];
 const activityOptions=['دانشجو','عضو هیئت علمی','پژوهشگر مستقل','شرکت یا مرکز تحقیقاتی'];
 
-export default function AccessForm({mode,status,activation,name}:{mode:Mode;status:Status;activation:boolean;name?:string}){
- const router=useRouter();
+export default function AccessForm({mode,status,activation,name,loggedOut}:{mode:Mode;status:Status;activation:boolean;name?:string;loggedOut:boolean}){
  const [step,setStep]=useState(0),[method,setMethod]=useState<'login'|'otp'>('login'),[busy,setBusy]=useState(false);
  const [challenge,setChallenge]=useState(''),[proof,setProof]=useState(''),[values,setValues]=useState<Record<string,string>>({});
  const [channel,setChannel]=useState<'email'|'sms'>('email');
@@ -27,7 +25,7 @@ export default function AccessForm({mode,status,activation,name}:{mode:Mode;stat
   <input name={id} type={options.type??'text'} autoComplete={options.autoComplete} dir={options.direction} required={options.required} maxLength={options.max??160} value={values[id]??''} onChange={event=>setValues({...values,[id]:event.target.value})}/>
  </label>;
  const phone=()=>field('phone','شماره موبایل *',{required:true,type:'tel',autoComplete:'tel',direction:'ltr',max:40});
- const code=()=>field('code',mode==='register'&&channel==='email'?'کد تأیید ایمیل *':'کد تأیید پیامکی *',{required:true,autoComplete:'one-time-code',direction:'ltr',max:6});
+ const code=()=>field('code',(mode==='register'&&channel==='email'||mode==='login'&&values.phone?.includes('@'))?'کد تأیید ایمیل *':'کد تأیید پیامکی *',{required:true,autoComplete:'one-time-code',direction:'ltr',max:6});
  async function request(action:string){
   const response=await fetch('/api/researcher/access',{method:'POST',signal:AbortSignal.timeout(25000),headers:{'Content-Type':'application/json'},body:JSON.stringify({...values,action,challenge,channel,previous,accepted,token:proof})});
   const data=await response.json().catch(()=>({})) as {challenge?:string;error?:string};
@@ -45,8 +43,13 @@ export default function AccessForm({mode,status,activation,name}:{mode:Mode;stat
     else if(step===1)setStep(2);
     else{await request('register');setDone('برای تأیید ایمیل و تعیین رمز، پیوند ارسال‌شده به ایمیل خود را باز کنید.');}
    }else if(mode==='login'){
-    if(method==='otp'&&!challenge)setChallenge((await request('login-code')).challenge??'');
-    else{await request(method);router.replace('/researcher/account');}
+    if(method==='otp'&&!challenge){
+     const email=values.phone?.includes('@');
+     const response=await request(email?'login-email-code':'login-code');
+     if(!response.challenge)throw Error('شناسهٔ درخواست کد دریافت نشد.');
+     setChallenge(response.challenge);
+    }
+    else{await request(method);window.location.replace('/researcher/account');}
    }else if(mode==='recover'){
     await request('recover');
     setDone('اگر حسابی با این ایمیل ثبت شده باشد، پیوند تعیین رمز ارسال می‌شود.');
@@ -54,21 +57,22 @@ export default function AccessForm({mode,status,activation,name}:{mode:Mode;stat
     if(activation&&!challenge)setChallenge((await request('activate-code')).challenge??'');
     else{await request('password');setDone('رمز عبور ثبت شد. اکنون می‌توانید وارد شوید.');}
    }else{
-    await request('logout');router.replace('/researcher/login');router.refresh();
+    await request('logout');window.location.replace('/researcher/login?loggedOut=1');
    }
   }catch(cause){setError(cause instanceof Error&&cause.name==='TimeoutError'?'پاسخ سرویس طول کشید. دوباره تلاش کنید.':cause instanceof Error?cause.message:'عملیات انجام نشد.');}
   finally{setBusy(false);}
  }
  return <section className={styles.card}>
   <h1>{mode==='login'&&<GraduationCap aria-hidden="true"/>} {titles[mode]}</h1>
+  {mode==='login'&&loggedOut&&<p role="status">از حساب پژوهشگری خارج شدید.</p>}
   {mode==='login'&&<><p>ورود به حساب اختصاصی پژوهشگر</p><div className={styles.methods} aria-label="روش ورود">
-   <button type="button" disabled={!status.sms||busy} aria-pressed={method==='otp'} onClick={()=>{setMethod('otp');setChallenge('');setError('');}}>رمز یک‌بارمصرف</button>
+   <button type="button" disabled={(!status.sms&&!status.registration)||busy} aria-pressed={method==='otp'} onClick={()=>{setMethod('otp');setChallenge('');setError('');}}>رمز یک‌بارمصرف</button>
    <button type="button" disabled={busy} aria-pressed={method==='login'} onClick={()=>{setMethod('login');setChallenge('');setError('');}}>رمز عبور</button>
-  </div>{!status.sms&&<p>ورود پیامکی هنوز فعال نیست.</p>}</>}
+  </div>{!status.sms&&<p>ورود پیامکی فعال نیست.{status.registration?' برای رمز یک‌بارمصرف از ایمیل استفاده کنید.':''}</p>}</>}
   {mode==='register'&&<div className={styles.steps}>{stepLabels.map((label,index)=><span key={label} aria-current={step===index?'step':undefined}>{(index+1).toLocaleString('fa-IR')} · {label}</span>)}</div>}
   {mode==='register'&&!status.registration&&<p>ثبت‌نام پس از فعال‌سازی سرویس ایمیل در دسترس است.</p>}
   {mode==='recover'&&!status.recovery&&<p>بازیابی ایمیلی هنوز فعال نیست.</p>}
-  {mode==='account'&&<p>{name}، خوش آمدید.</p>}
+  {mode==='account'&&<><p>{name}، با موفقیت وارد حساب پژوهشگری شدید.</p><div className={styles.cardLinks}><Link href="/">صفحهٔ اصلی</Link><Link href="/support">ثبت درخواست پشتیبانی</Link></div></>}
   {done?<p role="status">{done}</p>:<form onSubmit={submit}>
    {mode==='register'&&step===0&&<>
     <div className={styles.nameFields}>{field('firstName','نام *',{required:true,autoComplete:'given-name',max:80})}{field('lastName','نام خانوادگی *',{required:true,autoComplete:'family-name',max:80})}</div>
@@ -86,7 +90,8 @@ export default function AccessForm({mode,status,activation,name}:{mode:Mode;stat
     <details><summary>شرایط استفاده و حریم خصوصی</summary><p>اطلاعات هویتی برای ایجاد حساب و بازیابی دسترسی، و کد سوابق برای بررسی تطبیق آن با پروندهٔ پژوهشی دریافت می‌شوند. اطلاعات و کد تأیید باید متعلق به خود پژوهشگر باشند. مشاهدهٔ سوابق به احراز مالکیت و بررسی تطبیق نیاز دارد.</p></details>
     <label className={styles.check}><input type="checkbox" checked={accepted} required onChange={event=>setAccepted(event.target.checked)}/> شرایط استفاده و حریم خصوصی را می‌پذیرم.</label>
    </>}
-   {mode==='login'&&<>{method==='login'?field('phone','ایمیل یا شماره موبایل *',{required:true,autoComplete:'username',direction:'ltr',max:254}):phone()}{method==='login'?field('password','رمز عبور *',{required:true,type:'password',autoComplete:'current-password',max:128}):challenge&&code()}</>}
+   {mode==='login'&&<>{method==='login'||status.registration?field('phone',method==='otp'&&!status.sms?'ایمیل پژوهشگر *':'ایمیل یا شماره موبایل *',{required:true,autoComplete:'username',direction:'ltr',max:254}):phone()}{method==='login'?field('password','رمز عبور *',{required:true,type:'password',autoComplete:'current-password',max:128}):challenge&&code()}</>}
+   {mode==='login'&&method==='otp'&&challenge&&<button type="button" disabled={busy} onClick={()=>{setChallenge('');setValues(current=>({...current,code:''}));setError('');}}>تغییر مقصد یا درخواست کد جدید</button>}
    {mode==='recover'&&field('email','ایمیل پژوهشگر *',{required:true,type:'email',autoComplete:'email',direction:'ltr',max:254})}
    {mode==='password'&&<>
     {activation&&phone()}{activation&&challenge&&code()}
