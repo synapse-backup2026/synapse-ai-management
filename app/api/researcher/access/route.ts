@@ -1,7 +1,7 @@
 import {NextResponse} from 'next/server';
 import {check,IntegrationError,limitedText} from '../../../../lib/integration-store';
 import {requestOrigin} from '../../../../lib/request-origin';
-import {activationCode,emailOf,phoneOf,recoverResearcher,registerResearcher,researcherAccessStatus,researcherCookie,researcherLogin,revokeResearcherSession,sendPhoneChallenge,sessionAge,setResearcherPassword,text,verifyPhone} from '../../../../lib/researcher-access';
+import {activationCode,emailOf,phoneOf,recoverResearcher,registerResearcher,researcherCookie,researcherLogin,revokeResearcherSession,sendPhoneChallenge,sendRegistrationCode,verifyRegistration,sessionAge,setResearcherPassword,text} from '../../../../lib/researcher-access';
 
 function json(data:Record<string,unknown>,status=200){
  return NextResponse.json(data,{status,headers:{'Cache-Control':'no-store'}});
@@ -15,10 +15,9 @@ export async function POST(req:Request){
   check(body&&typeof body==='object'&&!Array.isArray(body),'ساختار درخواست معتبر نیست.');
   switch(body.action){
    case 'register-code':
-    check(researcherAccessStatus().registration,'ثبت‌نام پس از فعال‌سازی پیامک و ایمیل در دسترس است.',503);
-    return json({challenge:await sendPhoneChallenge(phoneOf(body.phone),'register')});
+    return json({challenge:await sendRegistrationCode(body)});
    case 'verify-register-code':
-    await verifyPhone(body,'register',false);
+    await verifyRegistration(body,false);
     break;
    case 'login-code':
     return json({challenge:await sendPhoneChallenge(phoneOf(body.phone),'login')});
