@@ -5,8 +5,8 @@ import {db} from './staff-server';
 import {type TicketEntry,ticketMetadata} from './ticket-support-policy';
 import {normalizeIranPhone} from './unified-intake-routing';
 
-export async function submitSupportTicket(user:{email:string;manager?:boolean;name?:string},entry:TicketEntry,fromPublic=false,form?:WebsiteFormId,researcher?:{customTopic:string}){
- const labels={...ticketMetadata(entry),...(fromPublic?{ticket_public:1}:{}),...(researcher?{ticket_researcher_form:1}:{})};
+export async function submitSupportTicket(user:{email:string;manager?:boolean;name?:string},entry:TicketEntry,fromPublic=false,form?:WebsiteFormId,researcher?:{customTopic:string},accountId?:string){
+ const labels={...(accountId?{researcher_account_id:accountId}:{}),...ticketMetadata(entry),...(fromPublic?{ticket_public:1}:{}),...(researcher?{ticket_researcher_form:1}:{})};
  const dispatchEntry={
   websiteForm:form,sourceKey:(fromPublic?'public-support:':'ticket:')+entry.requestKey.toLowerCase(),
   noContentMatch:true,partyKind:'customer',direction:'inbound',

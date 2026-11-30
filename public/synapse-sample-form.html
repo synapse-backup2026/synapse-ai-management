@@ -209,6 +209,7 @@ const scopedProject=new URLSearchParams(location.search).get('project');
 const endpoint='/api/sample-intake/researcher';
 const sheetEndpoint=(referrals=false)=>{
  const params=new URLSearchParams();
+ if(new URLSearchParams(location.search).get('researcher')==='1')params.set('researcher','1');
  if(scopedProject)params.set('project',scopedProject);
  if(referrals)params.set('mode','referrals');
  return endpoint+(params.size?'?'+params:'');
