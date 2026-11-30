@@ -29,9 +29,9 @@ export default function AccessForm({mode,status,activation,name}:{mode:Mode;stat
  const phone=()=>field('phone','شماره موبایل *',{required:true,type:'tel',autoComplete:'tel',direction:'ltr',max:40});
  const code=()=>field('code',mode==='register'&&channel==='email'?'کد تأیید ایمیل *':'کد تأیید پیامکی *',{required:true,autoComplete:'one-time-code',direction:'ltr',max:6});
  async function request(action:string){
-  const response=await fetch('/api/researcher/access',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...values,action,challenge,channel,previous,accepted,token:proof})});
-  const data=await response.json() as {challenge?:string;error?:string};
-  if(!response.ok)throw Error(data.error||'عملیات انجام نشد.');
+  const response=await fetch('/api/researcher/access',{method:'POST',signal:AbortSignal.timeout(25000),headers:{'Content-Type':'application/json'},body:JSON.stringify({...values,action,challenge,channel,previous,accepted,token:proof})});
+  const data=await response.json().catch(()=>({})) as {challenge?:string;error?:string};
+  if(!response.ok)throw Error(data.error||'سرویس پاسخ معتبر نداد. دوباره تلاش کنید.');
   return data;
  }
  async function submit(event:FormEvent){
@@ -56,7 +56,7 @@ export default function AccessForm({mode,status,activation,name}:{mode:Mode;stat
    }else{
     await request('logout');router.replace('/researcher/login');router.refresh();
    }
-  }catch(cause){setError(cause instanceof Error?cause.message:'عملیات انجام نشد.');}
+  }catch(cause){setError(cause instanceof Error&&cause.name==='TimeoutError'?'پاسخ سرویس طول کشید. دوباره تلاش کنید.':cause instanceof Error?cause.message:'عملیات انجام نشد.');}
   finally{setBusy(false);}
  }
  return <section className={styles.card}>
@@ -74,7 +74,7 @@ export default function AccessForm({mode,status,activation,name}:{mode:Mode;stat
     <div className={styles.nameFields}>{field('firstName','نام *',{required:true,autoComplete:'given-name',max:80})}{field('lastName','نام خانوادگی *',{required:true,autoComplete:'family-name',max:80})}</div>
     {phone()}{field('email','ایمیل پژوهشگر *',{required:true,type:'email',autoComplete:'email',direction:'ltr',max:254})}
     {status.sms&&<label>روش دریافت کد<select value={channel} disabled={!!challenge||busy} onChange={event=>setChannel(event.target.value==='sms'?'sms':'email')}><option value="email">ایمیل</option><option value="sms">پیامک</option></select></label>}
-    {challenge&&code()}
+    {challenge&&<>{code()}<button type="button" disabled={busy} onClick={()=>{setChallenge('');setValues(current=>({...current,code:''}));setError('');}}>تغییر اطلاعات یا درخواست کد جدید</button></>}
    </>}
    {mode==='register'&&step===1&&<>
     <label>نوع فعالیت<select name="activity" value={values.activity??''} onChange={event=>setValues({...values,activity:event.target.value})}><option value="">اختیاری</option>{activityOptions.map(option=><option key={option}>{option}</option>)}</select></label>
