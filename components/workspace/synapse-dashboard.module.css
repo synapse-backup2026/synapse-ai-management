@@ -85,3 +85,19 @@
 :global(.unified-sidebar) .sidebar > .newsLink { background:#40386b; border-color:#957dca; color:#f6eeff; }
 :global(.unified-sidebar) .sidebar > .noticeLink { background:#154f50; border-color:#5caaa2; color:#e0fff9; }
 :global(.unified-sidebar) .sidebar > a:is(.newsLink,.noticeLink):hover { filter:brightness(1.18); }
+
+.clock {
+ grid-template-columns: auto auto;
+ align-items: center;
+ flex: 0 0 auto;
+ max-width: 100%;
+ padding: .28rem .55rem;
+ gap: .12rem .55rem;
+ border-radius: .65rem;
+}
+.clock > span { font-size: .72rem; white-space: nowrap; }
+.clock > span svg { width: .85rem; height: .85rem; }
+.clock time { font-size: 1rem; letter-spacing: 0; }
+.clock small { font-size: .68rem; }
+.clock .weather { margin: 0; }
+.clock .weather svg { width: .85rem; height: .85rem; flex-shrink: 0; }

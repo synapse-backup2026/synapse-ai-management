@@ -25,7 +25,7 @@ function weather(code:number) {
 
 const number = new Intl.NumberFormat('fa-IR',{maximumFractionDigits:0});
 
-export default function DashboardSidebar({closeMenu}:{closeMenu:()=>void}) {
+export function WorkspaceClock() {
  const [now,setNow]=useState<Date|null>(null);
  const [forecast,setForecast]=useState<{date:string;min:number;max:number;code:number}|null>(null);
  const day=now&&tehranDay.format(now);
@@ -53,9 +53,8 @@ export default function DashboardSidebar({closeMenu}:{closeMenu:()=>void}) {
  },[]);
  const today=forecast?.date===day?forecast:null;
  const condition=today?weather(today.code):null;
- return <section className={styles.sidebar} aria-label="اطلاعات روز پژوهشکده">
-  <div className={styles.clock}>
-   <span><Clock3 size={16}/> به وقت امارات</span>
+ return <div className={styles.clock} aria-label="ساعت و وضعیت هوا" dir="rtl">
+   <span><Clock3 size={16}/> به وقت تهران</span>
    <time dateTime={now?.toISOString()} dir="ltr">{now?clock.format(now):'––:––:––'}</time>
    <small>{now?formatDate(now):' '}</small>
    <small className={styles.weather} data-tone={condition?.tone}>
@@ -63,7 +62,11 @@ export default function DashboardSidebar({closeMenu}:{closeMenu:()=>void}) {
     <span>دمای هوا</span>
     {today?<span className={styles.degrees}><bdi dir="ltr" aria-label={`بیشینه ${number.format(today.max)} درجه`}>↑ {number.format(today.max)}°</bdi><bdi dir="ltr" aria-label={`کمینه ${number.format(today.min)} درجه`}>↓ {number.format(today.min)}°</bdi></span>:<span aria-label="در دسترس نیست">—</span>}
    </small>
-  </div>
+  </div>;
+}
+
+export default function DashboardSidebar({closeMenu}:{closeMenu:()=>void}) {
+ return <section className={styles.sidebar} aria-label="اطلاعیه‌های پژوهشکده">
   <a className={styles.newsLink} href="/#dashboard-notices" onClick={closeMenu}><Bell size={16} aria-hidden="true"/>اخبارهای مهم</a>
   <a className={styles.noticeLink} href="/#dashboard-management" onClick={closeMenu}><FileText size={16} aria-hidden="true"/>ابلاغ‌های ریاست پژوهشکده</a>
  </section>;
