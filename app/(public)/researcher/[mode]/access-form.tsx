@@ -11,7 +11,7 @@ const titles={register:'ثبت‌نام پژوهشگران',login:'ورود به
 const stepLabels=['اطلاعات هویتی','اطلاعات علمی','سوابق و تأیید'];
 const activityOptions=['دانشجو','عضو هیئت علمی','پژوهشگر مستقل','شرکت یا مرکز تحقیقاتی'];
 
-export default function AccessForm({mode,status,activation,name,loggedOut}:{mode:Mode;status:Status;activation:boolean;name?:string;loggedOut:boolean}){
+export default function AccessForm({mode,status,activation,loggedOut}:{mode:Mode;status:Status;activation:boolean;loggedOut:boolean}){
  const [step,setStep]=useState(0),[method,setMethod]=useState<'login'|'otp'>('login'),[busy,setBusy]=useState(false);
  const [challenge,setChallenge]=useState(''),[proof,setProof]=useState(''),[values,setValues]=useState<Record<string,string>>({});
  const [channel,setChannel]=useState<'email'|'sms'>('email');
@@ -62,6 +62,7 @@ export default function AccessForm({mode,status,activation,name,loggedOut}:{mode
   }catch(cause){setError(cause instanceof Error&&cause.name==='TimeoutError'?'پاسخ سرویس طول کشید. دوباره تلاش کنید.':cause instanceof Error?cause.message:'عملیات انجام نشد.');}
   finally{setBusy(false);}
  }
+ if(mode==='account')return <form onSubmit={submit} className={styles.panelLogout}><button type="submit" disabled={busy}>{busy?'در حال خروج…':'خروج از حساب'}</button>{error&&<p role="alert">{error}</p>}</form>;
  return <section className={styles.card}>
   <h1>{mode==='login'&&<GraduationCap aria-hidden="true"/>} {titles[mode]}</h1>
   {mode==='login'&&loggedOut&&<p role="status">از حساب پژوهشگری خارج شدید.</p>}
@@ -72,7 +73,7 @@ export default function AccessForm({mode,status,activation,name,loggedOut}:{mode
   {mode==='register'&&<div className={styles.steps}>{stepLabels.map((label,index)=><span key={label} aria-current={step===index?'step':undefined}>{(index+1).toLocaleString('fa-IR')} · {label}</span>)}</div>}
   {mode==='register'&&!status.registration&&<p>ثبت‌نام پس از فعال‌سازی سرویس ایمیل در دسترس است.</p>}
   {mode==='recover'&&!status.recovery&&<p>بازیابی ایمیلی هنوز فعال نیست.</p>}
-  {mode==='account'&&<><p>{name}، با موفقیت وارد حساب پژوهشگری شدید.</p><div className={styles.cardLinks}><Link href="/">صفحهٔ اصلی</Link><Link href="/support">ثبت درخواست پشتیبانی</Link></div></>}
+
   {done?<p role="status">{done}</p>:<form onSubmit={submit}>
    {mode==='register'&&step===0&&<>
     <div className={styles.nameFields}>{field('firstName','نام *',{required:true,autoComplete:'given-name',max:80})}{field('lastName','نام خانوادگی *',{required:true,autoComplete:'family-name',max:80})}</div>
@@ -98,12 +99,12 @@ export default function AccessForm({mode,status,activation,name,loggedOut}:{mode
     {(!activation||challenge)&&field('password','رمز جدید، حداقل ۱۲ نویسه *',{required:true,type:'password',autoComplete:'new-password',max:128})}
    </>}
    <button type="submit" disabled={busy||mode==='register'&&!status.registration||mode==='recover'&&!status.recovery||mode==='password'&&(!proof||activation&&!status.sms)}>
-    {busy?'در حال انجام…':mode==='register'?step===0?challenge?'تأیید کد':'دریافت کد تأیید':step===1?'ادامه':'ایجاد حساب پژوهشگری':mode==='account'?'خروج از حساب':mode==='recover'?'ارسال پیوند بازیابی':mode==='password'?activation&&!challenge?'دریافت کد تأیید':'ثبت رمز عبور':method==='otp'&&!challenge?'دریافت کد ورود':'ورود به سامانه'}
+    {busy?'در حال انجام…':mode==='register'?step===0?challenge?'تأیید کد':'دریافت کد تأیید':step===1?'ادامه':'ایجاد حساب پژوهشگری':mode==='recover'?'ارسال پیوند بازیابی':mode==='password'?activation&&!challenge?'دریافت کد تأیید':'ثبت رمز عبور':method==='otp'&&!challenge?'دریافت کد ورود':'ورود به سامانه'}
    </button>
    {mode==='register'&&step>0&&<button type="button" disabled={busy} onClick={()=>{setStep(step-1);setError('');}}>بازگشت</button>}
   </form>}
   {error&&<p role="alert">{error}</p>}
-  {mode!=='account'&&<div className={styles.cardLinks}>
+  {<div className={styles.cardLinks}>
    {mode==='login'?<><Link href="/researcher/recover">فراموشی رمز عبور</Link><Link href="/researcher/register">ایجاد حساب پژوهشگری</Link></>:<Link href="/researcher/login">ورود به پنل پژوهشی</Link>}
    <Link href="/">صفحه اصلی</Link>
   </div>}

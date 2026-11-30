@@ -87,3 +87,14 @@
  .registerLayout{grid-template-columns:1fr;max-width:640px}
  .payArtwork{width:min(100%,420px);justify-self:center}
 }
+
+.researcherPanel{width:min(100%,960px);padding:clamp(1rem,3vw,2rem);border-radius:1.4rem;background:#f5f9fe;color:#142744}
+.panelHeader{display:flex;align-items:start;justify-content:space-between;gap:1rem}
+.panelHeader h1,.panelContent h2{margin:0;color:#142744}
+.panelLogout button{min-height:44px;padding:.45rem .8rem;border:1px solid #9bb9d3;border-radius:.65rem}
+.panelNav{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:.65rem;margin:1.4rem 0}
+.panelNav a{display:flex;align-items:center;gap:.45rem;min-height:52px;padding:.55rem;border:1px solid #c8ddeb;border-radius:.7rem;background:white;color:#164573}
+.panelNav a[aria-current=page]{border-color:#347eb4;background:#e6f4ff}
+.panelContent{padding:1rem;background:white;border-radius:.85rem}
+.panelContent dd{margin:0;overflow-wrap:anywhere}
+.panelContent a{text-decoration:underline}

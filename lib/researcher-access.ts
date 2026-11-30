@@ -248,5 +248,5 @@ export async function revokeResearcherSession(){
 export async function researcherIdentity(){
  const session=(await cookies()).get(researcherCookie)?.value;
  if(!session||!(/^[\w-]{43}$/.test(session)))return null;
- return db().prepare('SELECT a.first_name FROM researcher_sessions s JOIN researcher_accounts a ON a.id=s.account_id AND a.session_version=s.session_version WHERE s.token_hash=? AND s.expires_at>?').bind(hash(session),Date.now()).first<{first_name:string}>();
+ return db().prepare('SELECT a.first_name,a.email FROM researcher_sessions s JOIN researcher_accounts a ON a.id=s.account_id AND a.session_version=s.session_version WHERE s.token_hash=? AND s.expires_at>?').bind(hash(session),Date.now()).first<{first_name:string;email:string}>();
 }
