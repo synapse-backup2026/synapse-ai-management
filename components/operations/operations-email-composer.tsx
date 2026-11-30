@@ -2,6 +2,7 @@
 
 import {useEffect,useRef,useState} from 'react';
 import {Send} from 'lucide-react';
+import Link from 'next/link';
 
 export type EmailTarget={id?:string;email?:string;subject?:string;body?:string};
 
@@ -22,9 +23,9 @@ export default function OperationsEmailComposer({target,onClose,onSent}:{target:
   }).catch(e=>{if(!controller.signal.aborted)setError(e.message);});
   return ()=>controller.abort();
  },[]);
- return <dialog ref={dialog} className="modal" dir="rtl" aria-labelledby="ops-email-title" onCancel={event=>{event.preventDefault();if(!busy)onClose();}}>
+ return <dialog ref={dialog} className="modal ops-email-composer" dir="rtl" aria-labelledby="ops-email-title" onCancel={event=>{event.preventDefault();if(!busy)onClose();}}>
   <div className="modal-heading"><h2 id="ops-email-title">{target.id?'ارسال پاسخ ایمیلی':'ارسال پیام جدید'}</h2><button type="button" className="secondary" onClick={onClose} disabled={busy}>بستن</button></div>
-  {result?<div role="status"><p>سرویس ایمیل پیام را پذیرفت.</p>{!result.recorded&&<p>ثبت در سابقه سامانه ناموفق بود. شناسه پیام <bdi>{result.emailId}</bdi></p>}</div>:
+  {result?<div role="status"><p>سرویس ایمیل پیام را پذیرفت.</p>{result.recorded&&<Link href="/operations?direction=outbound" onClick={onClose}>مشاهدهٔ ارتباطات خروجی</Link>}{!result.recorded&&<p>ثبت در سابقه سامانه ناموفق بود. شناسه پیام <bdi>{result.emailId}</bdi></p>}</div>:
    <form onSubmit={async event=>{
     event.preventDefault();
     if(busy||!settings?.ready)return;
@@ -49,10 +50,10 @@ export default function OperationsEmailComposer({target,onClose,onSent}:{target:
       <label>به<input type="email" multiple={!target.id} name="to" dir="ltr" defaultValue={target.email||''} readOnly={!!target.id} required/></label>
       <label>رونوشت (CC)<input type="email" multiple name="cc" dir="ltr" placeholder="با کاما جدا کنید"/></label>
       <label>رونوشت پنهان (BCC)<input type="email" multiple name="bcc" dir="ltr" placeholder="با کاما جدا کنید"/></label>
-      <label>موضوع<input name="subject" defaultValue={target.subject||''} maxLength={240} required/></label>
-      <label>پیوست<input name="files" type="file" multiple accept=".pdf,.docx,.xlsx,.csv,.txt,.png,.jpg,.jpeg,.webp"/><small>حداکثر ۵ فایل و در مجموع ۸ مگابایت</small></label>
      </div>
+     <label>موضوع<input name="subject" defaultValue={target.subject||''} maxLength={240} required/></label>
      <label>متن پیام<textarea name="body" rows={7} maxLength={12000} defaultValue={target.body||''} required/></label>
+     <label>پیوست<input name="files" type="file" multiple accept=".pdf,.docx,.xlsx,.csv,.txt,.png,.jpg,.jpeg,.webp"/><small>حداکثر ۵ فایل و در مجموع ۸ مگابایت</small></label>
      <button className="primary" disabled={!settings?.ready||busy}><Send size={16}/> {busy?'در حال ارسال…':'ارسال ایمیل'}</button>
     </fieldset>
    </form>}

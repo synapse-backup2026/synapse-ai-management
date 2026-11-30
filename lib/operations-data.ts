@@ -22,7 +22,10 @@ export async function readOperationsData(u:any,p:URLSearchParams){
  const assignmentStateSQL=routingReady?"request_state='awaiting_assignment'":"trim(assignee)=''";
  const view=p.get('view')||'',contact=(p.get('contact')||'').trim().slice(0,200);
  let where=permitted;const args:any[]=[...scopeArgs];
- if(view==='history'&&contact){where+=' AND (lower(email)=? OR phone=?)';args.push(contact.toLowerCase(),contact)}else{where+=' AND direction=?';args.push(p.get('direction')||'inbound')}
+ if(view==='history'&&contact){where+=' AND (lower(email)=? OR phone=?)';args.push(contact.toLowerCase(),contact)}
+ else if(view!=='tickets'&&p.get('direction')==='outbound'&&routingReady){
+  where+=" AND (direction='outbound' OR EXISTS (SELECT 1 FROM ops_communications AS sent WHERE sent.request_id=ops_items.id AND sent.direction='outbound' AND sent.delivery_status='sent' AND sent.message_id<>''))";
+ }else{where+=' AND direction=?';args.push(p.get('direction')||'inbound')}
  if(view==='tickets'){
   where+=' AND '+ticketSQL;
   const source=(p.get('ticketSource')||'').trim().slice(0,20);
