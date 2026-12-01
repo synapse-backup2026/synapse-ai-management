@@ -1,14 +1,14 @@
 import ResearcherCalendar from './researcher-calendar';
 import Link from 'next/link';
-import {Bell, Headset, House, Layers, ShoppingCart, TestTubes, Mail, Search, Settings, Sparkles, UserRound} from 'lucide-react';
+import {Bell, ChevronDown, Headset, House, Layers, ShoppingCart, TestTubes, Mail, Search, SlidersHorizontal, Sparkles} from 'lucide-react';
 import {ResearcherSupportWizard} from '../../../../components/support/ResearcherSupportWizard';
 import {db} from '../../../../lib/staff-server';
 import styles from '../../public.module.css';
 
 const sections=[
  {id:'home',Icon:House,title:'داشبورد اصلی',keywords:'داشبورد خانه اصلی'},
- {id:'order',Icon:ShoppingCart,title:'سبد سفارش خدمات پژوهشی',keywords:'سفارش ثبت خدمات پژوهشی آزمایشگاه'},
- {id:'samples',Icon:TestTubes,title:'نمونه‌ها و اقلام تحویلی',keywords:'نمونه تحویل اقلام'},
+ {id:'order',Icon:ShoppingCart,title:'سبد سفارش خدمات پذیرشی',keywords:'سفارش ثبت خدمات پژوهشی آزمایشگاه'},
+ {id:'samples',Icon:TestTubes,title:'ثبت نمونه‌ها و اقلام تحویلی پروژه',keywords:'نمونه تحویل اقلام'},
  {id:'support',Icon:Headset,title:'ثبت تیکت و مرکز پشتیبانی علمی',keywords:'تیکت پشتیبانی مشاوره'},
  {id:'orders',Icon:Layers,title:'مدیریت پروژه‌ها و سفارش‌ها',keywords:'پروژه سفارش وضعیت'},
 ] as const;
@@ -28,29 +28,35 @@ export default async function ResearcherPanel({accountId,name,email,section,quer
  const orders=active.id==='orders'&&!search?await db().prepare("SELECT id,title,created_at,status,subtype,reference,request_state FROM ops_items WHERE archived_at IS NULL AND json_extract(source_labels,'$.researcher_account_id')=? AND json_extract(source_labels,'$.website_form')='research_order' ORDER BY created_at DESC LIMIT 100").bind(accountId).all<{id:string;title:string;created_at:string;status:string;subtype:string;reference:string;request_state:string}>().catch(()=>null):null;
  return <section className={styles.researcherWorkspace}>
   <header className={styles.researcherHeader}>
-   <Link href={panel}><img src="/brand/synapse-menu.jpeg" alt="سیناپس" width={150} height={53}/></Link>
-   <div className={styles.researcherGreeting}><strong>{name}، خوش آمدید</strong><Link href="/researcher/register?promotion=1#synapse-pay" prefetch={false}>SYNAPSE PAY</Link></div>
-   <form action={panel} className={styles.researcherSearch}><input name="q" defaultValue={search} placeholder="جست‌وجو در بخش‌های پنل" aria-label="جست‌وجو در بخش‌های پنل"/><button aria-label="جست‌وجو"><Search size={19}/></button></form>
+   <Link className={styles.researcherIdentity} href={panel}>
+    <strong>پژوهشکده سلول و بافت هوشمند</strong>
+    <small dir="ltr">Smart Cell &amp; Tissue Research Institute</small>
+   </Link>
+   <form action={panel} className={styles.researcherSearch}>
+    <button aria-label="جست‌وجو"><Search size={25}/></button>
+    <input id="researcher-search" name="q" defaultValue={search} placeholder="نام، موضوع…" aria-label="جست‌وجو در بخش‌های پنل"/>
+    <kbd dir="ltr">Ctrl + K</kbd>
+   </form>
    <ResearcherCalendar compact/>
    <div className={styles.researcherTools}>
     <details><summary aria-label="اعلان‌ها"><Bell size={20}/></summary><p>اعلان‌های پژوهشگری هنوز به این پنل متصل نشده‌اند.</p></details>
     <Link href={href('support')} aria-label="پیام‌ها و پشتیبانی"><Mail size={20}/></Link>
-    <details><summary aria-label="دستیار پژوهش"><Sparkles size={20}/></summary><p>برای راهنمایی پژوهشی، <Link href={href('support')}>مرکز پشتیبانی</Link> را باز کنید.</p></details>
-    <Link href={href('profile')} aria-label="تنظیمات حساب"><Settings size={20}/></Link>
-    <details><summary><UserRound size={18}/>{name}</summary><div>
-     <Link href={href('profile')}>اطلاعات حساب</Link>
-     <Link href="/researcher/recover">بازیابی رمز عبور</Link>
-     <Link href="/"><House size={16}/>صفحهٔ اصلی سایت</Link>
+    <details><summary aria-label="دستیار پژوهش"><Sparkles size={24}/><small>AI</small></summary><p>برای راهنمایی پژوهشی، <Link href={href('support')}>مرکز پشتیبانی</Link> را باز کنید.</p></details>
+    <Link href={href('profile')} aria-label="تنظیمات حساب"><SlidersHorizontal size={22}/></Link>
+    <details className={styles.researcherProfile}><summary><span aria-hidden="true">{Array.from(name)[0]||'پ'}</span><b>{name}<small>حساب پژوهشگری</small></b><ChevronDown size={16}/></summary><div>
+     <Link href={href('profile')}>تنظیمات حساب من</Link>
+     <Link href="/researcher/recover">تغییر رمز ورود</Link>
+
      {logout}
     </div></details>
    </div>
   </header>
   <section className={styles.researcherPlus} aria-labelledby="researcher-plus-title">
    <div className={styles.researcherPlusCopy}>
+    <strong dir="ltr">SYNAPSE PLUS+</strong>
     <h1 id="researcher-plus-title">فرصت‌های بیشتر، مسیر پژوهشی هوشمندتر</h1>
     <p>مزایای اختصاصی پژوهشگران، بسته‌های خدمات و راهکارهای مدیریت هزینه‌های پژوهشی</p>
-    <strong dir="ltr">SYNAPSE PLUS+</strong>
-   </div>
+       </div>
    <div className={styles.researcherPlusCards}>
     {plusCards.map(([title,description])=><article key={title}>
      <small dir="ltr">SYNAPSE PLUS+</small><i aria-hidden="true"/>

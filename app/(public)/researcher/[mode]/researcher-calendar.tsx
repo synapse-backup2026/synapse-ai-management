@@ -9,6 +9,7 @@ const zone='Asia/Tehran';
 const parts=new Intl.DateTimeFormat('en-u-ca-persian',{timeZone:zone,year:'numeric',month:'numeric',day:'numeric'});
 const label=new Intl.DateTimeFormat('fa-IR-u-ca-persian',{timeZone:zone,year:'numeric',month:'long'});
 const weekday=new Intl.DateTimeFormat('en-US',{timeZone:zone,weekday:'short'});
+const fullDate=new Intl.DateTimeFormat('fa-IR-u-ca-persian',{timeZone:zone,dateStyle:'full'});
 const clock=new Intl.DateTimeFormat('fa-IR',{timeZone:zone,timeStyle:'medium'});
 const day=(date:number)=>Number(parts.formatToParts(date).find(part=>part.type==='day')?.value);
 const start=(date:number)=>date-(day(date)-1)*dayMs;
@@ -20,10 +21,20 @@ export default function ResearcherCalendar({compact=false}:{compact?:boolean}){
   const update=()=>setNow(Date.now());
   update();
   if(!compact)return;
+  const shortcut=(event:KeyboardEvent)=>{
+   if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'){
+    event.preventDefault();
+    document.getElementById('researcher-search')?.focus();
+   }
+  };
+  window.addEventListener('keydown',shortcut);
   const timer=setInterval(update,1000);
-  return ()=>clearInterval(timer);
+  return ()=>{
+   clearInterval(timer);
+   window.removeEventListener('keydown',shortcut);
+  };
  },[compact]);
- if(compact)return <div className={styles.researcherClock}>به وقت تهران <b>{now?clock.format(now):'—'}</b></div>;
+ if(compact)return <div className={styles.researcherClock}><span>◷ به وقت تهران</span><b dir="ltr">{now?clock.format(now):'—'}</b><small>{now?fullDate.format(now):''}</small></div>;
  if(!now)return <section className={styles.researcherCalendar} aria-label="تقویم شمسی"/>;
  const first=start(selected||now);
  const offset=['Sat','Sun','Mon','Tue','Wed','Thu','Fri'].indexOf(weekday.format(first));
