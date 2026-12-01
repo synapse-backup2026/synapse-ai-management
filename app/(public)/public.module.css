@@ -138,3 +138,22 @@
 .researcherPlusCards p{text-align:right;font-size:clamp(.75rem,1.15vw,.95rem);margin:0}
 @media(max-width:740px){.researcherPlusCards{grid-template-columns:repeat(2,minmax(0,255px))}}
 @media(max-width:350px){.researcherPlusCards{grid-template-columns:1fr}}
+
+.researcherHeader{background:linear-gradient(105deg,#153f68,#102e52);color:#fff}
+.researcherClock{display:flex;align-items:center;gap:.65rem;white-space:nowrap;background:#123452;border:1px solid #3c667f;padding:.65rem;border-radius:.75rem}
+.researcherSidebar{align-self:start;display:grid;min-width:0;background:linear-gradient(150deg,#071d33,#0d3955);color:white;border-radius:12px;padding:10px;overflow:visible;margin-inline-start:10px}
+.researcherSidebar nav{display:grid;gap:7px}
+.researcherSidebar a{display:flex;align-items:center;gap:8px;white-space:normal;color:white;border:1px solid #6089b2;border-radius:12px;background:linear-gradient(145deg,#153f64,#102944)}
+.researcherSidebar a[aria-current=page]{border-color:#ffd47d;box-shadow:inset 0 0 8px #f6c95f40}
+.researcherSidebar a svg{box-sizing:content-box;padding:6px;border-radius:8px;flex-shrink:0;background:#dce9ff;color:#163e66}
+.researcherSidebar a[data-section=order] svg{background:#ffc75a;color:#35210b}
+.researcherSidebar a[data-section=samples] svg{background:#158894;color:white}
+.researcherSidebar a[data-section=support] svg{background:#793cc5;color:white}
+.researcherSidebar a[data-section=orders] svg{background:#2573cc;color:white}
+.researcherCalendar{margin-top:12px;border:1px solid #6089b2;border-radius:12px;padding:7px;color:white}
+.researcherCalendar header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.researcherCalendar button{display:inline-flex;background:#ffd47d;color:#102944;border:0;border-radius:6px;padding:4px;cursor:pointer}
+.researcherCalendar>div{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center;font-size:.8rem}
+.researcherCalendar span{padding:4px 0;border-radius:5px;background:#16638b35}
+.researcherCalendar [aria-current=date]{background:#ffd47d;color:#102944;font-weight:700}
+@media(max-width:740px){.researcherSidebar{margin-inline:10px}.researcherCalendar{max-width:320px}}

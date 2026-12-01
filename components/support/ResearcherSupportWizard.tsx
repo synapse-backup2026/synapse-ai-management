@@ -13,18 +13,19 @@ import {researcherForms,ticketSourceOptions,type WebsiteFormId} from '../../lib/
 import {SupportChallenge} from './SupportChallenge';
 import './support-wizard.css';
 
-type Props={onPublicLogout?:()=>void;session?:string;verifiedEmail?:string;isInternalStaff?:boolean;onCancel?:()=>void;onSaved?:()=>void;publicSiteKey?:string;form?:WebsiteFormId};
+type Props={accountOrder?:boolean;onPublicLogout?:()=>void;session?:string;verifiedEmail?:string;isInternalStaff?:boolean;onCancel?:()=>void;onSaved?:()=>void;publicSiteKey?:string;form?:WebsiteFormId};
 type Receipt={id:string;trackingCode:string};
 type Upload={file:File;key:string};
 type SubmissionResponse={ok?:unknown;id?:unknown;trackingCode?:unknown;error?:unknown};
 type Attempt={key:string;data:SupportWizardData;group:string};
 
-export function ResearcherSupportWizard({isInternalStaff=false,onCancel,onSaved,publicSiteKey,form,session,verifiedEmail,onPublicLogout}:Props){
+export function ResearcherSupportWizard({accountOrder=false,isInternalStaff=false,onCancel,onSaved,publicSiteKey,form,session,verifiedEmail,onPublicLogout}:Props){
  const profile=form?researcherForms[form]:undefined;
  const topic=profile&&'topic' in profile?profile.topic:'';
  const firstStep=topic?3:profile?.category?2:1;
  const draft=()=>({...initialSupportData(),...(verifiedEmail?{email:verifiedEmail}:{}),categoryId:profile?.category||'',topicTitle:topic});
- const publicLive=!!publicSiteKey&&!isInternalStaff;
+ const publicLive=(!!publicSiteKey||accountOrder)&&!isInternalStaff;
+ const needsChallenge=publicLive&&!accountOrder;
  const live=isInternalStaff&&!!onSaved||publicLive;
  const [turnstileToken,setTurnstileToken]=useState('');
  const [challengeVersion,setChallengeVersion]=useState(0);
@@ -65,7 +66,7 @@ export function ResearcherSupportWizard({isInternalStaff=false,onCancel,onSaved,
 
  async function submit(){
   if(!live||submitting.current)return;
-  if(publicLive&&!turnstileToken){setError('بررسی امنیتی را کامل کنید.');return;}
+  if(needsChallenge&&!turnstileToken){setError('بررسی امنیتی را کامل کنید.');return;}
   const message=validateStep(3,data,isInternalStaff);
   if(message||!classification){setError(message||'موضوع معتبر انتخاب کنید.');return;}
   const attempt=currentAttempt.current??{key:crypto.randomUUID(),data,group:classification.group};
@@ -77,7 +78,8 @@ export function ResearcherSupportWizard({isInternalStaff=false,onCancel,onSaved,
    const d=attempt.data;
    const response=await fetch(publicLive?'/api/ticket-support/public':'/api/ticket-support',{
     method:'POST',
-    headers:{'Content-Type':'application/json'},
+    headers:{'Content-Type':'application/json',...(accountOrder?{'x-researcher-order':'1'}:{})},
+    signal:AbortSignal.timeout(25000),
     body:JSON.stringify({
      source:publicLive?'site':'direct',turnstileToken,form,session,group:attempt.group,category:d.categoryId,topic:d.topicTitle,title:d.topicTitle,
      description:d.description,clientName:d.name,phone:d.mobile,email:verifiedEmail||d.email,reference:d.orderNumber,
@@ -152,13 +154,13 @@ export function ResearcherSupportWizard({isInternalStaff=false,onCancel,onSaved,
   </header>
   <div className="sw-body">
    {onPublicLogout&&<button type="button" onClick={onPublicLogout}>خروج</button>}
-   {publicLive&&<button type="button" onClick={()=>{setTrackingOpen(v=>!v);setTrackingStatus('')}}>{trackingOpen?'بازگشت به ثبت درخواست':'پیگیری درخواست'}</button>}
+   {publicLive&&!accountOrder&&<button type="button" onClick={()=>{setTrackingOpen(v=>!v);setTrackingStatus('')}}>{trackingOpen?'بازگشت به ثبت درخواست':'پیگیری درخواست'}</button>}
    {trackingOpen?<form className="sw-fields" onSubmit={track}>
     <label>کد پیگیری<input required maxLength={36} dir="ltr" value={trackingCode} onChange={e=>setTrackingCode(e.target.value)}/></label>
     <button type="submit" className="sw-primary">مشاهده وضعیت</button>
     <p role="status">{trackingStatus}</p>
    </form>:<>
-   {!isInternalStaff&&<nav className="sw-entry-links" aria-label="فرم‌های پژوهشگر">
+   {!isInternalStaff&&!accountOrder&&<nav className="sw-entry-links" aria-label="فرم‌های پژوهشگر">
     {[{id:'',Icon:ClipboardList},{id:'research_order',Icon:FlaskConical},{id:'collaboration',Icon:Handshake},{id:'quick_request',Icon:Zap},{id:'contact',Icon:Phone}].map(({id,Icon})=>id?<button key={id} type="button" disabled><Icon size={14}/>{ticketSourceOptions.find(x=>x.id===id)?.label}</button>:<a key={id} href="/support" aria-current="page"><Icon size={14}/>تیکت پشتیبانی</a>)}
    </nav>}
    {profile&&<p className="sw-unit">{profile.description}</p>}
@@ -202,7 +204,7 @@ export function ResearcherSupportWizard({isInternalStaff=false,onCancel,onSaved,
    </section>)}
     </section>
    </div>
-   {publicLive&&step===3&&<SupportChallenge key={challengeVersion} siteKey={publicSiteKey} onToken={setTurnstileToken}/>}
+   {needsChallenge&&step===3&&publicSiteKey&&<SupportChallenge key={challengeVersion} siteKey={publicSiteKey} onToken={setTurnstileToken}/>}
    {(step>1||onCancel)&&<nav className="sw-nav" aria-label="حرکت بین مراحل">
     {!receipt&&step>1&&<button type="button" disabled={step===firstStep||locked} onClick={()=>{setError('');setStep(s=>Math.max(firstStep,s-1));}}><ChevronRight size={16}/> مرحله قبل</button>}
     {onCancel&&<button type="button" disabled={busy} onClick={onCancel}>بازگشت</button>}
