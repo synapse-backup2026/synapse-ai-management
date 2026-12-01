@@ -11,6 +11,7 @@ export default function OperationsEmailComposer({target,onClose,onSent}:{target:
  const key=useRef('');
  const [settings,setSettings]=useState<{from:string;ready:boolean}>();
  const [error,setError]=useState('');
+ const [copyStatus,setCopyStatus]=useState('');
  const [busy,setBusy]=useState(false);
  const [result,setResult]=useState<{recorded:boolean;emailId:string}>();
  useEffect(()=>{
@@ -54,10 +55,20 @@ export default function OperationsEmailComposer({target,onClose,onSent}:{target:
      <label>موضوع<input name="subject" defaultValue={target.subject||''} maxLength={240} required/></label>
      <label>متن پیام<textarea name="body" rows={7} maxLength={12000} defaultValue={target.body||''} required/></label>
      <label>پیوست<input name="files" type="file" multiple accept=".pdf,.docx,.xlsx,.csv,.txt,.png,.jpg,.jpeg,.webp"/><small>حداکثر ۵ فایل و در مجموع ۸ مگابایت</small></label>
+     {!settings?.ready&&<button type="button" className="secondary" onClick={async event=>{
+      const form=event.currentTarget.form;
+      if(!form)return;
+      const fields=new FormData(form);
+      const text=[String(fields.get('subject')||''),String(fields.get('body')||'')].filter(value=>value.trim()).join('\n\n');
+      if(!text){setCopyStatus('ابتدا موضوع یا متن پیام را بنویسید.');return;}
+      try{await navigator.clipboard.writeText(text);setCopyStatus('متن پیام کپی شد.');}
+      catch{setCopyStatus('کپی انجام نشد. متن را از کادر پیام انتخاب کنید.');}
+     }}>کپی متن پیام</button>}
+     {copyStatus&&<p role="status">{copyStatus}</p>}
      <button className="primary" disabled={!settings?.ready||busy}><Send size={16}/> {busy?'در حال ارسال…':'ارسال ایمیل'}</button>
     </fieldset>
    </form>}
-  {settings&&!settings.ready&&<p role="status">فرستندهٔ سازمانی هنوز روی سرور فعال نشده است.</p>}
+  {settings&&!settings.ready&&<p role="status">تا اتصال فرستندهٔ سایت، می‌توانید متن پاسخ را بنویسید و کپی کنید.</p>}
   {error&&<p className="error-banner" role="alert">{error}</p>}
  </dialog>;
 }

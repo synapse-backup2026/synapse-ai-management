@@ -5,7 +5,6 @@ import {intakeResponsibleRoles,responsibilityCategories,responsibilityTopics} fr
 import {incomingISO} from '../../lib/incoming-dates';
 import {tehranDay,validDay} from '../../lib/operations-date-filter';
 import './ticket-dashboard.css';
-import {ticketSourceOptions} from '../../lib/ticket-sources-mapping';
 const fa=(n:number)=>n.toLocaleString('fa-IR');
 const dayShift=(s:string,n:number)=>{const d=new Date(s+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
 const pf=new Intl.DateTimeFormat('en-u-ca-persian',{timeZone:'Asia/Tehran',year:'numeric',month:'numeric',day:'numeric'});
@@ -42,13 +41,13 @@ const researchAreas=[
 ];
 
 type AreaProps={
- role:string;category:string;topic:string;group:string;query:string;source:string;status:string;sort:string;statuses:Record<string,string>;
- onCategory:(v:string)=>void;onTopic:(v:string)=>void;onQuery:(v:string)=>void;onSource:(v:string)=>void;
+ role:string;category:string;topic:string;group:string;query:string;status:string;sort:string;statuses:Record<string,string>;
+ onCategory:(v:string)=>void;onTopic:(v:string)=>void;onQuery:(v:string)=>void;
  onStatus:(v:string)=>void;onSort:(v:string)=>void;onSearch:()=>void;
  onArea:(categories:string[],group:string)=>void;
 };
 
-export function ResponsibilityArea({role,category,topic,group,query,source,status,sort,statuses,onStatus,onSort,onCategory,onTopic,onQuery,onSource,onArea,onSearch}:AreaProps){
+export function ResponsibilityArea({role,category,topic,group,query,status,sort,statuses,onStatus,onSort,onCategory,onTopic,onQuery,onArea,onSearch}:AreaProps){
  const [expanded,setExpanded]=useState(false);
  const label=intakeResponsibleRoles.find(r=>r.id===role)?.label;
  const categories=responsibilityCategories(label?role:'director');
@@ -66,7 +65,6 @@ export function ResponsibilityArea({role,category,topic,group,query,source,statu
    <select aria-label="موضوعات" disabled={!selected} value={topic} onChange={e=>onTopic(e.target.value)}><option value="">موضوعات</option>{topics.map(t=><option key={t.title} value={t.title}>{t.title}</option>)}</select>
    <select aria-label="وضعیت" value={status} onChange={e=>onStatus(e.target.value)}><option value="">همه وضعیت‌ها</option>{Object.entries(statuses).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select>
    <select aria-label="ترتیب پیام‌ها" value={sort} onChange={e=>onSort(e.target.value)}><option value="desc">ترتیب: جدیدترین دریافت</option><option value="asc">ترتیب: قدیمی‌ترین دریافت</option></select>
-   <select aria-label="منبع تیکت" value={source} onChange={e=>onSource(e.target.value)}>{ticketSourceOptions.map(o=><option key={o.id} value={o.id}>{o.label}</option>)}</select>
   </div>
   <div className="v3-role-fields v3-role-utility">
 
