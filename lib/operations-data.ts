@@ -12,7 +12,7 @@ import {operationPayments} from './finance-data';
 import {hasDataAccess} from './auth-policy';
 import {intakeMembers} from './intake-server';
 import {ticketSQL,isTicket} from './intake-policy';
-import {siteTicketCategories,directTicketCategories,getTicketCategories} from './ticket-support-taxonomy';
+import {siteTicketCategories,directTicketCategories} from './ticket-support-taxonomy';
 import {legacyCategoryForSite} from './operations-intake-ui';
 import {intakeCategory,unifiedIntakeCategories,intakeResponsibleRoles,seniorResearchMayReview} from './unified-intake-taxonomy';
 export async function readOperationsData(u:any,p:URLSearchParams){
@@ -27,45 +27,11 @@ export async function readOperationsData(u:any,p:URLSearchParams){
   where+=" AND (direction='outbound' OR EXISTS (SELECT 1 FROM ops_communications AS sent WHERE sent.request_id=ops_items.id AND sent.direction='outbound' AND sent.delivery_status='sent' AND sent.message_id<>''))";
  }else{where+=' AND direction=?';args.push(p.get('direction')||'inbound')}
  if(view==='tickets'){
-  where+=' AND '+ticketSQL;
-  const source=(p.get('ticketSource')||'').trim().slice(0,20);
-  const ticketCategory=(p.get('ticketCategory')||'').trim().slice(0,80);
-  const ticketTopic=(p.get('ticketTopic')||'').trim().slice(0,160);
-  if(source==='legacy'){where+=" AND (source_type='gmail' OR channel IN ('gmail','whatsapp','telegram','bale','rubika','instagram','linkedin'))"}
-  else if(source==='site'||source==='direct'){
-   where+=" AND json_extract(source_labels,'$.ticket_source')=?";
-   args.push(source);
-   if(source==='site')where+=" AND COALESCE(json_extract(source_labels,'$.website_form'),'') NOT IN ('research_order','quick_request','collaboration','contact')";
-  }
-  else if(source==='gmail'){where+=" AND (source_type='gmail' OR channel='gmail')"}
-  else if(['research_order','quick_request','collaboration','contact'].includes(source)){
-   // Explicit verified form metadata only; unknown historical forms stay in all sources.
-   where+=" AND channel='website' AND json_extract(source_labels,'$.website_form')=?";args.push(source)
-  }
-  else if(source){where+=' AND 1=0'}
-  if(ticketCategory){
-   const cat=(source==='direct'?getTicketCategories('direct'):siteTicketCategories).find(c=>c.id===ticketCategory);
-   const legacyGroups:Record<string,string>={orders:'customers',invoices:'billing',payments:'billing',results:'results',projects:'projects',internal:'internal',system:'system'};
-   if(intakeCategory(ticketCategory)){where+=" AND json_extract(source_labels,'$.ticket_category')=?";args.push(ticketCategory)}
-   else if(!cat){where+=' AND 1=0'}
-   else if(source==='site'||source==='direct'){where+=" AND json_extract(source_labels,'$.ticket_category')=?";args.push(ticketCategory)}
-   else{
-    where+=" AND (json_extract(source_labels,'$.ticket_category')=?"+(legacyGroups[ticketCategory]?" OR (COALESCE(json_extract(source_labels,'$.ticket_v'),0)=0 AND category=?)":"")+")";
-    args.push(ticketCategory);if(legacyGroups[ticketCategory])args.push(legacyGroups[ticketCategory]);
-   }
-  }
-  if(ticketTopic){
-   const cat=(source==='direct'?getTicketCategories('direct'):siteTicketCategories).find(c=>c.id===ticketCategory);
-   if(intakeCategory(ticketCategory)){
-    if(!intakeCategory(ticketCategory)!.topics.some(t=>t.title===ticketTopic))where+=' AND 1=0';
-    else{where+=" AND json_extract(source_labels,'$.ticket_topic')=?";args.push(ticketTopic)}
-   }else if(!cat||!cat.topics.some(topic=>topic===ticketTopic)){where+=' AND 1=0'}
-   else{
-    // Never guess a precise topic for a legacy message: only exact historic subtype matches.
-    where+=" AND (json_extract(source_labels,'$.ticket_topic')=?"+(!source||source==='legacy'?" OR (COALESCE(json_extract(source_labels,'$.ticket_v'),0)=0 AND subtype=?)":"")+")";
-    args.push(ticketTopic);if(!source||source==='legacy')args.push(ticketTopic);
-   }
-  }
+  where+=" AND "+ticketSQL+" AND channel='website' AND is_ticket=1"
+   +" AND json_extract(source_labels,'$.researcher_account_id') IS NOT NULL"
+   +" AND json_extract(source_labels,'$.ticket_researcher_form')='1'"
+   +" AND json_extract(source_labels,'$.ticket_source')='site'";
+
 }
  const unifiedGroup=(p.get('unifiedGroup')||'').slice(0,30),unifiedCategory=(p.get('unifiedCategory')||'').slice(0,80),unifiedTopic=(p.get('unifiedTopic')||'').slice(0,160);
  const unifiedRole=(p.get('unifiedRole')||'').slice(0,80);
