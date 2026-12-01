@@ -173,8 +173,12 @@ export async function registerResearcher(body:Record<string,unknown>){
  const phoneVerified=await verifyRegistration(body,true);
  const id=randomUUID(),proof=token(),now=Date.now();
  const created=await db().prepare('INSERT INTO researcher_accounts(id,phone,email,first_name,last_name,profile,accepted_at,activation_hash,activation_expires,phone_verified) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING RETURNING id').bind(id,phone,email,first,last,profile,now,hash(proof),now+1800000,phoneVerified).first();
- check(created,'ساخت حساب انجام نشد. برای حساب موجود از بازیابی استفاده کنید.',409);
- await sendPasswordLink({email,phone,phone_verified:phoneVerified},false,proof);
+ // A newly verified email can resume the same unfinished registration.
+ const pending=!created&&registrationChannel(body)==='email'
+  ?await db().prepare('UPDATE researcher_accounts SET activation_hash=?,activation_expires=? WHERE email=? AND phone=? AND password_hash IS NULL RETURNING phone_verified').bind(hash(proof),now+1800000,email,phone).first<Pick<Account,'phone_verified'>>()
+  :null;
+ check(created||pending,'ساخت حساب انجام نشد. برای حساب موجود از بازیابی استفاده کنید.',409);
+ await sendPasswordLink({email,phone,phone_verified:pending?.phone_verified??phoneVerified},false,proof);
  const template=process.env.SYNAPSE_RESEARCHER_SMS_WELCOME_TEMPLATE;
  if(template&&phoneVerified)await sms(phone,'SYNAPSE',template).catch(()=>console.warn('Researcher welcome SMS unavailable'));
 }
