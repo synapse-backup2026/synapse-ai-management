@@ -28,7 +28,7 @@ export default function AccessForm({mode,status,activation,loggedOut}:{mode:Mode
  const code=()=>field('code',(mode==='register'&&channel==='email'||mode==='login'&&values.phone?.includes('@'))?'کد تأیید ایمیل *':'کد تأیید پیامکی *',{required:true,autoComplete:'one-time-code',direction:'ltr',max:6});
  async function request(action:string){
   const response=await fetch('/api/researcher/access',{method:'POST',signal:AbortSignal.timeout(25000),headers:{'Content-Type':'application/json'},body:JSON.stringify({...values,action,challenge,channel,previous,accepted,token:proof})});
-  const data=await response.json().catch(()=>({})) as {challenge?:string;error?:string};
+  const data=await response.json().catch(()=>({})) as {challenge?:string;error?:string;signedIn?:boolean};
   if(!response.ok)throw Error(data.error||'سرویس پاسخ معتبر نداد. دوباره تلاش کنید.');
   return data;
  }
@@ -55,7 +55,8 @@ export default function AccessForm({mode,status,activation,loggedOut}:{mode:Mode
     setDone('اگر حسابی با این ایمیل ثبت شده باشد، پیوند تعیین رمز ارسال می‌شود.');
    }else if(mode==='password'){
     if(activation&&!challenge)setChallenge((await request('activate-code')).challenge??'');
-    else{await request('password');setDone('رمز عبور ثبت شد. اکنون می‌توانید وارد شوید.');}
+    else if((await request('password')).signedIn){window.location.replace('/researcher/account');}
+    else{setDone('رمز عبور ثبت شد. اکنون می‌توانید وارد شوید.');}
    }else{
     await request('logout');window.location.replace('/researcher/login?loggedOut=1');
    }

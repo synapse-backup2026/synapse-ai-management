@@ -7,6 +7,12 @@ function json(data:Record<string,unknown>,status=200){
  return NextResponse.json(data,{status,headers:{'Cache-Control':'no-store'}});
 }
 
+function sessionResponse(session:string){
+ const response=json({ok:true,signedIn:true});
+ response.cookies.set(researcherCookie,session,{httpOnly:true,secure:true,sameSite:'lax',path:'/',maxAge:sessionAge});
+ return response;
+}
+
 export async function POST(req:Request){
  try{
   check(req.headers.get('origin')===requestOrigin(req),'درخواست نامعتبر است.',403);
@@ -31,16 +37,13 @@ export async function POST(req:Request){
     break;
    case 'activate-code':
     return json({challenge:await activationCode(text(body.token,44),phoneOf(body.phone))});
-   case 'password':
-    await setResearcherPassword(text(body.token,44),typeof body.password==='string'?body.password:'',body);
-    break;
-   case 'otp':
-   case 'login':{
-    const session=await researcherLogin(body,body.action==='otp');
-    const response=json({ok:true});
-    response.cookies.set(researcherCookie,session,{httpOnly:true,secure:true,sameSite:'lax',path:'/',maxAge:sessionAge});
-    return response;
+   case 'password':{
+    const session=await setResearcherPassword(text(body.token,44),typeof body.password==='string'?body.password:'',body);
+    return session?sessionResponse(session):json({ok:true});
    }
+   case 'otp':
+   case 'login':
+    return sessionResponse(await researcherLogin(body,body.action==='otp'));
    case 'logout':{
     await revokeResearcherSession();
     const response=json({ok:true});

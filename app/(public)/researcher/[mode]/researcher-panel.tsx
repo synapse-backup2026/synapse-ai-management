@@ -10,10 +10,13 @@ const sections=[
  {id:'order',title:'سفارش خدمات پژوهشی',keywords:'سفارش ثبت خدمات پژوهشی آزمایشگاه'},
  {id:'samples',title:'نمونه‌ها و اقلام تحویلی',keywords:'نمونه تحویل اقلام'},
  {id:'support',title:'تیکت و پشتیبانی',keywords:'تیکت پشتیبانی مشاوره'},
- {id:'finance',title:'پرداخت و هزینه‌ها',keywords:'مالی پرداخت هزینه'},
  {id:'orders',title:'پروژه‌ها و سفارش‌ها',keywords:'پروژه سفارش وضعیت'},
- {id:'invoices',title:'فاکتورهای من',keywords:'فاکتور مالی'},
- {id:'payments',title:'پرداخت‌های من',keywords:'پرداخت مالی'},
+] as const;
+const plusCards=[
+ ['SYNAPSE PAY','تأمین اعتبار هزینه خدمات پژوهشی با اقساط یک‌ساله'],
+ ['SYNAPSE CLUB','دسترسی به سطوح بالاتر عضویت با مزایای همکاری مستمر'],
+ ['RESEARCH WALLET','بازگشت هزینه خدمات آزمایشگاهی به اعتبار خدمات آینده'],
+ ['RESEARCH OFFERS','پیشنهادهای اختصاصی در بازه‌های منتخب آزمایشگاهی'],
 ] as const;
 const panel='/researcher/account';
 const href=(id:string)=>panel+'?section='+id;
@@ -42,6 +45,19 @@ export default async function ResearcherPanel({accountId,name,email,section,quer
     </div></details>
    </div>
   </header>
+  <section className={styles.researcherPlus} aria-labelledby="researcher-plus-title">
+   <div className={styles.researcherPlusCopy}>
+    <h1 id="researcher-plus-title">فرصت‌های بیشتر، مسیر پژوهشی هوشمندتر</h1>
+    <p>مزایای اختصاصی پژوهشگران، بسته‌های خدمات و راهکارهای مدیریت هزینه‌های پژوهشی</p>
+    <strong dir="ltr">SYNAPSE PLUS+</strong>
+   </div>
+   <div className={styles.researcherPlusCards}>
+    {plusCards.map(([title,description])=><article key={title}>
+     <small dir="ltr">SYNAPSE PLUS+</small><i aria-hidden="true"/>
+     <h2 dir="ltr">{title}</h2><p>{description}</p>
+    </article>)}
+   </div>
+  </section>
   <div className={styles.researcherGrid}>
    <nav className={styles.researcherSidebar} aria-label="منوی پنل پژوهشگر">
     {sections.map(item=><Link key={item.id} href={href(item.id)} aria-current={!search&&section!=='profile'&&active.id===item.id?'page':undefined}>{item.title}</Link>)}
@@ -53,8 +69,7 @@ export default async function ResearcherPanel({accountId,name,email,section,quer
      active.id==='order'?<><h1>{active.title}</h1>{siteKey?<ResearcherSupportWizard key="order" form="research_order" publicSiteKey={siteKey} verifiedEmail={email}/>:<p>فرم ثبت سفارش پس از فعال‌سازی تنظیمات عمومی پشتیبانی در دسترس است.</p>}</>:
      active.id==='samples'?<><h1>{active.title}</h1><iframe className={styles.sampleFrame} src="/synapse-sample-form.html?researcher=1" title="برگهٔ تحویل و اطلاعات نمونه‌های محقق"/></>:
      active.id==='support'?<><h1>{active.title}</h1><Link href="/support">باز کردن فرم ثبت تیکت و پیگیری</Link></>:
-     active.id==='orders'?<><h1>{active.title}</h1>{orders?.results.length?<div className={styles.researcherTable}><table><thead><tr><th>عنوان درخواست</th><th>تاریخ ثبت</th><th>وضعیت</th></tr></thead><tbody>{orders.results.map((row,index)=><tr key={index}><td>{row.title}</td><td>{new Date(row.created_at).toLocaleDateString('fa-IR')}</td><td>{row.status==='closed'?'بسته‌شده':'در حال پیگیری'}</td></tr>)}</tbody></table></div>:<p>سفارشی از این حساب ثبت نشده است.</p>}</>:
-     <><h1>{active.title}</h1><p>نمایش سوابق مالی پس از اتصال پرونده به حساب پژوهشگری در دسترس است.</p></>}
+     active.id==='orders'?<><h1>{active.title}</h1>{orders?.results.length?<div className={styles.researcherTable}><table><thead><tr><th>عنوان درخواست</th><th>تاریخ ثبت</th><th>وضعیت</th></tr></thead><tbody>{orders.results.map((row,index)=><tr key={index}><td>{row.title}</td><td>{new Date(row.created_at).toLocaleDateString('fa-IR')}</td><td>{row.status==='closed'?'بسته‌شده':'در حال پیگیری'}</td></tr>)}</tbody></table></div>:<p>سفارشی از این حساب ثبت نشده است.</p>}</>:null}
    </main>
   </div>
  </section>;
