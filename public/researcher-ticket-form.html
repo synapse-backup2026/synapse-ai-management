@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="fa" dir="rtl">
 <head>
-<script>if(new URLSearchParams(location.search).get("view")==="workspace")document.documentElement.classList.add("compact-workspace");</script>
+<script>if(["workspace","researcher"].includes(new URLSearchParams(location.search).get("view")))document.documentElement.classList.add("compact-workspace");</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>تیکت و پشتیبانی پژوهشگران | SYNAPSE</title>
@@ -143,6 +143,7 @@ fieldset:disabled .control{background:#fafbfe;color:#657084}
 @media(max-width:430px){.fields{grid-template-columns:1fr}.input-wrap .control{font-size:16px}.foot{justify-content:flex-start}}
 #attach svg,.input-wrap svg{vertical-align:middle}
 @media(min-width:721px){
+ html[data-researcher-panel] .masthead{display:none}
  .compact-workspace main{padding-bottom:10px}
  .compact-workspace .masthead{min-height:112px;padding-block:4px 10px}
  .compact-workspace .masthead h1{font-size:clamp(27px,4vw,56px)}
@@ -484,6 +485,9 @@ async function responseData(response) {
   return result;
 }
 
+const inResearcherPanel = new URLSearchParams(location.search).get("view")==="researcher";
+const panelHeaders = inResearcherPanel ? {"x-researcher-panel":"1"} : {};
+if(inResearcherPanel) document.documentElement.dataset.researcherPanel = "";
 async function uploadFiles() {
   byId("retry-files").hidden = true;
   byId("submit-status").textContent = pendingUploads.length ? "در حال ذخیرهٔ پیوست‌ها…" : "";
@@ -494,7 +498,7 @@ async function uploadFiles() {
       data.set("ticket_id",receipt.id);
       data.set("file",file);
       data.set("upload_key",key);
-      await responseData(await fetch("/api/ticket-support/files",{method:"POST",body:data}));
+      await responseData(await fetch("/api/ticket-support/files",{method:"POST",body:data,headers:panelHeaders}));
       pendingUploads.shift();
     }
     byId("receipt-files").textContent = receipt.fileCount
@@ -523,7 +527,7 @@ form.addEventListener("submit", async (event) => {
   byId("submit-status").textContent = "در حال ثبت درخواست…";
   try {
     const result = await responseData(await fetch("/api/ticket-support",{
-      method:"POST",headers:{"Content-Type":"application/json"},
+      method:"POST",headers:{"Content-Type":"application/json",...panelHeaders},
       body:JSON.stringify({...payload,requestKey:attempt.key})
     }));
     if (!/^\d{6}$/.test(result.trackingCode) || typeof result.id !== "string") throw new Error("پاسخ ثبت معتبر نیست. دوباره تلاش کنید.");

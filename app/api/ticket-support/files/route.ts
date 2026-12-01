@@ -1,3 +1,5 @@
+import {researcherIdentity} from '../../../../lib/researcher-access';
+import {publicSupportLimit} from '../../../../lib/public-support';
 import {assert,storeTicketFile} from '../../../../lib/ticket-support-upload';
 import {privateTicketGet} from '../../../../lib/ticket-private-storage';
 import {identity,db,json} from '../../../../lib/staff-server';
@@ -13,6 +15,17 @@ async function record(user:any,id:string){
 }
 export async function POST(req:Request){
  if(req.headers.get('origin')!==requestOrigin(req))return json({error:'درخواست نامعتبر'},403);
+ if(req.headers.get('x-researcher-panel')==='1'){
+  const account=await researcherIdentity();
+  if(!account)return json({error:'ابتدا وارد حساب پژوهشگری شوید.'},403);
+  return storeTicketFile(req,async id=>{
+   const ticket=await db().prepare("SELECT * FROM ops_items WHERE id=? AND archived_at IS NULL AND json_extract(source_labels,'$.researcher_account_id')=?").bind(id,account.id).first<any>();
+   assert(ticket,'درخواست پیدا نشد',404);
+   assert(Date.parse(ticket.created_at)>Date.now()-30*60*1000,'مهلت بارگذاری پیوست به پایان رسیده است.',403);
+   await publicSupportLimit('account-ticket-files',id,15);
+   return {ticket,actor:'researcher-panel'};
+  });
+ }
  const u=await identity();
  if(!u||u.laboratory)return json({error:'دسترسی ندارید'},403);
  return storeTicketFile(req,async id=>{

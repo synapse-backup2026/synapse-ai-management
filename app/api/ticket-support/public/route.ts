@@ -1,3 +1,5 @@
+import {limitedText} from '../../../../lib/integration-store';
+import {requestOrigin} from '../../../../lib/request-origin';
 import {researcherIdentity} from '../../../../lib/researcher-access';
 import {researcherFormAllows} from '../../../../lib/ticket-sources-mapping';
 import {supportAccessReady,supportSession} from '../../../../lib/public-support-access';
@@ -13,7 +15,11 @@ export const dynamic='force-dynamic';
 
 export async function POST(req:Request){
  try{
-  const body=await supportPublicBody(req);
+  const accountOrder=req.headers.get('x-researcher-order')==='1';
+  const account=accountOrder?await researcherIdentity():null;
+  if(accountOrder&&(!account||!req.headers.get('origin')||req.headers.get('origin')!==requestOrigin(req)))return json({error:'ابتدا وارد حساب پژوهشگری شوید.'},403);
+  const body=accountOrder?JSON.parse(await limitedText(req,128*1024)):await supportPublicBody(req);
+  if(accountOrder&&body?.form!=='research_order')return json({error:'درخواست سفارش معتبر نیست.'},400);
   if(body?.action==='track'){
    const code=String(body.code||'').trim();
    if(!supportUuid.test(code))return json({error:'کد پیگیری معتبر نیست.'},400);
@@ -25,7 +31,7 @@ export async function POST(req:Request){
    return Response.json({ok:true,status},{headers:{'Cache-Control':'no-store'}});
   }
   const form=body?.form;
-  const researcher=form==='research_order'?await researcherIdentity():null;
+  const researcher=form==='research_order'?account??await researcherIdentity():null;
   if(form!==undefined&&(!researcher||form!=='research_order'||!researcherFormAllows(form,body.category,body.topic)))return json({error:'این فرم برای این حساب در دسترس نیست.'},403);
   const session=researcher||(supportAccessReady()?supportSession(body?.session):null);
   const entry={...body,...(session?{email:session.email}:{}),source:'site',title:'',due:''};
@@ -35,8 +41,8 @@ export async function POST(req:Request){
   if(supportDescriptionWordCount(entry.description)>maxSupportDescriptionWords){
    return json({error:'شرح درخواست حداکثر ۱٬۰۰۰ کلمه باشد.'},400);
   }
-  await verifyPublicSupport(body.turnstileToken);
-  await publicSupportLimit('submit',normalizeIranPhone(entry.phone),8);
+  if(!accountOrder)await verifyPublicSupport(body.turnstileToken);
+  await publicSupportLimit('submit',account?.id||normalizeIranPhone(entry.phone),8);
   return Response.json(await submitSupportTicket({email:OWNER,manager:true,name:'مرکز پشتیبانی پژوهشگر'},entry,true,form==='research_order'?'research_order':undefined,undefined,researcher?.id),{headers:{'Cache-Control':'no-store'}});
  }catch(error){
   const failure=error as {status?:number;message?:string};

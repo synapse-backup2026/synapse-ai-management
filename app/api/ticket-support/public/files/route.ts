@@ -1,3 +1,4 @@
+import {requestOrigin} from '../../../../../lib/request-origin';
 import {researcherIdentity} from '../../../../../lib/researcher-access';
 import {supportAccessReady,supportSession} from '../../../../../lib/public-support-access';
 import {db,json} from '../../../../../lib/staff-server';
@@ -8,8 +9,9 @@ export const dynamic='force-dynamic';
 
 export async function POST(req:Request){
  try{
-  requirePublicSupport(req);
   const portal=req.headers.get('x-researcher-order')==='1';
+  if(portal)assert(!!req.headers.get('origin')&&req.headers.get('origin')===requestOrigin(req),'درخواست نامعتبر است.',403);
+  else requirePublicSupport(req);
   const researcher=portal?await researcherIdentity():null;
   assert(!portal||researcher,'ابتدا وارد حساب پژوهشگری شوید.',403);
   const session=researcher||(supportAccessReady()?supportSession(req.headers.get('x-support-session')):null);
