@@ -1,3 +1,6 @@
+import {dispatchCreate} from '../../../../lib/dispatch-engine';
+import {digest} from '../../../../lib/staff-auth';
+import {OWNER} from '../../../../lib/staff-policy';
 import {researcherIdentity} from '../../../../lib/researcher-access';
 import {limitedText} from '../../../../lib/integration-store';
 import {motherProject} from '../../../../lib/laboratory-mother';
@@ -180,8 +183,21 @@ async function researcherSheets(request:Request,save=false){
     const value=payload.safeParse(JSON.parse(await limitedText(request,1000000)));
     if(!value.success||value.data.action!=='save'||value.data.revision!==0)return json({error:'اطلاعات برگه معتبر نیست یا برگه قبلاً ثبت شده است.'},400);
     const updatedAt=new Date().toISOString();
-    await store.prepare("INSERT OR IGNORE INTO researcher_sample_sheets (id,created_by,sheet,updated_at,destination) VALUES (?,?,?,?,?)")
-      .bind(value.data.id,owner,JSON.stringify({...value.data.sheet,...contact,acceptanceVersion:1,acceptanceSignedAt:updatedAt,acceptanceSignedBy:user.email}),updatedAt,warehouse).run();
+    const {id,sheet}=value.data;
+    const signedSheet=JSON.stringify({...sheet,...contact,acceptanceVersion:1,acceptanceSignedAt:updatedAt,acceptanceSignedBy:user.email});
+    const topic='تحویل نمونه یا مواد پروژه';
+    const title='برگهٔ تحویل نمونه · '+sheet.invoice;
+    await dispatchCreate({email:OWNER,manager:true,name:'پذیرش پژوهشگران'},{
+      sourceKey:'researcher-sample:'+user.id+':'+id,noContentMatch:true,partyKind:'customer',direction:'inbound',channel:'website',
+      title,subtype:topic,unifiedCategory:'service_orders',unifiedTopic:topic,clientName:contact.name,email:contact.email,
+      phone:contact.mobile||sheet.mobile,reference:sheet.invoice,
+      sourceBody:'شماره فاکتور: '+sheet.invoice+'\nتعداد ردیف نمونه: '+sheet.samples.length+'\nشناسه برگه: '+id,
+    },true,'',{
+      labels:{researcher_account_id:user.id,researcher_sample_sheet_id:id},
+      fingerprint:await digest(JSON.stringify({account:user.id,sheet})),
+      onCreate:assignee=>store.prepare("INSERT INTO researcher_sample_sheets (id,created_by,sheet,updated_at,destination,assigned_to) VALUES (?,?,?,?,?,?)")
+        .bind(id,owner,signedSheet,updatedAt,warehouse,assignee),
+    });
     const row=await store.prepare(`SELECT ${fields} FROM researcher_sample_sheets WHERE id=? AND created_by=? AND deleted_at IS NULL`).bind(value.data.id,owner).first<RecordRow>();
     return row?json({ok:true,record:{...publicRecord(row),destination:'',destinationKey:''}}):json({error:'ثبت برگه انجام نشد.'},409);
   }
