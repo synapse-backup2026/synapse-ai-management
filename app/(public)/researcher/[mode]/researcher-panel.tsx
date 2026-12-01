@@ -1,7 +1,7 @@
 import ResearcherCalendar from './researcher-calendar';
 import Link from 'next/link';
 import {Bell, ChevronDown, Headset, House, Layers, ShoppingCart, TestTubes, Mail, Search, SlidersHorizontal, Sparkles} from 'lucide-react';
-import {db} from '../../../../lib/staff-server';
+import {ResearcherHistory} from './researcher-history';
 import styles from '../../public.module.css';
 
 const sections=[
@@ -24,7 +24,6 @@ export default async function ResearcherPanel({accountId,name,email,section,quer
  const active=sections.find(item=>item.id===section)||sections[0];
  const search=query?.trim().slice(0,100);
  const matches=search?sections.filter(item=>item.keywords.includes(search)||item.title.includes(search)):null;
- const orders=active.id==='orders'&&!search?await db().prepare("SELECT id,title,created_at,status,subtype,reference,request_state FROM ops_items WHERE archived_at IS NULL AND json_extract(source_labels,'$.researcher_account_id')=? AND json_extract(source_labels,'$.website_form')='research_order' ORDER BY created_at DESC LIMIT 100").bind(accountId).all<{id:string;title:string;created_at:string;status:string;subtype:string;reference:string;request_state:string}>().catch(()=>null):null;
  return <section className={styles.researcherWorkspace}>
   <header className={styles.researcherHeader}>
    <Link className={styles.researcherIdentity} href={panel}>
@@ -70,11 +69,11 @@ export default async function ResearcherPanel({accountId,name,email,section,quer
    <main className={styles.researcherMain}>
     {matches?<><h1>نتایج جست‌وجو</h1>{matches.length?<ul>{matches.map(item=><li key={item.id}><Link href={href(item.id)}>{item.title}</Link></li>)}</ul>:<p>بخشی با این نام پیدا نشد.</p>}</>:
      section==='profile'?<><h1>اطلاعات حساب</h1><p>{name}</p><p><bdi>{email}</bdi></p></>:
-     active.id==='home'?<><h1>داشبورد اصلی</h1><img className={styles.servicesArtwork} src="/home/researcher-services.webp" width={899} height={698} alt="خدمات پشتیبانی پژوهشی سیناپس"/></>:
+     active.id==='home'?<><h1>داشبورد اصلی</h1><img className={styles.servicesArtwork} src="/home/researcher-services.webp" width={899} height={698} alt="خدمات پشتیبانی پژوهشی سیناپس"/><h2>سوابق ثبت‌شدهٔ من</h2><ResearcherHistory accountId={accountId}/></>:
      active.id==='order'?<><h1>{active.title}</h1><iframe className={styles.sampleFrame} src="/researcher-scientific-order.html" title={active.title}/></>:
      active.id==='samples'?<><h1>برگهٔ تحویل و اطلاعات نمونه‌های محقق</h1><iframe className={styles.sampleFrame} src="/synapse-sample-form.html?researcher=1" title="برگهٔ تحویل و اطلاعات نمونه‌های محقق"/></>:
      active.id==='support'?<><h1>{active.title}</h1><iframe className={styles.sampleFrame} src="/researcher-ticket-form.html?view=researcher" title="تیکت و مرکز پشتیبانی علمی"/></>:
-     active.id==='orders'?<><h1>{active.title}</h1>{!orders?<p role="alert">بارگذاری سفارش‌ها انجام نشد. <Link href={href('orders')}>تلاش مجدد</Link></p>:orders.results.length?<div className={styles.researcherTable}><table><thead><tr><th>عنوان درخواست</th><th>تاریخ ثبت</th><th>وضعیت</th><th>جزئیات</th></tr></thead><tbody>{orders.results.map(row=><tr key={row.id}><td>{row.title}</td><td>{new Date(row.created_at).toLocaleDateString('fa-IR')}</td><td>{row.status==='closed'?'بسته‌شده':'در حال پیگیری'}</td><td><details><summary>مشاهدهٔ جزئیات</summary><p>{row.subtype}</p>{row.reference&&<p>شماره مرجع <bdi>{row.reference}</bdi></p>}</details></td></tr>)}</tbody></table></div>:<p>سفارشی از این حساب ثبت نشده است.</p>}</>:null}
+     active.id==='orders'?<><h1>{active.title}</h1><ResearcherHistory accountId={accountId} ordersOnly/></>:null}
    </main>
   </div>
  </section>;
