@@ -19,7 +19,6 @@ export default function AccessForm({mode,status,activation,loggedOut}:{mode:Mode
  useEffect(()=>{
   if(mode!=='password')return;
   setProof(location.hash.slice(1));
-  if(location.hash)history.replaceState(null,'',location.pathname+location.search);
  },[mode]);
  const field=(id:string,label:string,options:{required?:boolean;type?:string;autoComplete?:string;direction?:'ltr'|'rtl';max?:number}={})=><label>{label}
   <input name={id} type={options.type??'text'} autoComplete={options.autoComplete} dir={options.direction} required={options.required} maxLength={options.max??160} value={values[id]??''} onChange={event=>setValues({...values,[id]:event.target.value})}/>
@@ -56,7 +55,7 @@ export default function AccessForm({mode,status,activation,loggedOut}:{mode:Mode
    }else if(mode==='password'){
     if(activation&&!challenge)setChallenge((await request('activate-code')).challenge??'');
     else if((await request('password')).signedIn){window.location.replace('/researcher/account');}
-    else{setDone('رمز عبور ثبت شد. اکنون می‌توانید وارد شوید.');}
+    else{history.replaceState(null,'',location.pathname+location.search);setDone('رمز عبور ثبت شد. اکنون می‌توانید وارد شوید.');}
    }else{
     await request('logout');window.location.replace('/researcher/login?loggedOut=1');
    }
