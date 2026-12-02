@@ -11,7 +11,7 @@ const sections=[
  {id:'support',Icon:Headset,title:'ثبت تیکت و مرکز پشتیبانی علمی',keywords:'تیکت پشتیبانی مشاوره'},
  {id:'orders',Icon:Layers,title:'مدیریت پروژه‌ها و سفارش‌ها',keywords:'پروژه سفارش وضعیت'},
 ] as const;
-const plusCards=[
+export const plusCards=[
  ['SYNAPSE PAY','تأمین اعتبار هزینه خدمات پژوهشی با اقساط یک‌ساله'],
  ['SYNAPSE CLUB','دسترسی به سطوح بالاتر عضویت با مزایای همکاری مستمر'],
  ['RESEARCH WALLET','بازگشت هزینه خدمات آزمایشگاهی به اعتبار خدمات آینده'],
