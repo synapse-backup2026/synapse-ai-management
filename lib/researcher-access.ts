@@ -51,8 +51,8 @@ export function emailOf(value:unknown){
 function registrationIdentity(body:Record<string,unknown>){
  const first=text(body.firstName,81).normalize('NFC').replaceAll('ي','ی').replaceAll('ك','ک');
  const last=text(body.lastName,81).normalize('NFC').replaceAll('ي','ی').replaceAll('ك','ک');
- const name=/^[آاأإءؤئبپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی]{2,}(?:[ \u200c][آاأإءؤئبپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی]+)*$/u;
- check(first.length<=80&&last.length<=80&&name.test(first)&&name.test(last),'نام و نام خانوادگی را با حروف فارسی وارد کنید.');
+ const name=/^\p{L}[\p{L}\p{M}]*(?:[ .’'\u200c-]\p{L}[\p{L}\p{M}]*)*$/u;
+ check(first.length<=80&&last.length<=80&&name.test(first)&&name.test(last),'نام و نام خانوادگی معتبر وارد کنید.');
  return {first,last,phone:phoneOf(body.phone),email:emailOf(body.email)};
 }
 
@@ -163,6 +163,26 @@ async function verifyResearcherEmailLogin(body:Record<string,unknown>,email:stri
  await publicSupportLimit('research-code-attempt',id,8);
  const row=await db().prepare('DELETE FROM researcher_phone_challenges WHERE id=? AND phone=? AND purpose=? AND code_hash=? AND expires_at>? RETURNING id').bind(id,hash(email),'login_email',codeHash(id,code),Date.now()).first();
  check(row,'کد ورود نادرست یا منقضی است.',401);
+}
+
+export async function completeResearcherRegistration(body:Record<string,unknown>){
+ const {first,last,phone,email}=registrationIdentity(body);
+ const password=typeof body.password==='string'?body.password:'';
+ check(password.length>=12&&password.length<=128,'رمز باید بین ۱۲ و ۱۲۸ نویسه باشد.');
+ check(body.accepted===true,'پذیرش شرایط استفاده الزامی است.');
+ await verifyRegistration({...body,channel:'email'},true);
+ const salt=randomBytes(24).toString('hex');
+ const passwordHash=salt+':'+(await derive(password,salt)).toString('hex');
+ const account=await db().prepare(`INSERT INTO researcher_accounts
+  (id,phone,email,first_name,last_name,profile,accepted_at,password_hash,phone_verified)
+  VALUES (?,?,?,?,?,?,?,?,0)
+  ON CONFLICT DO NOTHING
+  RETURNING id`).bind(randomUUID(),phone,email,first,last,'{}',Date.now(),passwordHash).first();
+ const pending=account?null:await db().prepare(`UPDATE researcher_accounts SET password_hash=?,
+  activation_hash=NULL,activation_expires=NULL,session_version=session_version+1
+  WHERE email=? AND phone=? AND password_hash IS NULL AND phone_verified=0 RETURNING id`)
+  .bind(passwordHash,email,phone).first();
+ check(account||pending,'ساخت حساب انجام نشد. اگر حساب دارید، وارد شوید یا رمز خود را بازیابی کنید.',409);
 }
 
 export async function registerResearcher(body:Record<string,unknown>){
