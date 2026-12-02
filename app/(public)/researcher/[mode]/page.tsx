@@ -3,7 +3,7 @@ import {Headset} from 'lucide-react';
 import {notFound, redirect} from 'next/navigation';
 import {researcherAccessStatus, researcherIdentity} from '../../../../lib/researcher-access';
 import AccessForm from './access-form';
-import ResearcherPanel from './researcher-panel';
+import ResearcherPanel, {plusCards} from './researcher-panel';
 import styles from '../../public.module.css';
 
 export const dynamic='force-dynamic';
@@ -22,10 +22,17 @@ export default async function ResearcherAccess({params,searchParams}:{params:Pro
   return <div className={styles.researcherPage}><ResearcherPanel accountId={user.id} name={user.first_name} email={user.email} section={query.section} query={query.q} logout={<AccessForm mode="account" status={status} activation={false} loggedOut={false}/>}/></div>;
  }
  if((selected==='login'||selected==='register'&&query.promotion!=='1')&&query.loggedOut!=='1'&&await researcherIdentity())redirect('/researcher/account');
+ const showPlus=selected==='login'||selected==='register';
  return <main className={styles.access}>
-  <div className={selected==='register'?styles.registerLayout:styles.singleAccess}>
+  <div className={showPlus?styles.registerLayout:styles.singleAccess}>
   <AccessForm mode={selected} status={status} activation={query.activation==='1'} loggedOut={query.loggedOut==='1'}/>
-  {selected==='register'&&<aside id="synapse-pay" className={styles.payArtwork} aria-label="سیناپس پی، خدمات و اعتبار پژوهشی"><img src="/home/researcher-pay-reference.jpeg" alt="سیناپس پی و خدمات پژوهشی" width={1536} height={1024}/></aside>}
+  {showPlus&&<aside id="synapse-pay" className={styles.accessPlus} aria-labelledby="access-plus-title">
+   <h2 id="access-plus-title" lang="en" dir="ltr">SYNAPSE PLUS+</h2>
+   <p>فرصت‌های بیشتر، مسیر پژوهشی هوشمندتر</p>
+   <dl>{plusCards.map(([title,description])=><div key={title}>
+    <dt lang="en" dir="ltr">{title}</dt><dd>{description}</dd>
+   </div>)}</dl>
+  </aside>}
   </div>
   <Link className={styles.support} href="/support"><Headset size={16} aria-hidden="true"/> ارتباط با پشتیبانی</Link>
  </main>;
