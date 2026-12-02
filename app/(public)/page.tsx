@@ -1,3 +1,4 @@
+import {HomeV9} from './home-v9';
 import Link from 'next/link';
 import {LogIn, Mail, MapPin, Phone, UserRoundPlus, Users} from 'lucide-react';
 import styles from './public.module.css';
@@ -6,7 +7,7 @@ const menu = ['معرفی پژوهشکده', 'گروه‌های پژوهشی', '
 const email = 'info@visionofresearch.ae';
 
 export default function PublicHome() {
- return <main className={styles.landing}>
+ return <><main className={styles.landing}>
   <header className={styles.header}>
    <div className={styles.contactBar}>
     <address className={styles.contactDetails}>
@@ -35,5 +36,7 @@ export default function PublicHome() {
     </div>
    </div>
   </section>
- </main>;
+ </main>
+ <HomeV9/>
+ </>;
 }
