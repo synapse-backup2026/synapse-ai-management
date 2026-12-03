@@ -19,15 +19,33 @@ const linksCTE=`
  )
 `;
 
+const registeredOwners=linksCTE+`
+ SELECT DISTINCT json_extract(o.source_labels,'$.researcher_account_id') AS account
+ FROM linked l JOIN ops_items o ON o.id=l.operation_id
+ WHERE l.project_id=? AND o.archived_at IS NULL
+  AND json_extract(o.source_labels,'$.website_form')='research_order'
+  AND json_extract(o.source_labels,'$.researcher_account_id') IS NOT NULL
+`;
+
+export async function registeredResearcherOwners(projectId:string){
+ return (await db().prepare(registeredOwners).bind(projectId).all<{account:string}>()).results;
+}
+
+const reservedAccountJoin=`
+ JOIN researcher_accounts a ON a.email=json_extract(w.details,'$.mother.researcher_portal.email')
+  AND a.password_hash IS NOT NULL
+  AND (COALESCE(json_extract(w.details,'$.mother.researcher_portal.account_id'),'') IN ('',a.id))
+ WHERE p.kind='project' AND json_extract(w.details,'$.mother.archived') IS NULL
+`;
+
 export async function resultResearcherAccount(projectId:string){
- const rows=(await db().prepare(linksCTE+`
-  SELECT DISTINCT json_extract(o.source_labels,'$.researcher_account_id') AS account
-  FROM linked l JOIN ops_items o ON o.id=l.operation_id
-  WHERE l.project_id=? AND o.archived_at IS NULL
-   AND json_extract(o.source_labels,'$.website_form')='research_order'
-   AND json_extract(o.source_labels,'$.researcher_account_id') IS NOT NULL
- `).bind(projectId).all<{account:string}>()).results;
- return rows.length===1?rows[0].account:null;
+ const rows=await registeredResearcherOwners(projectId);
+ if(rows.length)return rows.length===1?rows[0].account:null;
+ const reservation=await db().prepare(`
+  SELECT a.id FROM staff_records p JOIN staff_work_details w ON w.record_id=p.id
+  ${reservedAccountJoin} AND p.id=?
+ `).bind(projectId).first<{id:string}>();
+ return reservation?.id??null;
 }
 
 async function links(accountId:string){
@@ -45,8 +63,22 @@ async function links(accountId:string){
   LEFT JOIN staff_work_details w ON w.record_id=p.id
   WHERE o.archived_at IS NULL AND json_extract(o.source_labels,'$.researcher_account_id')=?
    AND json_extract(o.source_labels,'$.website_form')='research_order'
-  ORDER BY o.created_at DESC,o.id,l.project_id
- `).bind(accountId,accountId).all<any>()).results;
+  UNION ALL
+  SELECT p.id,p.title,json_extract(w.details,'$.mother.customer.name'),a.email,
+   json_extract(w.details,'$.mother.customer.phone'),
+   COALESCE(NULLIF(json_extract(w.details,'$.mother.registered_at'),''),p.updated_at),p.status,'',
+   COALESCE(NULLIF(p.ref,''),json_extract(w.details,'$.mother.invoice_number')),
+   p.id,p.title,p.status,w.details
+  FROM staff_records p JOIN staff_work_details w ON w.record_id=p.id
+  ${reservedAccountJoin} AND a.id=?
+   AND NOT EXISTS (
+    SELECT 1 FROM linked x JOIN ops_items o ON o.id=x.operation_id
+    WHERE x.project_id=p.id AND o.archived_at IS NULL
+     AND json_extract(o.source_labels,'$.website_form')='research_order'
+     AND json_extract(o.source_labels,'$.researcher_account_id') IS NOT NULL
+   )
+  ORDER BY created_at DESC,id,project_id
+ `).bind(accountId,accountId,accountId).all<any>()).results;
 }
 
 const visibleCase=(details:string|null)=>{

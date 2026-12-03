@@ -1,0 +1,106 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {mkdir,mkdtemp,readFile,readdir,rm} from 'node:fs/promises';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {PGlite} from '@electric-sql/pglite';
+import {createBinding} from '../runtime/postgres.mjs';
+
+test('a staff reservation grants access after activation, without copying the case',async()=>{
+ const root=process.cwd();
+ const require=createRequire(import.meta.url);
+ const esbuild=(await readdir('node_modules/.pnpm')).find(name=>name.startsWith('esbuild@'));
+ const {build}=require(join(root,'node_modules/.pnpm',esbuild,'node_modules/esbuild'));
+ await mkdir('.sites-runtime',{recursive:true});
+ const directory=await mkdtemp(join(root,'.sites-runtime/researcher-case-access-'));
+ const sql=new PGlite();
+ const now='2026-12-03T16:00:00.000Z';
+ const manager={manager:true,email:'manager@fixture.test'};
+ try{
+  await sql.exec('CREATE SCHEMA synapse; SET search_path TO synapse, pg_catalog;');
+  for(const name of (await readdir('runtime/postgres')).filter(name=>name.endsWith('.sql')).sort()){
+   await sql.exec(await readFile(join('runtime/postgres',name),'utf8'));
+  }
+  let queue=Promise.resolve();
+  globalThis.__legacyResearcherTestDb=createBinding({async connect(){
+   const previous=queue;
+   let release;
+   queue=new Promise(resolve=>{release=resolve});
+   await previous;
+   return {
+   release,
+   async query(query,parameters=[]){
+    const text=typeof query==='string'?query:query.text;
+    const result=await sql.query(text,typeof query==='string'?parameters:query.values);
+    return {...result,command:text.trim().split(/\s/)[0].toUpperCase(),rowCount:result.affectedRows??result.rows.length};
+   },
+  }}});
+  const outfile=join(directory,'handlers.mjs');
+  await build({stdin:{contents:`
+   export {writeMother} from './lib/laboratory-mother';
+   export {readResearcherCases,researcherResultFile,resultResearcherAccount} from './lib/researcher-cases';
+  `,resolveDir:root,loader:'ts'},bundle:true,platform:'node',format:'esm',packages:'external',outfile,logLevel:'silent',plugins:[{
+   name:'test-bindings',setup(builder){
+    builder.onResolve({filter:/^cloudflare:workers$|^next\/(headers|navigation)$/},({path})=>({path,namespace:'test-binding'}));
+    builder.onLoad({filter:/.*/,namespace:'test-binding'},({path})=>({contents:path==='cloudflare:workers'?
+     'export const env={DB:globalThis.__legacyResearcherTestDb};':
+     'export function redirect(){throw Error("Unexpected redirect")} export async function headers(){return new Headers()} export async function cookies(){return {get(){return undefined}}}'}));
+   },
+  }]});
+  const api=await import(pathToFileURL(outfile).href);
+  await sql.query("INSERT INTO staff_records(id,kind,title,body,assignee,reviewer,created_by,updated_at,ref) VALUES('legacy','project','Legacy case','internal body',$1,$1,$1,$2,'INVOICE-32')",[manager.email,now]);
+  const details={mother:{invoice_number:'INVOICE-32',customer:{name:'Fixture',phone:'',email:'old@fixture.test'},notes:'internal note',documents:[
+   {id:'private',kind:'result_attachment',section:'report',file_name:'private.pdf'},
+   {id:'shared',kind:'result_attachment',section:'report',file_name:'shared.pdf',researcher_shared:true,researcher_account:'recipient'},
+  ]}};
+  await sql.query("INSERT INTO staff_work_details(record_id,details) VALUES('legacy',$1)",[JSON.stringify(details)]);
+  await sql.query("INSERT INTO staff_work_files(id,record_id,file_name,mime,size,object_key,created_by,created_at) VALUES('shared','legacy','shared.pdf','application/pdf',1,'fixture-private-key',$1,$2)",[manager.email,now]);
+  const write=(person,body)=>api.writeMother(person,{id:'legacy',revision:1,key:'fixture-reservation',email:'researcher@fixture.test',confirmed:'on',action:'mother_researcher_access_reserve',...body},'https://fixture.test');
+  await assert.rejects(write({manager:false,email:'staff@fixture.test'},{}),{status:403});
+  await assert.rejects(write(manager,{confirmed:undefined}),{status:400});
+  await write(manager,{});
+  assert.equal((await write(manager,{})).replayed,true);
+  assert.equal(await api.resultResearcherAccount('legacy'),null);
+  for(const [id,email,hash,phone] of [
+   ['recipient','researcher@fixture.test',null,'09120000000'],
+   ['other','other@fixture.test','example','09120000001'],
+  ]){
+   await sql.query("INSERT INTO researcher_accounts(id,email,phone,first_name,last_name,profile,accepted_at,password_hash) VALUES($1,$2,$3,'Fixture','Account','{}',0,$4)",[id,email,phone,hash]);
+  }
+  assert.deepEqual(await api.readResearcherCases('recipient'),[]);
+  assert.deepEqual(await api.readResearcherCases('other'),[]);
+  await sql.query("UPDATE researcher_accounts SET password_hash='fixture-only' WHERE id='recipient'");
+  const cases=await api.readResearcherCases('recipient');
+  assert.equal(cases.length,1);
+  assert.equal(cases[0].projects[0].id,'legacy');
+  assert.equal(cases[0].description,'');
+  assert.equal(cases[0].projects[0].finance.number,'INVOICE-32');
+  assert.deepEqual(cases[0].projects[0].files.map(file=>file.id),['shared']);
+  assert.equal(await api.resultResearcherAccount('legacy'),'recipient');
+  assert.equal(await api.researcherResultFile('other','legacy','shared'),null);
+  assert.equal(await api.researcherResultFile('recipient','legacy','private'),null);
+  assert.equal((await api.researcherResultFile('recipient','legacy','shared')).file_name,'shared.pdf');
+  await sql.query(`INSERT INTO ops_items(id,source_key,category,subtype,title,source_type,source_url,source_at,source_labels,created_by,created_at,updated_at,routing)
+   VALUES('online','online','scientific','fixture','Online order','fixture','',$1,$2,'fixture',$1,$1,$3)`,
+   [now,JSON.stringify({website_form:'research_order',researcher_account_id:'other'}),JSON.stringify({laboratoryProjectId:'legacy'})]);
+  assert.deepEqual(await api.readResearcherCases('recipient'),[]);
+  assert.equal((await api.readResearcherCases('other'))[0].projects[0].id,'legacy');
+  assert.equal(await api.resultResearcherAccount('legacy'),'other');
+  assert.equal(await api.researcherResultFile('recipient','legacy','shared'),null);
+  assert.equal(await api.researcherResultFile('other','legacy','shared'),null);
+  await assert.rejects(write(manager,{revision:2,key:'already-online'}),{status:409});
+  await sql.query("UPDATE ops_items SET archived_at=$1 WHERE id='online'",[now]);
+  assert.equal((await api.readResearcherCases('recipient')).length,1);
+  await assert.rejects(write(manager,{email:'other@fixture.test',revision:2,key:'changed'}),{status:409});
+  await assert.rejects(write(manager,{revision:1,key:'stale-revoke',action:'mother_researcher_access_clear'}),{status:409});
+  await write(manager,{revision:2,key:'revoke',action:'mother_researcher_access_clear'});
+  assert.deepEqual(await api.readResearcherCases('recipient'),[]);
+  assert.equal(await api.researcherResultFile('recipient','legacy','shared'),null);
+  assert.equal((await sql.query("SELECT COUNT(*)::int AS n FROM staff_records WHERE kind='project'")).rows[0].n,1);
+ }finally{
+  delete globalThis.__legacyResearcherTestDb;
+  await sql.close();
+  await rm(directory,{force:true,recursive:true});
+ }
+});
