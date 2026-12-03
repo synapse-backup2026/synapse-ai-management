@@ -10,7 +10,7 @@ export const dynamic='force-dynamic';
 const modes=['login','register','recover','password','account'] as const;
 type Mode=typeof modes[number];
 
-export default async function ResearcherAccess({params,searchParams}:{params:Promise<{mode:string}>;searchParams:Promise<{activation?:string;loggedOut?:string;section?:string;q?:string;promotion?:string}>}){
+export default async function ResearcherAccess({params,searchParams}:{params:Promise<{mode:string}>;searchParams:Promise<{activation?:string;loggedOut?:string;passwordChanged?:string;section?:string;q?:string;promotion?:string}>}){
  const {mode}=await params;
  if(!modes.includes(mode as Mode))notFound();
  const selected=mode as Mode;
@@ -19,13 +19,14 @@ export default async function ResearcherAccess({params,searchParams}:{params:Pro
  if(selected==='account'){
   const user=await researcherIdentity();
   if(!user)redirect('/researcher/login');
-  return <div className={styles.researcherPage}><ResearcherPanel accountId={user.id} name={user.first_name} email={user.email} section={query.section} query={query.q} contact={researcherContact(user)}/></div>;
+  const contact=researcherContact(user);
+  return <div className={styles.researcherPage}><ResearcherPanel accountId={user.id} name={contact.displayName||user.first_name} email={user.email} section={query.section} query={query.q} contact={contact}/></div>;
  }
  if((selected==='login'||selected==='register'&&query.promotion!=='1')&&query.loggedOut!=='1'&&await researcherIdentity())redirect('/researcher/account');
  const showPlus=selected==='login'||selected==='register';
  return <main className={styles.access}>
   <div className={showPlus?styles.registerLayout:styles.singleAccess}>
-  <AccessForm mode={selected} status={status} activation={query.activation==='1'} loggedOut={query.loggedOut==='1'}/>
+  <AccessForm mode={selected} status={status} activation={query.activation==='1'} loggedOut={query.loggedOut==='1'} passwordChanged={query.passwordChanged==='1'}/>
   {showPlus&&<aside id="synapse-pay" className={styles.accessPlus} aria-labelledby="access-plus-title">
    <h2 id="access-plus-title" lang="en" dir="ltr">SYNAPSE PLUS+</h2>
    <p>فرصت‌های بیشتر، مسیر پژوهشی هوشمندتر</p>

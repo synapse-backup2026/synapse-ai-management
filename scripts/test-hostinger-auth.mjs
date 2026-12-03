@@ -2,6 +2,7 @@
 // PostgreSQL engine. Next's request-scoped headers/cookies are contract fixtures;
 // this does not certify a browser session or the live Hostinger database.
 import assert from 'node:assert/strict';
+import {scryptSync} from 'node:crypto';
 import {AsyncLocalStorage} from 'node:async_hooks';
 import {createRequire} from 'node:module';
 import {readdir,readFile,mkdtemp,mkdir,rm} from 'node:fs/promises';
@@ -25,7 +26,8 @@ process.env.SYNAPSE_STANDALONE_BUILD='1';process.env.SYNAPSE_PUBLIC_ORIGIN='http
 try{
  await database.exec('CREATE SCHEMA synapse; SET search_path TO synapse, pg_catalog;');
  for(const file of (await readdir(join(project,'runtime/postgres'))).filter(f=>f.endsWith('.sql')).sort())await database.exec(await readFile(join(project,'runtime/postgres',file),'utf8'));
- await build({stdin:{contents:`export {POST as login} from './app/api/auth/login/route';export {POST as provision} from './app/api/auth/provision/route';export {POST as changePassword} from './app/api/auth/password/route';export {POST as logout} from './app/api/auth/logout/route';export {GET as accounts,POST as accountWrite} from './app/api/auth/accounts/route';export {GET as legacySignIn} from './app/signin-with-chatgpt/route';export {default as LoginPage} from './app/login/page';export {identity} from './lib/staff-server';export {localSession,passwordHash} from './lib/staff-auth';export {workspaceUser} from './lib/workspace-user';export {standaloneOwnerSetupAvailable as setupAvailable} from './lib/standalone-owner-setup';export {safeAuthReturnPath} from './lib/auth-redirect';export {getChatGPTUser,chatGPTSignInPath,chatGPTSignOutPath} from './app/chatgpt-auth';`,resolveDir:project,loader:'ts'},bundle:true,platform:'node',format:'esm',packages:'external',jsx:'automatic',outfile:join(directory,'handlers.mjs'),logLevel:'silent',plugins:[{name:'request-contracts',setup(b){
+ await build({stdin:{contents:`export {POST as researcherAccess} from './app/api/researcher/access/route';export {researcherIdentity} from './lib/researcher-access';export {POST as login} from './app/api/auth/login/route';export {POST as provision} from './app/api/auth/provision/route';export {POST as changePassword} from './app/api/auth/password/route';export {POST as logout} from './app/api/auth/logout/route';export {GET as accounts,POST as accountWrite} from './app/api/auth/accounts/route';export {GET as legacySignIn} from './app/signin-with-chatgpt/route';export {default as LoginPage} from './app/login/page';export {identity} from './lib/staff-server';export {localSession,passwordHash} from './lib/staff-auth';export {workspaceUser} from './lib/workspace-user';export {standaloneOwnerSetupAvailable as setupAvailable} from './lib/standalone-owner-setup';export {safeAuthReturnPath} from './lib/auth-redirect';export {getChatGPTUser,chatGPTSignInPath,chatGPTSignOutPath} from './app/chatgpt-auth';`,resolveDir:project,loader:'ts'},bundle:true,platform:'node',format:'esm',packages:'external',jsx:'automatic',outfile:join(directory,'handlers.mjs'),logLevel:'silent',plugins:[{name:'request-contracts',setup(b){
+  b.onResolve({filter:/^next\/server$/},()=>({path:require.resolve('next/server'),external:true}));
   b.onResolve({filter:/^cloudflare:workers$|^next\/headers$|^next\/navigation$/},args=>({path:args.path,namespace:'request-fixture'}));
   b.onLoad({filter:/.*/,namespace:'request-fixture'},args=>({contents:args.path==='cloudflare:workers'?'export const env=globalThis.__synapseAuthEnv;':args.path==='next/navigation'?`export function redirect(location){const error=new Error('Redirect');error.location=location;throw error}`:`export async function headers(){return globalThis.__synapseAuthRequests.getStore()?.headers||new Headers()}export async function cookies(){return {get(name){const raw=globalThis.__synapseAuthRequests.getStore()?.headers.get('cookie')||'';const item=raw.split(';').map(v=>v.trim()).find(v=>v.startsWith(name+'='));return item?{value:item.slice(name.length+1)}:undefined}}}`}));
  }}]});
@@ -34,6 +36,39 @@ try{
  const origin='https://hostinger.test';
  async function call(handler,body,options={}){const headers=new Headers({origin,'content-type':'application/json',...options.headers});if(options.cookie)headers.set('cookie',options.cookie);const req=new Request(origin+(options.path||'/api/auth/login'),{method:body===undefined?'GET':'POST',headers,...(body===undefined?{}:{body:JSON.stringify(body)})});const res=await requests.run(req,()=>handler(req));let data;try{data=await res.clone().json()}catch{data={}}checks++;return {res,data,cookie:res.headers.get('set-cookie')?.split(';')[0]}}
  async function context(cookie,fn,headers={}){return requests.run(new Request(origin,{headers:{...headers,...(cookie?{cookie}:{})}}),fn)}
+ if(process.argv.includes('--researcher-profile')){
+ const researcherEmail='researcher-profile@fixture.test',researcherPassword='FixtureResearcherBefore7',newResearcherPassword='FixtureResearcherAfter8';
+ const researcherSalt='fixture-researcher-salt',researcherHash=researcherSalt+':'+scryptSync(researcherPassword,researcherSalt,64).toString('hex');
+ await db.prepare(`INSERT INTO researcher_accounts(id,email,phone,first_name,last_name,profile,accepted_at,password_hash,activation_hash,activation_expires)
+  VALUES('profile-fixture',?,'09120000000','نام','قدیمی','{"previous":true}',1,?,'fixture-activation',9999999999999)`).bind(researcherEmail,researcherHash).run();
+ const research=(body,cookie)=>call(h.researcherAccess,body,{path:'/api/researcher/access',cookie});
+ const signedIn=await research({action:'login',phone:researcherEmail,password:researcherPassword});
+ assert.equal(signedIn.res.status,200);
+ const update={action:'profile',displayName:'نام نمایشی',contactPhone:'09120000001',contactEmail:'contact@fixture.test',organization:'دانشگاه',field:'آمار',bio:'معرفی کوتاه'};
+ assert.equal((await research(update)).res.status,401);
+ assert.equal((await research(update,signedIn.cookie)).res.status,200);
+ const image='data:image/jpeg;base64,/9j/AA==';
+ assert.equal((await research({action:'profile-avatar',avatar:'data:text/html;base64,QQ=='},signedIn.cookie)).res.status,400);
+ assert.equal((await research({action:'profile-avatar',avatar:image},signedIn.cookie)).res.status,200);
+ const identity=await context(signedIn.cookie,h.researcherIdentity);
+ assert.equal(identity.email,researcherEmail);
+ assert.equal(identity.first_name,'نام');
+ assert.equal(identity.phone,'09120000000');
+ assert.deepEqual(JSON.parse(identity.profile),{previous:true,...Object.fromEntries(Object.entries(update).filter(([key])=>key!=='action')),avatar:image});
+ assert.equal((await research({action:'profile-avatar',avatar:''},signedIn.cookie)).res.status,200);
+ assert.equal(JSON.parse((await context(signedIn.cookie,h.researcherIdentity)).profile).avatar,'');
+ const passwordChange={action:'change-password',currentPassword:researcherPassword,newPassword:newResearcherPassword};
+ assert.equal((await research(passwordChange)).res.status,401);
+ assert.equal((await research({...passwordChange,currentPassword:'FixtureWrongPassword9'},signedIn.cookie)).res.status,400);
+ const rotated=await research(passwordChange,signedIn.cookie);
+ assert.equal(rotated.res.status,200);
+ assert.match(rotated.res.headers.get('set-cookie'),/Max-Age=0/);
+ assert.equal(await context(signedIn.cookie,h.researcherIdentity),null);
+ assert.equal((await research({action:'login',phone:researcherEmail,password:researcherPassword})).res.status,401);
+ assert.equal((await research({action:'login',phone:researcherEmail,password:newResearcherPassword})).res.status,200);
+ assert.equal((await db.prepare("SELECT activation_hash FROM researcher_accounts WHERE id='profile-fixture'").first()).activation_hash,null);
+  console.log(`PASS researcher account: ${checks} isolated API checks for profile updates, avatar validation and removal, password rotation and session invalidation.`);
+ }else{
  const setup={action:'initial_owner',name:'Synthetic initial owner',password:'InitialHostinger8',confirmInitialOwner:true},authorization={'x-synapse-setup':globalThis.__synapseAuthEnv.STAFF_ACCOUNT_SETUP_TOKEN};
  const savedToken=globalThis.__synapseAuthEnv.STAFF_ACCOUNT_SETUP_TOKEN;
  delete globalThis.__synapseAuthEnv.STAFF_ACCOUNT_SETUP_TOKEN;assert.equal(await h.setupAvailable(),false);assert.equal((await call(h.provision,setup,{headers:authorization})).res.status,404);globalThis.__synapseAuthEnv.STAFF_ACCOUNT_SETUP_TOKEN=savedToken;
@@ -76,4 +111,5 @@ try{
  assert.equal((await call(h.provision,setup,{headers:authorization})).res.status,429);
  delete globalThis.__synapseAuthEnv.STAFF_ACCOUNT_SETUP_TOKEN;assert.equal((await call(h.provision,setup,{headers:authorization})).res.status,404);
  console.log(`PASS Hostinger auth: ${checks} request/redirect checks using the production PostgreSQL adapter and isolated PostgreSQL; one-time guarded bootstrap, concurrent claims, login/forced password change, session rotation/logout, staff permissions, forged Sites headers, safe return paths and rate limits. No live account or Hostinger setting changed.`);
+ }
 }finally{await database.close();await rm(directory,{recursive:true,force:true});delete globalThis.__synapseAuthEnv;delete globalThis.__synapseAuthRequests}

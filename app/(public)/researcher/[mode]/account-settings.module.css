@@ -1,0 +1,14 @@
+.page{container-type:inline-size}
+.layout{grid-template-columns:minmax(210px,280px) minmax(0,1fr)}
+.avatar{width:99px;height:99px;object-fit:cover;border-radius:50%}
+.initial{font-size:36px;font-weight:700;color:#31618b}
+.textButton{padding:.35rem .7rem;border:1px solid #d5e1ef;border-radius:8px;background:#fff;color:#315b82;font:inherit;font-size:.75rem;cursor:pointer}
+.textButton:disabled{opacity:.6;cursor:wait}
+.passwordLink{display:inline-flex;align-items:center;gap:6px;margin-block-start:.5rem}
+.passwordCard{max-width:29rem;margin:1.25rem auto 0}
+.passwordCard h1{font-size:1.45rem;margin:.5rem 0}
+.passwordCard>p,.passwordFields>small{font-size:.8rem;color:#54779c}
+.passwordFields{display:grid;gap:.8rem;margin-block-start:1rem}
+.passwordCard :global(.profile-save){width:100%}
+@container(max-width:640px){.layout{grid-template-columns:minmax(0,1fr)}}
+@container(max-width:410px){.layout :global(.profile-form-grid){grid-template-columns:minmax(0,1fr)}}
