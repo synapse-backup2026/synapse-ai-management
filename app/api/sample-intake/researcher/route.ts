@@ -212,11 +212,15 @@ export async function GET(request: Request) {
     if (!accessInfo) return forbidden();
     const { user, isOwner, all, canCreate } = accessInfo;
     const {projectId, contact, readonly} = await caseContext(user, request);
-    const referralsOnly = new URL(request.url).searchParams.get("mode") === "referrals" || !canCreate;
+    const mode = new URL(request.url).searchParams.get("mode");
+    const researcherSubmissions = mode === "researcher-submissions";
+    if (researcherSubmissions && !canCreate) return forbidden();
+    const referralsOnly = mode === "referrals" || !canCreate;
+    const submittedByResearcher = researcherSubmissions ? " AND substr(created_by,1,11)='researcher:'" : "";
     const store = db();
     const rows = user.laboratory
       ? await store.prepare(`SELECT ${fields} FROM researcher_sample_sheets WHERE deleted_at IS NULL AND assigned_lab_id=? AND ${projectCondition}`).bind(user.laboratoryId,projectId,projectId).all<RecordRow>()
-      : await store.prepare(`SELECT ${fields} FROM researcher_sample_sheets WHERE deleted_at IS NULL AND ${projectCondition} AND
+      : await store.prepare(`SELECT ${fields} FROM researcher_sample_sheets WHERE deleted_at IS NULL AND ${projectCondition}${submittedByResearcher} AND
           ((assigned_to<>'' AND assigned_to=?) OR
            (?=1 AND destination IN (?, 'انبار')) OR
            (?=0 AND (created_by=? OR ?=1)))`)
@@ -231,7 +235,7 @@ export async function GET(request: Request) {
     }));
     return json({
       records: rows.results.map((row) => publicRecord(row, !!user.laboratory)),
-      contact, canCreate: canCreate && !referralsOnly && !readonly, canEdit: isOwner && !referralsOnly && !readonly,
+      contact, canCreate: canCreate && !referralsOnly && !readonly && !researcherSubmissions, canEdit: isOwner && !referralsOnly && !readonly && !researcherSubmissions,
       canRefer: all && !referralsOnly && !readonly,
       destinations: [
         { group: "انبار", key: "warehouse", name: warehouse },

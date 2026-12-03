@@ -2,10 +2,11 @@
 
 import {useEffect, useRef} from 'react';
 
-export default function ResearcherSampleFormFrame({referrals = false, projectId}: {referrals?: boolean; projectId?: string}) {
+export default function ResearcherSampleFormFrame({referrals = false, researcherSubmissions = false, projectId}: {referrals?: boolean; researcherSubmissions?: boolean; projectId?: string}) {
   const frame = useRef<HTMLIFrameElement>(null);
   const params = new URLSearchParams();
   if (referrals) params.set('mode', 'referrals');
+  if (researcherSubmissions) params.set('mode', 'researcher-submissions');
   if (projectId) params.set('project', projectId);
   const src = '/synapse-sample-form.html' + (params.size ? '?' + params : '');
 
@@ -37,7 +38,7 @@ export default function ResearcherSampleFormFrame({referrals = false, projectId}
   return <iframe
     ref={frame}
     src={src}
-    title="برگهٔ تحویل و اطلاعات نمونه‌های محقق"
+    title={researcherSubmissions ? "ثبت نمونه‌های ثبتی محققان" : "برگهٔ تحویل و اطلاعات نمونه‌های محقق"}
     style={{display: 'block', width: '100%', height: 720, border: 0}}
   />;
 }

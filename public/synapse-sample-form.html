@@ -205,6 +205,7 @@ const live=/^https?:$/.test(location.protocol)&&location.pathname==='/synapse-sa
 const embedded=window.parent!==window;
 const referralsOnly=live&&new URLSearchParams(location.search).get('mode')==='referrals';
 if(embedded)document.documentElement.dataset.embedded='';
+const researcherSubmissions=live&&new URLSearchParams(location.search).get('mode')==='researcher-submissions';
 const scopedProject=new URLSearchParams(location.search).get('project');
 const endpoint='/api/sample-intake/researcher';
 const sheetEndpoint=(referrals=false)=>{
@@ -212,6 +213,7 @@ const sheetEndpoint=(referrals=false)=>{
  if(new URLSearchParams(location.search).get('researcher')==='1')params.set('researcher','1');
  if(scopedProject)params.set('project',scopedProject);
  if(referrals)params.set('mode','referrals');
+ else if(researcherSubmissions)params.set('mode','researcher-submissions');
  return endpoint+(params.size?'?'+params:'');
 };
 let caseContact={};
@@ -780,9 +782,9 @@ if(live){
  document.querySelector('#previewBadge').hidden=true;
  document.querySelector('#staffIntakeLink').hidden=referralsOnly;
  document.querySelector('#newSheet').hidden=true;
- document.querySelector('#archiveTitle').textContent=referralsOnly?'برگه‌های ارجاعی نمونه':'پرونده‌های ذخیره‌شده';
+ document.querySelector('#archiveTitle').textContent=researcherSubmissions?'ثبت نمونه‌های ثبتی محققان':referralsOnly?'برگه‌های ارجاعی نمونه':'پرونده‌های ذخیره‌شده';
  document.querySelector('#archiveHelp').textContent='برگه‌ها با نام پژوهشگر گروه‌بندی می‌شوند. با نام، شماره تماس یا شماره فاکتور جست‌وجو کنید.';
- if(embedded||referralsOnly)document.querySelector('#archive').open=true;
+ if(embedded||referralsOnly||researcherSubmissions)document.querySelector('#archive').open=true;
  loadArchive();
 }
 render();drawArchive();

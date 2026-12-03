@@ -39,7 +39,8 @@ function EntryMetadata({value,onChange,disabled=false}:{value:any,onChange:(v:an
 export default function OperationsApp({initialData,initialFilters={}}:{initialData?:any,initialFilters?:any}){
  const search=useSearchParams(),urlKey=search.toString(),direction=search.get('direction')||'inbound',view=search.get('view')||'',contact=search.get('contact')||'';
  const isVisit=direction==='visit',isOutbound=direction==='outbound',tickets=view==='tickets',history=view==='history';
- const reception=!tickets&&!history&&!isVisit&&!isOutbound;
+ const researcherOrders=view==='researcher-orders';
+ const reception=!tickets&&!history&&!isVisit&&!isOutbound&&!researcherOrders;
  const [data,setData]=useState<any>(initialData||null),[error,setError]=useState(''),[feedback,setFeedback]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(false);
  const [category,setCategory]=useState(initialFilters.category||''),[subtype,setSubtype]=useState(initialFilters.subtype||''),[query,setQuery]=useState(initialFilters.q||''),[channel,setChannel]=useState(initialFilters.channel||''),[source,setSource]=useState(initialFilters.source||''),[status,setStatus]=useState(initialFilters.status||''),[followup,setFollowup]=useState(initialFilters.followup||''),[requestType,setRequestType]=useState(initialFilters.requestType||''),[assignee,setAssignee]=useState(initialFilters.assignee||''),[intakeState,setIntakeState]=useState(initialFilters.intakeState||''),[offset,setOffset]=useState(0);
  const [emailTarget,setEmailTarget]=useState<EmailTarget|null>(null);
@@ -101,7 +102,7 @@ export default function OperationsApp({initialData,initialFilters={}}:{initialDa
   const matches=availableAssignees.filter((member:any)=>memberRole(member)===role.label);
   return {role,target:matches.find((member:any)=>member.email===selected?.assignee)||(matches.length===1?matches[0]:undefined),ambiguous:matches.length>1};
  });
- const heading=history?'سوابق ارتباط مشتری':tickets?'تیکت و پشتیبانی':isVisit?'دفتر مراجعات حضوری':isOutbound?'همه ارتباطات خروجی':source==='incoming'?'دفتر تماس‌های ورودی':'پذیرش، ارتباط و پشتیبانی';
+ const heading=researcherOrders?'سفارش‌های ثبتی محققان':history?'سوابق ارتباط مشتری':tickets?'تیکت و پشتیبانی':isVisit?'دفتر مراجعات حضوری':isOutbound?'همه ارتباطات خروجی':source==='incoming'?'دفتر تماس‌های ورودی':'پذیرش، ارتباط و پشتیبانی';
  const reset=()=>{setDatePreset('all');setDateFrom(tehranDay());setDateTo(tehranDay());setSortOrder('desc');setCategory('');setSubtype('');setQuery('');setChannel('');setSource('');setStatus('');setFollowup('');setRequestType('');setAssignee('');setIntakeState('');setOpsGroup('');setOpsTopic('');setUnifiedRole('');setUnifiedGroup('');setUnifiedCategory('');setUnifiedTopic('');setOffset(0)};
  const routing=selected?requestRouting(selected):null;
  const responsibility=routing?.unifiedIntake?.label||intakeResponsibleRoles.find(r=>r.id===(selected?.displayRole||selected?.sourceLabels?.intake_role||selected?.sourceLabels?.ticket_role))?.label;
@@ -112,17 +113,17 @@ export default function OperationsApp({initialData,initialFilters={}}:{initialDa
  return <div className={"module-content ops-module"+(tickets?" ticket-v3":reception?" ops-reception":"")}><main>
   {!tickets&&<div className="page-heading">
    <div><div className="eyebrow">SYNAPSE / CUSTOMER OPERATIONS</div><h1>{heading}</h1></div>
-   <div className={reception?'heading-buttons ops-reception-actions':'heading-buttons'} dir="rtl">
+   {!researcherOrders&&<div className={reception?'heading-buttons ops-reception-actions':'heading-buttons'} dir="rtl">
     <button type="button" className={reception?'primary ops-reception-create':'primary'} onClick={()=>create()}><Plus size={16}/>{isVisit?'ثبت مراجعه حضوری':isOutbound?'ثبت ارتباط خروجی':'ثبت ارتباط ورودی'}</button>
     {canSendEmail&&reception&&<button type="button" className="secondary" onClick={()=>setEmailTarget({})}><Mail size={16}/>ارسال پیام</button>}
     {canCall&&reception&&<span className="ops-call-state"><button type="button" className="ops-call-action" disabled aria-describedby="ops-phone-status"><Phone size={16}/>ثبت خودکار تماس</button><small id="ops-phone-status">پس از اتصال تلفن</small></span>}
-   </div>
+   </div>}
   </div>}
   <div className={tickets?'v3-workdesk':'v3-passthrough'} dir="rtl"><div className={tickets?'v3-main':'v3-passthrough'}>
   {tickets&&canSendEmail&&<div className="heading-buttons"><button type="button" className="secondary" onClick={()=>setEmailTarget({})}><Mail size={16}/>ارسال پیام</button></div>}
   {reception&&canSendEmail&&<Link className="secondary ops-outbound-link" href="/operations?direction=outbound">ارتباطات خروجی</Link>}
   {isOutbound&&!tickets&&<Link className="secondary ops-outbound-link" href="/operations">بازگشت به پذیرش</Link>}
-  {!tickets&&source!=='incoming'&&!isVisit&&!history&&<div className="communication-channels">{communicationChannels.filter(c=>c.id!=='linkedin'&&(!tickets||c.id!=='phone')).map(c=>{const Icon:any={mail:Mail,phone:Phone,system:Monitor,message:MessageCircle,send:Send,blocks:Blocks,instagram:Camera,linkedin:()=> <b>in</b>}[c.icon];const pending=!['gmail','phone','manual'].includes(c.id);return <button key={c.id} className={channel===c.id?'selected':''} style={{'--channel-color':c.color} as any} onClick={()=>{setChannel(channel===c.id?'':c.id);setOffset(0)}}><Icon size={19}/><b>{c.name}</b><small>{pending?'ثبت دستی · اتصال خودکار ندارد':c.id==='gmail'?'سوابق Gmail':c.id==='phone'?'ثبت و پیگیری تماس':'ثبت در سامانه'}</small></button>})}</div>}
+  {!tickets&&source!=='incoming'&&!isVisit&&!history&&!researcherOrders&&<div className="communication-channels">{communicationChannels.filter(c=>c.id!=='linkedin'&&(!tickets||c.id!=='phone')).map(c=>{const Icon:any={mail:Mail,phone:Phone,system:Monitor,message:MessageCircle,send:Send,blocks:Blocks,instagram:Camera,linkedin:()=> <b>in</b>}[c.icon];const pending=!['gmail','phone','manual'].includes(c.id);return <button key={c.id} className={channel===c.id?'selected':''} style={{'--channel-color':c.color} as any} onClick={()=>{setChannel(channel===c.id?'':c.id);setOffset(0)}}><Icon size={19}/><b>{c.name}</b><small>{pending?'ثبت دستی · اتصال خودکار ندارد':c.id==='gmail'?'سوابق Gmail':c.id==='phone'?'ثبت و پیگیری تماس':'ثبت در سامانه'}</small></button>})}</div>}
   {!tickets&&!reception&&<section className="ops-received-date" dir="rtl" aria-label="تاریخ دریافت ورودی‌ها" style={{display:'flex',flexWrap:'wrap',alignItems:'center',gap:8,padding:'8px 0'}}><strong style={{fontSize:12}}>تاریخ دریافت</strong>{[['today','امروز'],['yesterday','دیروز'],['week','این هفته'],['month','این ماه'],['custom','انتخاب تاریخ'],['all','همه تاریخ‌ها']].map(([v,label])=><button type="button" key={v} className={datePreset===v?'primary':'secondary'} aria-pressed={datePreset===v} onClick={()=>{setDatePreset(v);setOffset(0)}}>{label}</button>)}{datePreset==='custom'&&<><label>از <input type="date" value={dateFrom} onChange={e=>{setDateFrom(e.target.value);setDateTo(e.target.value);setOffset(0)}}/></label><label>تا <input type="date" min={dateFrom} value={dateTo} onChange={e=>{setDateTo(e.target.value);setOffset(0)}}/></label></>}<label>ترتیب <select value={sortOrder} onChange={e=>{setSortOrder(e.target.value);setOffset(0)}}><option value="desc">جدیدترین</option><option value="asc">قدیمی‌ترین</option></select></label></section>}
   {!tickets&&<div className={reception?'ops-reception-controls':undefined}>
    <div className={reception?'ops-reception-right':undefined}>
@@ -203,7 +204,7 @@ export default function OperationsApp({initialData,initialFilters={}}:{initialDa
    canOpenLab={sourceVisible&&(u.manager||hasDataAccess(u,'customer_ops')||hasDataAccess(u,'sample_intake')||hasDataAccess(u,'research_supervision'))}
    canDraft={!!canDraft} busy={busy} feedback={feedback} comment={comment} onComment={setComment}
    onHistory={()=>setModal('')}
-   onSendEmail={(reception||tickets)&&canSendEmail&&canDraft&&selected.email?()=>setEmailTarget({id:selected.id,email:selected.email,subject:'پاسخ: '+String(selected.title||'درخواست').slice(0,230),body:comment}):undefined}
+   onSendEmail={(reception||tickets||researcherOrders)&&canSendEmail&&canDraft&&selected.email?()=>setEmailTarget({id:selected.id,email:selected.email,subject:'پاسخ: '+String(selected.title||'درخواست').slice(0,230),body:comment}):undefined}
    onReply={async draft=>{if(busy||!comment.trim())return;if(await save({action:draft?'dispatch_reply':'comment',id:selected.id,body:comment,...(draft?{delivery_status:'draft',channel:selected.channel}:{})}))await open(selected);}}
   />
   {messageReady&&canDeleteData(u)&&<button className="secondary" type="button" disabled={busy} onClick={async()=>{

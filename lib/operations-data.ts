@@ -33,6 +33,10 @@ export async function readOperationsData(u:any,p:URLSearchParams){
    +" AND json_extract(source_labels,'$.ticket_source')='site'";
 
 }
+ if(view==='researcher-orders'){
+  where+=" AND direction='inbound' AND json_extract(source_labels,'$.researcher_account_id') IS NOT NULL"
+   +" AND json_extract(source_labels,'$.website_form')='research_order'";
+ }
  const unifiedGroup=(p.get('unifiedGroup')||'').slice(0,30),unifiedCategory=(p.get('unifiedCategory')||'').slice(0,80),unifiedTopic=(p.get('unifiedTopic')||'').slice(0,160);
  const unifiedRole=(p.get('unifiedRole')||'').slice(0,80);
  const roleFacetSeed=where,roleFacetSeedArgs=[...args];
