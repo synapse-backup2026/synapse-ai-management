@@ -5,14 +5,14 @@ import {db} from './staff-server';
 import {type TicketEntry,ticketMetadata} from './ticket-support-policy';
 import {normalizeIranPhone} from './unified-intake-routing';
 
-export async function submitSupportTicket(user:{email:string;manager?:boolean;name?:string},entry:TicketEntry,fromPublic=false,form?:WebsiteFormId,researcher?:{customTopic:string},accountId?:string,scientificOrder?:string){
+export async function submitSupportTicket(user:{email:string;manager?:boolean;name?:string},entry:TicketEntry,fromPublic=false,form?:WebsiteFormId,researcher?:{customTopic:string;forAnotherResearcher?:boolean},accountId?:string,scientificOrder?:string){
  const labels={...(scientificOrder?{scientific_order:scientificOrder}:{}),...(accountId?{researcher_account_id:accountId}:{}),...ticketMetadata(entry),...(fromPublic?{ticket_public:1}:{}),...(researcher?{ticket_researcher_form:1}:{})};
  const dispatchEntry={
   websiteForm:form,sourceKey:(fromPublic?'public-support:':'ticket:')+entry.requestKey.toLowerCase(),
   noContentMatch:true,partyKind:'customer',direction:'inbound',
   channel:entry.source==='site'?'website':'manual',isTicket:true,ticketKind:'support',
   title:(researcher?.customTopic||(entry.source==='direct'?entry.title.trim():entry.topic)).slice(0,240),
-  subtype:entry.topic,sourceBody:entry.description.trim(),clientName:entry.clientName.trim(),
+  subtype:entry.topic,sourceBody:(researcher?.forAnotherResearcher?'درخواست برای پژوهشگر یا پروژهٔ دیگر\n\n':'')+entry.description.trim(),clientName:entry.clientName.trim(),
   phone:normalizeIranPhone(entry.phone),email:entry.email.trim(),reference:entry.reference.trim(),
   organization:entry.organization?.trim()||'',due:entry.due,unifiedCategory:entry.category,
   unifiedTopic:entry.topic,requestType:'unknown',clientKind:'unknown',intakeState:'unreviewed'
