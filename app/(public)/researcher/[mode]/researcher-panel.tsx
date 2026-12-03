@@ -57,7 +57,7 @@ export default async function ResearcherPanel({accountId,name,email,section,quer
     </div></details>
    </div>
   </header>
-  <div className={dashboardStyles.layout} data-form-section={!search && ["order","samples","support"].includes(active.id) ? "" : undefined}>
+  <div className={dashboardStyles.layout}>
    <aside className={dashboardStyles.sidebar}>
     <DashboardNavigation home={<Link href={href('home')} data-section="home" aria-current={!search&&section!=='profile'&&active.id==='home'?'page':undefined}><House size={21} aria-hidden="true"/>داشبورد اصلی</Link>}
      services={sections.slice(1).map(item=><Link key={item.id} href={href(item.id)} data-section={item.id} aria-current={!search&&section!=='profile'&&active.id===item.id?'page':undefined}><item.Icon size={20} aria-hidden="true"/>{serviceLabels[item.id]}</Link>)}/>
