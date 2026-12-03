@@ -7,6 +7,8 @@ import type {researcherContact} from '../../../../lib/researcher-access';
 import {AccountMenuActions,AccountSettings,ResearcherPasswordSettings} from './account-settings';
 import Link from 'next/link';
 import {Bell, ChevronDown, Headset, House, Layers, ShoppingCart, TestTubes, Mail, Search, SlidersHorizontal, Sparkles} from 'lucide-react';
+import {aiSelection} from './synapse-ai-catalog';
+import {AiCenter} from './synapse-ai-center';
 import {WorkspacePreview} from './workspace-preview';
 import {isWorkspaceId,workspaces,workspaceHref,type WorkspaceId} from './workspace-catalog';
 import ResearcherSubmissionSync from './researcher-submission-sync';
@@ -40,6 +42,7 @@ const href=(id:string)=>panel+'?section='+id;
 export default async function ResearcherPanel({accountId,name,email,section,query,contact}:{accountId:string;name:string;email:string;section?:string;query?:string;contact:ReturnType<typeof researcherContact>}){
  const selectedWorkspace=section==='ideas-session'?'ideas':section;
  const workspace=isWorkspaceId(selectedWorkspace)?selectedWorkspace:undefined;
+ const ai=aiSelection(section);
  const accountSettings=section==='profile'||section==='password';
  const active=sections.find(item=>item.id===section)||sections[0];
  const search=query?.trim().slice(0,100);
@@ -72,15 +75,15 @@ export default async function ResearcherPanel({accountId,name,email,section,quer
   </header>
   <div className={dashboardStyles.layout}>
    <aside className={dashboardStyles.sidebar}>
-    <DashboardNavigation workspace={workspace} home={<Link href={href('home')} data-section="home" aria-current={!search&&!workspace&&!accountSettings&&active.id==='home'?'page':undefined}><House size={21} aria-hidden="true"/>داشبورد اصلی</Link>}
-     services={sections.slice(1).map(item=><Link key={item.id} href={href(item.id)} data-section={item.id} aria-current={!search&&!accountSettings&&active.id===item.id?'page':undefined}><item.Icon size={20} aria-hidden="true"/>
+    <DashboardNavigation selection={ai} home={<Link href={href('home')} data-section="home" aria-current={!search&&!workspace&&!ai&&!accountSettings&&active.id==='home'?'page':undefined}><House size={21} aria-hidden="true"/>داشبورد اصلی</Link>}
+     services={sections.slice(1).map(item=><Link key={item.id} href={href(item.id)} data-section={item.id} aria-current={!search&&!ai&&!accountSettings&&active.id===item.id?'page':undefined}><item.Icon size={20} aria-hidden="true"/>
       <span className={dashboardStyles.serviceLabel}>{serviceLabels[item.id]}</span>
       <span className={dashboardStyles.compactServiceLabel}>{compactServiceLabels[item.id]}</span></Link>)}/>
    </aside>
    <main className={dashboardStyles.main}>
     {matches?<><h1>نتایج جست‌وجو</h1>{matches.length||matchingTools.length?<ul>{matches.map(item=><li key={item.id}><Link href={href(item.id)}>{serviceLabels[item.id]}</Link></li>)}{matchingTools.map(id=><li key={id}><Link href={workspaceHref(id)}>{workspaces[id].title}</Link></li>)}</ul>:<p>بخشی با این نام پیدا نشد.</p>}</>:
      section==='profile'?<AccountSettings contact={contact} email={email}/>:section==='password'?<ResearcherPasswordSettings/>:
-     workspace?<WorkspacePreview workspace={workspace} session={section==='ideas-session'}/>:
+     ai?<AiCenter selection={ai}/>:workspace?<WorkspacePreview workspace={workspace} session={section==='ideas-session'}/>:
      active.id==='home'?<DashboardHome accountId={accountId} plusCards={plusCards}/>:
      active.id==='order'?<><h1>{active.title}</h1><iframe data-researcher-form className={styles.sampleFrame} src="/researcher-scientific-order.html" title={active.title}/><ResearcherSubmissionSync/><ResearcherHistory accountId={accountId} kind="order"/></>:
      active.id==='samples'?<><h1>برگهٔ تحویل و اطلاعات نمونه‌های محقق</h1><iframe data-researcher-form className={styles.sampleFrame} src="/synapse-sample-form.html?researcher=1" title="برگهٔ تحویل و اطلاعات نمونه‌های محقق"/><ResearcherSubmissionSync/><ResearcherHistory accountId={accountId} kind="sample"/></>:

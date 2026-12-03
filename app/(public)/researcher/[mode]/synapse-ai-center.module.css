@@ -1,0 +1,52 @@
+.navigation{min-width:0;margin-block:.6rem}
+.navigation h2 > a{width:100%;justify-content:center;color:#171400}
+.navigation a > span{min-width:0;text-overflow:ellipsis;overflow:hidden}
+.navigation a > .icon{display:grid;place-items:center;overflow:visible}
+.navigation a[aria-expanded=true] .chevron{transform:rotate(180deg)}
+.chevron{margin-inline-start:auto;flex:none}
+.submenu{padding-inline-start:.55rem;border-inline-start:1px solid #ffffff3b;margin-inline-start:.75rem}
+.navigation .submenu a{font-size:.86rem;gap:.45rem;padding-inline:.35rem}
+.navigation [aria-current=page]{font-weight:750}
+.icon{display:inline-grid;flex:none;place-items:center;width:30px;height:30px;border-radius:6px;color:var(--ink,#1760ae);background:var(--wash,#dbeafe)}
+.navigation .icon{color:var(--light,#a9d8ff);background:color-mix(in srgb,currentColor 18%,transparent)}
+.navigation a:is(:hover,[aria-current=page]) .icon{color:var(--ink,#18598d)}
+.center{min-width:0;color:#142d46;display:grid;gap:1rem}
+.center [data-accent=life-sciences],.center[data-accent=life-sciences],.navigation [data-accent=life-sciences]{--ink:#09624e;--wash:#d8f6e8;--light:#8ff0cb}
+.center [data-accent=data],.center[data-accent=data],.navigation [data-accent=data]{--ink:#174da0;--wash:#dfebff;--light:#aad0ff}
+.center [data-accent=research],.center[data-accent=research],.navigation [data-accent=research]{--ink:#813b07;--wash:#ffedcd;--light:#ffd294}
+.center [data-accent=publications],.center[data-accent=publications],.navigation [data-accent=publications]{--ink:#603695;--wash:#eee5fc;--light:#dcc1ff}
+.center [data-accent=discovery],.center[data-accent=discovery],.navigation [data-accent=discovery]{--ink:#8f2858;--wash:#fbe2ee;--light:#ffbdda}
+.banner{display:flex;align-items:center;gap:1rem;min-height:145px;border-radius:16px;padding:clamp(1rem,3vw,2rem);background:radial-gradient(ellipse at 12% 10%,#245e85,transparent 58%),linear-gradient(145deg,#102a49,#143d60);color:white}
+.banner h1{margin:0;color:inherit;font-size:clamp(1.45rem,3vw,2.4rem)}
+.banner p{margin:.35rem 0 0;color:#e3eff8;text-align:start}
+.banner p[dir=ltr]{text-align:right}
+.bannerIcon{display:grid;place-items:center;width:3.25rem;height:3.25rem;flex:none;border-radius:10px;background:#ffffff21;color:var(--light,#b5e3ff)}
+.bannerIcon svg{width:27px;height:27px}
+.metrics,.breadcrumb{display:flex;flex-wrap:wrap;gap:.6rem 1rem}
+.metrics span{padding:.35rem .7rem;border-radius:8px;background:#e8f1fa;font-weight:650}
+.breadcrumb{font-size:.88rem}
+.breadcrumb a,.legacy{color:#18598d}
+.search label{display:flex;align-items:center;gap:.6rem;padding:.65rem .8rem;border:1px solid #acc1d4;border-radius:10px;background:white}
+.search input{min-width:0;width:100%;border:0;font:inherit;color:inherit;background:transparent}
+.search label:focus-within{outline:2px solid #2b71b3}
+.search input:focus{outline:none}
+.results{list-style:none;padding:0;margin:0;max-height:17rem;overflow:auto}
+.results a{display:flex;align-items:center;gap:.65rem;padding:.5rem;color:inherit;border-bottom:1px solid #dfeaf2;text-decoration:none}
+.results a:is(:hover,:focus-visible){background:#e8f1fa}
+.results a svg{flex:none}
+.results small{margin-inline-start:auto}
+.categoryGrid,.toolGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.75rem}
+.group > h2{margin:.2rem 0 .65rem;font-size:1.13rem}
+.categoryCard,.toolCard{display:grid;align-content:start;gap:.5rem;min-width:0;padding:.85rem;border:1px solid #cfdeea;border-radius:11px;background:white;color:inherit;text-decoration:none;overflow-wrap:anywhere}
+.categoryCard:hover,.categoryCard:focus-visible,.toolCard:target{outline:2px solid var(--ink,#2866a8);outline-offset:1px}
+.toolCard:target{background:var(--wash,#edf6ff);scroll-margin-top:1rem}
+.english,.toolCard small{font-size:.82rem;color:#436179}
+.english{text-align:right}
+.cardFooter,.legacy{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+.cardFooter{color:var(--ink,#18598d);font-size:.86rem}
+.legacy{justify-content:flex-start;width:fit-content}
+.toolCard h2{font-size:1rem;margin:0;text-align:left}
+.toolCard p{margin:0;font-size:.88rem}
+@container (max-width:780px){.categoryGrid,.toolGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container (max-width:565px){.categoryGrid,.toolGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.categoryGrid,.toolGrid{grid-template-columns:1fr}}
