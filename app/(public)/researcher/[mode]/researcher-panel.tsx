@@ -26,6 +26,7 @@ const serviceLabels={
  support:'تیکت و پشتیبانی',
  orders:'مدیریت پروژه و سفارش‌ها',
 } as const;
+const compactServiceLabels={home:serviceLabels.home,order:'ثبت خدمات پژوهشی',samples:'ثبت نمونه و اقلام',support:'تیکت و پشتیبانی',orders:'پروژه‌ها و سفارش‌ها'} as const;
 export const plusCards=[
  ['SYNAPSE PAY','تأمین اعتبار هزینه خدمات پژوهشی با اقساط یک‌ساله'],
  ['SYNAPSE CLUB','دسترسی به سطوح بالاتر عضویت با مزایای همکاری مستمر'],
@@ -41,7 +42,8 @@ export default async function ResearcherPanel({accountId,name,email,section,quer
  const active=sections.find(item=>item.id===section)||sections[0];
  const search=query?.trim().slice(0,100);
  const cases=section==='orders'&&!search?await readResearcherCases(accountId).catch(error=>{console.error('Unable to load researcher cases',error);return null}):null;
- const matchingTools=search?(Object.keys(workspaces) as WorkspaceId[]).filter(id=>workspaces[id].title.includes(search)):[];
+ const matchingTools=search?(Object.keys(workspaces) as WorkspaceId[]).filter(id=>
+  workspaces[id].title.includes(search)||workspaces[id].menuLabel.includes(search)):[];
  const matches=search?sections.filter(item=>item.keywords.includes(search)||item.title.includes(search)||serviceLabels[item.id].includes(search)):null;
  return <section className={styles.researcherWorkspace} dir="rtl">
   <header className={styles.researcherHeader}>
@@ -69,7 +71,9 @@ export default async function ResearcherPanel({accountId,name,email,section,quer
   <div className={dashboardStyles.layout}>
    <aside className={dashboardStyles.sidebar}>
     <DashboardNavigation workspace={workspace} home={<Link href={href('home')} data-section="home" aria-current={!search&&!workspace&&section!=='profile'&&active.id==='home'?'page':undefined}><House size={21} aria-hidden="true"/>داشبورد اصلی</Link>}
-     services={sections.slice(1).map(item=><Link key={item.id} href={href(item.id)} data-section={item.id} aria-current={!search&&section!=='profile'&&active.id===item.id?'page':undefined}><item.Icon size={20} aria-hidden="true"/>{serviceLabels[item.id]}</Link>)}/>
+     services={sections.slice(1).map(item=><Link key={item.id} href={href(item.id)} data-section={item.id} aria-current={!search&&section!=='profile'&&active.id===item.id?'page':undefined}><item.Icon size={20} aria-hidden="true"/>
+      <span className={dashboardStyles.serviceLabel}>{serviceLabels[item.id]}</span>
+      <span className={dashboardStyles.compactServiceLabel}>{compactServiceLabels[item.id]}</span></Link>)}/>
    </aside>
    <main className={dashboardStyles.main}>
     {matches?<><h1>نتایج جست‌وجو</h1>{matches.length||matchingTools.length?<ul>{matches.map(item=><li key={item.id}><Link href={href(item.id)}>{serviceLabels[item.id]}</Link></li>)}{matchingTools.map(id=><li key={id}><Link href={workspaceHref(id)}>{workspaces[id].title}</Link></li>)}</ul>:<p>بخشی با این نام پیدا نشد.</p>}</>:

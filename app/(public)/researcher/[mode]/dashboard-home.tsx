@@ -17,8 +17,8 @@ export function DashboardNavigation({home,services,workspace}:{
   {services}
   {workspaceGroups.map(group=><div key={group.title} className={styles.workspaceNavGroup}>
    <h2><Settings size={20} aria-hidden="true"/> {group.title}</h2>
-   {group.ids.map(id=>{const Icon=icons[id];return <Link key={id} data-workspace href={workspaceHref(id)}
-    aria-current={workspace===id?'page':undefined}><Icon size={20} aria-hidden="true"/>{workspaces[id].title}</Link>})}
+   {group.ids.map(id=>{const Icon=icons[id];return <Link key={id} data-workspace href={workspaceHref(id)} title={workspaces[id].title}
+    aria-current={workspace===id?'page':undefined}><Icon size={20} aria-hidden="true"/><span>{workspaces[id].menuLabel}</span></Link>})}
   </div>)}
   <h2><UserRound size={20} aria-hidden="true"/> حساب کاربری</h2>
   <button type="button" disabled><IdCard size={20} aria-hidden="true"/> پروفایل و رزومه علمی</button>
@@ -70,10 +70,63 @@ async function researcherDeadlines(accountId:string){
  }
 }
 
+const activityTypes=[
+ ['سفارش خدمات','orders','order'],
+ ['برگهٔ تحویل نمونه','samples','samples'],
+ ['تیکت پشتیبانی','tickets','support'],
+] as const;
+type Activity=Record<typeof activityTypes[number][1],number>;
+
+async function researcherActivity(accountId:string,since:string,until:string){
+ try{
+  return await db().prepare(`
+   SELECT COUNT(CASE WHEN kind='order' THEN 1 END) AS orders,
+    COUNT(CASE WHEN kind='sample' THEN 1 END) AS samples,
+    COUNT(CASE WHEN kind='ticket' THEN 1 END) AS tickets
+   FROM (
+    SELECT CASE
+     WHEN json_extract(source_labels,'$.researcher_sample_sheet_id') IS NOT NULL THEN 'sample'
+     WHEN json_extract(source_labels,'$.website_form')='research_order' THEN 'order'
+     ELSE 'ticket' END AS kind, created_at AS registered
+    FROM ops_items WHERE archived_at IS NULL
+     AND json_extract(source_labels,'$.researcher_account_id')=?
+    UNION ALL
+    SELECT 'sample',s.updated_at FROM researcher_sample_sheets s
+    WHERE s.created_by=? AND s.deleted_at IS NULL AND NOT EXISTS (
+     SELECT 1 FROM ops_items o WHERE json_extract(o.source_labels,'$.researcher_account_id')=?
+      AND json_extract(o.source_labels,'$.researcher_sample_sheet_id')=s.id
+    )
+   ) AS researcher_activity
+   WHERE registered>=? AND registered<=?
+  `).bind(accountId,'researcher:'+accountId,accountId,since,until).first<Activity>();
+ }catch(error){
+  console.error('Unable to load researcher dashboard activity',error);
+  return null;
+ }
+}
+
+const persianDate=new Intl.DateTimeFormat('fa-IR-u-ca-persian',{dateStyle:'medium',timeZone:'Asia/Tehran'});
+const tehranDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tehran'});
+const numeric=new Intl.NumberFormat('fa-IR');
+
 export async function DashboardHome({accountId,plusCards}:{
  accountId:string;plusCards:readonly (readonly [string,string])[];
 }){
- const [progress,events]=await Promise.all([projectProgress(accountId),researcherDeadlines(accountId)]);
+ const now=new Date();
+ const today=tehranDay.format(now);
+ const [progress,events,activity]=await Promise.all([
+  projectProgress(accountId),researcherDeadlines(accountId),
+  researcherActivity(accountId,new Date(now.getTime()-30*86400000).toISOString(),now.toISOString()),
+ ]);
+ const upcoming=events?.filter(event=>event.date>=today);
+ const overdue=events?.filter(event=>event.date<today);
+ const maxActivity=activity?Math.max(1,...Object.values(activity)):1;
+ const summary=[
+  ['سفارش‌های پژوهشی من',progress?.total],
+  ['سفارش‌های تکمیل‌شده',progress?.done],
+  ['موعدهای پیش‌رو',upcoming?.length],
+  ['موعدهای گذشته',overdue?.length],
+ ] as const;
  const faPercent=new Intl.NumberFormat('fa-IR',{style:'percent'});
  const share=(state:typeof projectStatuses[number][1])=>progress?.total?progress[state]/progress.total:0;
  const display=(state:typeof projectStatuses[number][1])=>progress?faPercent.format(share(state)):'—';
@@ -83,6 +136,11 @@ export async function DashboardHome({accountId,plusCards}:{
    <div><strong dir="ltr">SYNAPSE PLUS+</strong><h1>به محیط پژوهشی خود خوش آمدید</h1>
    <p>پلتفرم یکپارچهٔ مدیریت پروژه‌ها، خدمات، ابزارهای علمی و همکاری پژوهشی</p></div>
   </header>
+  <section className={styles.overview} aria-label="خلاصهٔ پژوهش من">
+   <dl>{summary.map(([label,count])=><div key={label}>
+    <dt>{label}</dt><dd>{count==null?'—':numeric.format(count)}</dd>
+   </div>)}</dl>
+  </section>
   <div className={styles.columns}>
    <section className={`${styles.panel} ${styles.progress}`}>
     <h2><ChartNoAxesColumn aria-hidden="true"/> پیشرفت کلی پژوهشی</h2>
@@ -94,17 +152,26 @@ export async function DashboardHome({accountId,plusCards}:{
     </div>)}</dl>
     <Link href="/researcher/account?section=orders">مدیریت پروژه‌ها و سفارش‌ها</Link>
    </section>
-   <div className={styles.workspaceGroups}>{workspaceGroups.map(group=><section className={styles.panel} key={group.title}>
-    <h2><BookOpen aria-hidden="true"/> {group.title}</h2>
-    <div className={styles.workspaceCards}>{group.ids.map(id=>{const item=workspaces[id],Icon=icons[id];
-     return <Link key={id} className={styles.workspaceCard} href={workspaceHref(id)}>
-      <Icon aria-hidden="true"/><strong>{item.title}</strong><span>{item.description}</span><small>{item.state}</small>
-     </Link>;
-    })}</div>
-   </section>)}</div>
-   <div className={styles.calendarColumn}>
-    <section className={styles.panel}><h2><CalendarDays aria-hidden="true"/> تقویم پژوهشی من</h2><ResearcherCalendar events={events}/></section>
-   </div>
+   <section className={styles.panel}><h2><CalendarDays aria-hidden="true"/> تقویم پژوهشی من</h2><ResearcherCalendar events={events}/></section>
+   <section className={styles.panel}>
+    <h2><ChartNoAxesColumn aria-hidden="true"/> فعالیت‌های ۳۰ روز گذشته</h2>
+    {activity?<ul className={styles.activityChart} aria-label="نمودار تعداد فعالیت‌ها به تفکیک نوع">
+     {activityTypes.map(([label,key,section])=><li key={key}>
+      <Link href={'/researcher/account?section='+section}>{label}</Link>
+      <strong>{numeric.format(activity[key])}</strong>
+      <span className={styles.barTrack} aria-hidden="true"><span style={{width:100*activity[key]/maxActivity+'%'}}/></span>
+     </li>)}
+    </ul>:<p role="status">بارگذاری فعالیت‌ها انجام نشد.</p>}
+    {activity&&activity.samples>0&&<p className={styles.activityNote}>برای برگه‌های مستقل نمونه، تاریخ آخرین به‌روزرسانی مبنای شمارش است.</p>}
+    {activity&&Object.values(activity).every(count=>count===0)&&<p>در این بازه فعالیتی ثبت نشده است.</p>}
+   </section>
+   <section className={styles.panel}>
+    <h2><CalendarDays aria-hidden="true"/> نزدیک‌ترین موعدها</h2>
+    {upcoming?.length?<ul className={styles.deadlines}>{upcoming.slice(0,4).map(event=><li key={event.id}>
+     <Link href={'/researcher/account?section=orders#record-'+encodeURIComponent(event.id)}>{event.title}</Link>
+     <time dateTime={event.date}>{persianDate.format(new Date(event.date+'T12:00:00Z'))}</time>
+    </li>)}</ul>:<p>{upcoming?'موعدی در پیش نیست.':'بارگذاری موعدها انجام نشد.'}</p>}
+   </section>
   </div>
   <section className={styles.plus}>
    <strong dir="ltr">SYNAPSE PLUS+</strong><h2>فرصت‌های بیشتر، مسیر پژوهشی هوشمندتر</h2>
