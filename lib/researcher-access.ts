@@ -245,6 +245,24 @@ export async function setResearcherPassword(proof:string,password:string,body:Re
  return account.password_hash ? null : createResearcherSession(row!);
 }
 
+export async function changeResearcherPassword(accountId:string,email:string,body:Record<string,unknown>){
+ const current=typeof body.currentPassword==='string'?body.currentPassword:'';
+ const next=typeof body.newPassword==='string'?body.newPassword:'';
+ check(next.length>=12&&next.length<=128&&next!==current,'رمز جدید باید متفاوت و بین ۱۲ تا ۱۲۸ نویسه باشد.');
+ check(current.length>=12&&current.length<=128,'رمز فعلی صحیح نیست.');
+ await publicSupportLimit('research-login-global','all',120);
+ await publicSupportLimit('research-login',email,8);
+ const row=await db().prepare('SELECT password_hash,session_version FROM researcher_accounts WHERE id=?').bind(accountId).first<Pick<Account,'password_hash'|'session_version'>>();
+ const [oldSalt,oldDigest]=row?.password_hash?.split(':')??[];
+ check(oldSalt&&/^[a-f0-9]{128}$/i.test(oldDigest||''),'رمز فعلی صحیح نیست.');
+ check(timingSafeEqual(await derive(current,oldSalt),Buffer.from(oldDigest,'hex')),'رمز فعلی صحیح نیست.');
+ const salt=randomBytes(24).toString('hex');
+ const updated=await db().prepare(`UPDATE researcher_accounts SET password_hash=?,activation_hash=NULL,activation_expires=NULL,
+  session_version=session_version+1 WHERE id=? AND password_hash=? AND session_version=? RETURNING id`)
+  .bind(salt+':'+(await derive(next,salt)).toString('hex'),accountId,row!.password_hash,row!.session_version).first();
+ check(updated,'رمز حساب تغییر کرده است. دوباره وارد شوید.',409);
+}
+
 export async function researcherLogin(body:Record<string,unknown>,otp:boolean){
  const identifier=text(body.phone,255);
  const email=identifier.includes('@')?emailOf(identifier):null;
@@ -278,25 +296,41 @@ export async function revokeResearcherSession(){
  if(session&&/^[\w-]{43}$/.test(session))await db().prepare('DELETE FROM researcher_sessions WHERE token_hash=?').bind(hash(session)).run();
 }
 
-export function researcherContact(account:{profile:string;phone:string;email:string}){
+export function researcherContact(account:{profile:string;phone:string;email:string;first_name?:string;last_name?:string}){
  let profile;
  try{profile=JSON.parse(account.profile||'{}');}catch{profile={};}
  return {
+  displayName: text(profile?.displayName,100)||[account.first_name,account.last_name].filter(Boolean).join(' '),
+  organization: text(profile?.organization,160),
+  field: text(profile?.field,160),
+  bio: text(profile?.bio,1000),
   contactPhone: typeof profile?.contactPhone==='string'?profile.contactPhone:account.phone,
   contactEmail: typeof profile?.contactEmail==='string'?profile.contactEmail:account.email,
   avatar: typeof profile?.avatar==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(profile.avatar)?profile.avatar:'',
  };
 }
 
+function validatedAvatar(avatar:unknown):string{
+ check(typeof avatar==='string'&&avatar.length<=96000&&(!avatar||/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/=]+$/.test(avatar)),'عکس نمایه معتبر نیست.');
+ return avatar as string;
+}
+
+export async function updateResearcherAvatar(id:string,avatar:unknown){
+ await db().prepare("UPDATE researcher_accounts SET profile=json_set(profile,'$.avatar',?) WHERE id=?").bind(validatedAvatar(avatar),id).run();
+}
+
 export async function updateResearcherContact(id:string,body:Record<string,unknown>){
  const phone=phoneOf(body.contactPhone),email=emailOf(body.contactEmail);
- const avatar=body.avatar;
- check(avatar===undefined||typeof avatar==='string'&&avatar.length<=96000&&(!avatar||/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/=]+$/.test(avatar)),'عکس نمایه معتبر نیست.');
- if(typeof avatar==='string'){
-  await db().prepare("UPDATE researcher_accounts SET profile=json_set(profile,'$.contactPhone',?,'$.contactEmail',?,'$.avatar',?) WHERE id=?").bind(phone,email,avatar,id).run();
- }else{
-  await db().prepare("UPDATE researcher_accounts SET profile=json_set(profile,'$.contactPhone',?,'$.contactEmail',?) WHERE id=?").bind(phone,email,id).run();
+ const fields:Record<string,string>={contactPhone:phone,contactEmail:email};
+ if(body.displayName!==undefined){
+  const name=text(body.displayName,100);
+  check(name,'نام نمایشی را وارد کنید.');
+  Object.assign(fields,{displayName:name,organization:text(body.organization,160),field:text(body.field,160),bio:text(body.bio,1000)});
  }
+ if(body.avatar!==undefined)fields.avatar=validatedAvatar(body.avatar);
+ const keys=Object.keys(fields);
+ await db().prepare('UPDATE researcher_accounts SET profile=json_set(profile,'+keys.map(()=> '?,?').join(',')+') WHERE id=?')
+  .bind(...keys.flatMap(key=>['$.'+key,fields[key]]),id).run();
 }
 
 export async function researcherIdentity(){

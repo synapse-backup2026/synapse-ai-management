@@ -10,7 +10,7 @@ type Status={sms:boolean; registration:boolean; recovery:boolean};
 const titles={register:'ثبت‌نام پژوهشگران',login:'ورود به پنل پژوهشی',recover:'فراموشی رمز عبور',password:'تعیین رمز عبور',account:'حساب پژوهشگری'};
 const resendDelay=60;
 
-export default function AccessForm({mode,status,activation,loggedOut}:{mode:Mode;status:Status;activation:boolean;loggedOut:boolean}){
+export default function AccessForm({mode,status,activation,loggedOut,passwordChanged}:{mode:Mode;status:Status;activation:boolean;loggedOut:boolean;passwordChanged?:boolean}){
  const [step,setStep]=useState(0),[busy,setBusy]=useState(false);
  const [challenge,setChallenge]=useState(''),[proof,setProof]=useState(''),[values,setValues]=useState<Record<string,string>>({});
  const [accepted,setAccepted]=useState(false),[done,setDone]=useState(''),[error,setError]=useState('');
@@ -87,6 +87,7 @@ export default function AccessForm({mode,status,activation,loggedOut}:{mode:Mode
  if(mode==='account')return <form onSubmit={submit} className={styles.panelLogout}><button type="submit" disabled={busy}>{busy?'در حال خروج…':'خروج از حساب'}</button>{error&&<p role="alert">{error}</p>}</form>;
  return <section className={styles.card}>
   <h1>{mode==='login'&&<GraduationCap aria-hidden="true"/>} {titles[mode]}</h1>
+  {mode==='login'&&passwordChanged&&<p role="status">رمز عبور تغییر کرد. با رمز جدید وارد شوید.</p>}
   {mode==='login'&&loggedOut&&<p role="status">از حساب پژوهشگری خارج شدید.</p>}
   {mode==='login'&&step===1&&<p>ورود به حساب <bdi>{values.phone}</bdi></p>}
   {mode==='register'&&!status.registration&&<p>ثبت‌نام پس از فعال‌سازی سرویس ایمیل در دسترس است.</p>}

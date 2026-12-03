@@ -1,7 +1,7 @@
 import {NextResponse} from 'next/server';
 import {check,IntegrationError,limitedText} from '../../../../lib/integration-store';
 import {requestOrigin} from '../../../../lib/request-origin';
-import {activationCode,completeResearcherRegistration,emailOf,phoneOf,recoverResearcher,registerResearcher,researcherCookie,researcherIdentity,updateResearcherContact,researcherLogin,revokeResearcherSession,sendPhoneChallenge,sendRegistrationCode,sendResearcherEmailLoginCode,verifyRegistration,sessionAge,setResearcherPassword,text} from '../../../../lib/researcher-access';
+import {activationCode,changeResearcherPassword,updateResearcherAvatar,completeResearcherRegistration,emailOf,phoneOf,recoverResearcher,registerResearcher,researcherCookie,researcherIdentity,updateResearcherContact,researcherLogin,revokeResearcherSession,sendPhoneChallenge,sendRegistrationCode,sendResearcherEmailLoginCode,verifyRegistration,sessionAge,setResearcherPassword,text} from '../../../../lib/researcher-access';
 
 function json(data:Record<string,unknown>,status=200){
  return NextResponse.json(data,{status,headers:{'Cache-Control':'no-store'}});
@@ -10,6 +10,12 @@ function json(data:Record<string,unknown>,status=200){
 function sessionResponse(session:string){
  const response=json({ok:true,signedIn:true});
  response.cookies.set(researcherCookie,session,{httpOnly:true,secure:true,sameSite:'lax',path:'/',maxAge:sessionAge});
+ return response;
+}
+
+function signedOutResponse(){
+ const response=json({ok:true});
+ response.cookies.set(researcherCookie,'',{httpOnly:true,secure:true,sameSite:'lax',path:'/',maxAge:0});
  return response;
 }
 
@@ -48,18 +54,23 @@ export async function POST(req:Request){
    case 'login':
     return sessionResponse(await researcherLogin(body,body.action==='otp'));
    case 'profile':
+   case 'profile-avatar':
+   case 'change-password':
    case 'password-email':{
     const account=await researcherIdentity();
     check(account,'ابتدا وارد حساب پژوهشگری شوید.',401);
+    if(body.action==='change-password'){
+     await changeResearcherPassword(account!.id,account!.email,body);
+     return signedOutResponse();
+    }
     if(body.action==='profile')await updateResearcherContact(account!.id,body);
+    else if(body.action==='profile-avatar')await updateResearcherAvatar(account!.id,body.avatar);
     else await recoverResearcher(account!.email,true);
     break;
    }
    case 'logout':{
     await revokeResearcherSession();
-    const response=json({ok:true});
-    response.cookies.set(researcherCookie,'',{httpOnly:true,secure:true,sameSite:'lax',path:'/',maxAge:0});
-    return response;
+    return signedOutResponse();
    }
    default:return json({error:'عملیات نامعتبر است.'},400);
   }
