@@ -34,13 +34,14 @@ export function AssistantTools(){
 }
 
 const visionModes=['تحلیل تصویر','پاتولوژی دیجیتال','رنگ‌آمیزی عمومی (H&E)','رنگ‌آمیزی اختصاصی','ایمونوهیستوشیمی (IHC)','تحلیل بالینی','تحلیل پژوهشی','مدیریت پروژه‌های تصویری','گزارش‌ها و خروجی‌ها'] as const;
-type ImageFacts={width:number;height:number;mean:number};
+type ImageFacts={width:number;height:number;mean:number;contrast:number};
 
 export function VisionTools(){
  const [mode,setMode]=useState<string>(visionModes[0]);
  const [file,setFile]=useState<File|null>(null);
  const [url,setUrl]=useState('');
  const [facts,setFacts]=useState<ImageFacts|null>(null);
+ const [comparison,setComparison]=useState<{name:string;stain:string;facts:ImageFacts}[]>([]);
  const [error,setError]=useState('');
  const [stain,setStain]=useState('H&E');
  const [zoom,setZoom]=useState(100);
@@ -64,9 +65,13 @@ export function VisionTools(){
     const ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas unavailable');
     ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
     const data=ctx.getImageData(0,0,canvas.width,canvas.height).data;
-    let sum=0;
-    for(let i=0;i<data.length;i+=4)sum+=data[i]*.2126+data[i+1]*.7152+data[i+2]*.0722;
-    setFacts({width:bitmap.width,height:bitmap.height,mean:sum/(data.length/4)});
+    let sum=0,sumSquares=0;
+    for(let i=0;i<data.length;i+=4){
+     const luminance=data[i]*.2126+data[i+1]*.7152+data[i+2]*.0722;
+     sum+=luminance;sumSquares+=luminance*luminance;
+    }
+    const count=data.length/4,mean=sum/count;
+    setFacts({width:bitmap.width,height:bitmap.height,mean,contrast:Math.sqrt(Math.max(0,sumSquares/count-mean**2))});
    }finally{bitmap.close()}
   }catch{setError('خواندن تصویر انجام نشد. فایل را بررسی کنید.');setFile(null)}
   finally{setBusy(false)}
@@ -90,7 +95,12 @@ export function VisionTools(){
    {busy?<p>در حال خواندن تصویر…</p>:facts?<><dl className={styles.metrics}>
     <div><dt>ابعاد تصویر</dt><dd><bdi>{facts.width} × {facts.height} px</bdi></dd></div>
     <div><dt>میانگین روشنایی</dt><dd><bdi>{facts.mean.toFixed(1)} / 255</bdi></dd></div>
-   </dl><a download="image-metrics.json" href={'data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify({...facts,stain},null,2))}>دریافت گزارش فنی تصویر</a></>:<p>با انتخاب تصویر، شاخص‌های فنی آن نمایش داده می‌شوند.</p>}
+    <div><dt>انحراف معیار روشنایی</dt><dd><bdi>{facts.contrast.toFixed(1)}</bdi></dd></div>
+   </dl><button type="button" onClick={()=>setComparison(items=>[...items,{name:file?.name||'تصویر',stain,facts}])}>افزودن به مقایسه</button>{' '}<a download="image-metrics.json" href={'data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify({...facts,stain},null,2))}>دریافت گزارش فنی تصویر</a></>:<p>با انتخاب تصویر، شاخص‌های فنی آن نمایش داده می‌شوند.</p>}
+   {!!comparison.length&&<><h3>مقایسهٔ فنی تصاویر</h3><div style={{overflowX:'auto'}}><table>
+    <thead><tr><th>تصویر</th><th>رنگ‌آمیزی</th><th>ابعاد</th><th>روشنایی</th><th>انحراف معیار</th><th>عملیات</th></tr></thead>
+    <tbody>{comparison.map(({name,stain:kind,facts:metrics},index)=><tr key={index}><td>{name}</td><td>{kind}</td><td><bdi>{metrics.width} × {metrics.height}</bdi></td><td>{metrics.mean.toFixed(1)}</td><td>{metrics.contrast.toFixed(1)}</td><td><button type="button" onClick={()=>setComparison(items=>items.filter((_,i)=>i!==index))}>حذف از مقایسه</button></td></tr>)}</tbody>
+   </table></div><a download="image-comparison.json" href={'data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(comparison,null,2))}>دریافت جدول مقایسه</a></>}
    <p>پردازش تصویر در مرورگر انجام می‌شود. تحلیل تشخیصی و تفسیر بافت به سرویس اعتبارسنجی‌شده نیاز دارد.</p>
   </section>
  </div></div>;
@@ -99,14 +109,44 @@ export function VisionTools(){
 const labModes=['مانیتورینگ آزمایشگاهی','طراحی آزمایش (DoE)','پردازش و تحلیل داده','شبیه‌سازی و مدل‌سازی','بیوانفورماتیک (AI)','مدیریت نمونه‌ها','گزارش و مستندات','نتایج آزمایش‌ها','محاسبهٔ مولاریته'] as const;
 const labLinks:Record<string,string>={
  'مانیتورینگ آزمایشگاهی':'orders','پردازش و تحلیل داده':'studio','مدیریت نمونه‌ها':'samples',
- 'بیوانفورماتیک (AI)':'assistant','شبیه‌سازی و مدل‌سازی':'assistant','طراحی آزمایش (DoE)':'assistant','گزارش و مستندات':'studio',
+ 'بیوانفورماتیک (AI)':'studio','گزارش و مستندات':'studio',
 };
+function PlanningTool({mode}:{mode:'design'|'model'}){
+ const [rows,setRows]=useState<string[][]>([]);
+ return <form className={styles.flow} onSubmit={event=>{
+  event.preventDefault();
+  const values=new FormData(event.currentTarget);
+  if(mode==='design'){
+   const levels=(field:string)=>[...new Set(String(values.get(field)).split(/[،,]/).map(value=>value.trim()).filter(Boolean))];
+   const a=levels('a'),b=levels('b');
+   setRows(a.flatMap(first=>b.map(second=>[first,second])));
+  }else{
+   const slope=Number(values.get('a')),intercept=Number(values.get('b'));
+   const x=String(values.get('x')).split(/[،,]/).map(value=>value.trim()).filter(Boolean).map(Number);
+   setRows(x.every(Number.isFinite)?x.map(value=>[String(value),String(slope*value+intercept)]):[]);
+  }
+ }} onChange={()=>setRows([])}>
+  {mode==='design'?<>
+   <label>سطح‌های عامل اول با جداکنندهٔ ویرگول<input name="a" required placeholder="کم، زیاد"/></label>
+   <label>سطح‌های عامل دوم با جداکنندهٔ ویرگول<input name="b" required placeholder="گروه الف، گروه ب"/></label>
+  </>:<>
+   <label>شیب<input name="a" type="number" step="any" required/></label>
+   <label>عرض از مبدأ<input name="b" type="number" step="any" required/></label>
+   <label>مقادیر X با جداکنندهٔ ویرگول<input name="x" required placeholder="0, 1, 2"/></label>
+  </>}
+  <button type="submit">{mode==='design'?'ساخت جدول ترکیب عوامل':'محاسبهٔ مدل خطی'}</button>
+  {!!rows.length&&<><table><thead><tr><th>{mode==='design'?'عامل اول':'X'}</th><th>{mode==='design'?'عامل دوم':'Y'}</th></tr></thead><tbody>
+   {rows.map(([first,second],index)=><tr key={index}><td>{first}</td><td>{second}</td></tr>)}
+  </tbody></table><a download={mode+'.json'} href={'data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(rows,null,2))}>دریافت جدول</a></>}
+ </form>;
+}
+
 export function LabTools(){
  const [active,setActive]=useState<string>('محاسبهٔ مولاریته');
  const [result,setResult]=useState<number|null>(null);
  return <div className={styles.columns}><ToolMenu items={labModes} selected={active} onSelect={setActive}/>
   <section className={styles.panel}><h2>{active}</h2>
-   {active==='محاسبهٔ مولاریته'?<form className={styles.flow} onSubmit={event=>{
+   {active==='طراحی آزمایش (DoE)'?<PlanningTool key="design" mode="design"/>:active==='شبیه‌سازی و مدل‌سازی'?<PlanningTool key="model" mode="model"/>:active==='محاسبهٔ مولاریته'?<form className={styles.flow} onSubmit={event=>{
     event.preventDefault();const data=new FormData(event.currentTarget);
     const value=Number(data.get('mass'))/(Number(data.get('molarMass'))*(Number(data.get('volume'))/1000));
     setResult(Number.isFinite(value)?value:null);
@@ -128,17 +168,22 @@ export function ThinkTank({session}:{session:boolean}){
  const [agenda,setAgenda]=useState('');
  const [notes,setNotes]=useState('');
  const [members,setMembers]=useState('');
+ const agentRoles=['مرور منابع','نقد روش پژوهش','تحلیل آماری','جمع‌بندی جلسه'];
+ const [agents,setAgents]=useState<string[]>([]);
  return <div className={styles.columns}>
   <ToolMenu items={['تعریف جلسه','نمای جلسه و خروجی‌ها']} selected={step?'نمای جلسه و خروجی‌ها':'تعریف جلسه'}
    onSelect={item=>setStep(item==='تعریف جلسه'?0:1)}/>
   <section className={styles.panel}><h2>{step?'نمای جلسه و خروجی‌ها':'تعریف جلسه'}</h2>
-   {step?<div className={styles.flow}><p>{title||'عنوان جلسه تنظیم نشده است.'}</p>{agenda&&<p>{agenda}</p>}{members&&<p>{members}</p>}
+   {step?<div className={styles.flow}><p>{title||'عنوان جلسه تنظیم نشده است.'}</p>{agenda&&<p>{agenda}</p>}{members&&<p>{members}</p>}{!!agents.length&&<p>نقش‌های تعریف‌شده برای ایجنت‌ها: {agents.join('، ')}</p>}
     <label>یادداشت و جمع‌بندی<textarea rows={5} value={notes} onChange={event=>setNotes(event.target.value)}/></label>
-    <a download="meeting-notes.txt" href={'data:text/plain;charset=utf-8,'+encodeURIComponent([title,members,agenda,notes].filter(Boolean).join('\n\n'))}>دریافت پیش‌نویس جلسه</a>
+    <a download="meeting-notes.txt" href={'data:text/plain;charset=utf-8,'+encodeURIComponent([title,members,agents.join('، '),agenda,notes].filter(Boolean).join('\n\n'))}>دریافت پیش‌نویس جلسه</a>
    </div>:<form className={styles.flow} onSubmit={event=>{event.preventDefault();setStep(1)}}>
     <label>عنوان جلسه<input required value={title} onChange={event=>setTitle(event.target.value)}/></label>
     <label>دستور جلسه<textarea rows={4} value={agenda} onChange={event=>setAgenda(event.target.value)}/></label>
     <label>اعضای جلسه<input value={members} onChange={event=>setMembers(event.target.value)}/></label>
+    <fieldset><legend>نقش‌های ایجنت‌های جلسه</legend>{agentRoles.map(role=><label key={role}><span>
+     <input type="checkbox" checked={agents.includes(role)} onChange={event=>setAgents(event.target.checked?[...agents,role]:agents.filter(item=>item!==role))}/> {role}</span></label>)}
+     <p>این انتخاب‌ها در پیش‌نویس جلسه می‌آیند. اجرای ایجنت‌ها به اتصال سرویس نیاز دارد.</p></fieldset>
     <button type="submit">ادامه به نمای جلسه</button>
    </form>}
   </section>

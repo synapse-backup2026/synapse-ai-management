@@ -4,10 +4,10 @@ import styles from './dashboard-home.module.css';
 
 export const workspaceTitles={
  assistant:'دستیار هوشمند پژوهشی',
- studio:'استودیو تحلیل داده‌ها',
- lab:'ابزارهای تخصصی آزمایشگاهی',
- vision:'بینایی هوشمند آزمایشگاهی',
- ideas:'اتاق فکر علمی',
+ studio:'آنالیزور آماری و تحلیلی هوشمند',
+ lab:'کارگاه هوشمند طراحی و عملیات آزمایشگاهی',
+ vision:'پاتولوژیست تخصصی هوشمند',
+ ideas:'اتاق هم‌اندیشی هوشمند پژوهش',
 } as const;
 
 export type WorkspaceId=keyof typeof workspaceTitles;

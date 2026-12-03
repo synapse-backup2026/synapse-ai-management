@@ -6,12 +6,12 @@ import ResearcherCalendar from './researcher-calendar';
 import styles from './dashboard-home.module.css';
 
 export const workspaceCards=[
- {title:'ابزارهای تخصصی آزمایشگاهی',description:'محاسبات طراحی آزمایش و ابزارهای کاربردی',color:'#b65a00',art:'lab'},
- {title:'بینایی هوشمند آزمایشگاهی',description:'تحلیل و پردازش تصاویر سلولی و آزمایشگاهی',color:'#006386',art:'vision'},
- {title:'اتاق فکر علمی',description:'بررسی مسئلهٔ پژوهشی، همکاری و ایده‌پردازی',color:'#6218a0',art:'ideas'},
+ {title:'کارگاه هوشمند طراحی و عملیات آزمایشگاهی',description:'محاسبات طراحی آزمایش و ابزارهای کاربردی',color:'#b65a00',art:'lab'},
+ {title:'پاتولوژیست تخصصی هوشمند',description:'تحلیل و پردازش تصاویر سلولی و آزمایشگاهی',color:'#006386',art:'vision'},
+ {title:'اتاق هم‌اندیشی هوشمند پژوهش',description:'بررسی مسئلهٔ پژوهشی، همکاری و ایده‌پردازی',color:'#6218a0',art:'ideas'},
  {title:'فضای شخصی پژوهشگر',description:'مدیریت پروژه‌ها، یادداشت‌ها و برنامه‌ریزی پژوهشی',color:'#087431',art:'personal'},
  {title:'دستیار هوشمند پژوهشی',description:'پاسخ علمی، تحلیل مقاله و طراحی مسیر تحقیق',color:'#8903aa',art:'assistant'},
- {title:'استودیو تحلیل داده‌ها',description:'تحلیل، گزارش و نمایش داده‌های آزمایشگاهی',color:'#064ebc',art:'studio'},
+ {title:'آنالیزور آماری و تحلیلی هوشمند',description:'تحلیل، گزارش و نمایش داده‌های آزمایشگاهی',color:'#064ebc',art:'studio'},
 ] as const;
 const financial=[
  ['صورت‌حساب و پرداخت‌ها',Receipt],
@@ -22,10 +22,10 @@ const financial=[
 const workspaceMenu=[
  ['personal','فضای شخصی پژوهشگر',ContactRound],
  ['assistant','دستیار هوشمند پژوهشی',Bot],
- ['studio','استودیو تحلیل داده‌ها',Laptop],
- ['lab','ابزارهای تخصصی آزمایشگاهی',TestTubes],
- ['vision','بینایی هوشمند آزمایشگاهی',Microscope],
- ['ideas','اتاق فکر علمی',BrainCircuit],
+ ['studio','آنالیزور آماری و تحلیلی هوشمند',Laptop],
+ ['lab','کارگاه هوشمند طراحی و عملیات آزمایشگاهی',TestTubes],
+ ['vision','پاتولوژیست تخصصی هوشمند',Microscope],
+ ['ideas','اتاق هم‌اندیشی هوشمند پژوهش',BrainCircuit],
 ] as const;
 
 export function DashboardNavigation({home,services,workspace}:{
@@ -39,7 +39,7 @@ export function DashboardNavigation({home,services,workspace}:{
   <h2><CreditCard size={20} aria-hidden="true"/> امور مالی و قراردادها</h2>
   {financial.map(([label,Icon])=><button type="button" disabled key={label}><Icon size={20} aria-hidden="true"/>{label}</button>)}
   <h2><Settings size={20} aria-hidden="true"/> محیط کار علمی</h2>
-  {workspaceMenu.map(([id,label,Icon])=>isWorkspaceId(id)?<Link key={id} href={"/researcher/account?section="+id} aria-current={workspace===id?"page":undefined}><Icon size={20} aria-hidden="true"/>{label}</Link>:<button type="button" disabled key={label}><Icon size={20} aria-hidden="true"/>{label}</button>)}
+  {workspaceMenu.map(([id,label,Icon])=>isWorkspaceId(id)?<Link key={id} data-workspace href={"/researcher/account?section="+id} aria-current={workspace===id?"page":undefined}><Icon size={20} aria-hidden="true"/>{label}</Link>:<button type="button" disabled key={label}><Icon size={20} aria-hidden="true"/>{label}</button>)}
   <h2><UserRound size={20} aria-hidden="true"/> حساب کاربری</h2>
   <button type="button" disabled><IdCard size={20} aria-hidden="true"/> پروفایل و رزومه علمی</button>
   <Link href="/researcher/account?section=profile"><Settings size={20} aria-hidden="true"/> تنظیمات حساب کاربری</Link>
