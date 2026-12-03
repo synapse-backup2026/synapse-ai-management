@@ -34,7 +34,7 @@ export default async function ResearcherPanel({accountId,name,email,section,quer
  const active=sections.find(item=>item.id===section)||sections[0];
  const search=query?.trim().slice(0,100);
  const matches=search?sections.filter(item=>item.keywords.includes(search)||item.title.includes(search)||serviceLabels[item.id].includes(search)):null;
- return <section className={styles.researcherWorkspace}>
+ return <section className={styles.researcherWorkspace} dir="rtl">
   <header className={styles.researcherHeader}>
    <Link className={styles.researcherIdentity} href={panel}>
     <strong>پژوهشکده سلول و بافت هوشمند</strong>
@@ -57,7 +57,7 @@ export default async function ResearcherPanel({accountId,name,email,section,quer
     </div></details>
    </div>
   </header>
-  <div className={dashboardStyles.layout}>
+  <div className={dashboardStyles.layout} data-form-section={!search && ["order","samples","support"].includes(active.id) ? "" : undefined}>
    <aside className={dashboardStyles.sidebar}>
     <DashboardNavigation home={<Link href={href('home')} data-section="home" aria-current={!search&&section!=='profile'&&active.id==='home'?'page':undefined}><House size={21} aria-hidden="true"/>داشبورد اصلی</Link>}
      services={sections.slice(1).map(item=><Link key={item.id} href={href(item.id)} data-section={item.id} aria-current={!search&&section!=='profile'&&active.id===item.id?'page':undefined}><item.Icon size={20} aria-hidden="true"/>{serviceLabels[item.id]}</Link>)}/>

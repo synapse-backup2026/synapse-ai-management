@@ -80,3 +80,10 @@
 .navigation button{opacity:1}
 .navigation a[data-section=home]{min-height:38px;font-weight:900;border-radius:14px}
 .navigation a[data-section=home][aria-current=page]{box-shadow:inset 0 0 8px #fff8}
+
+.layout{direction:rtl}
+.sidebar,.navigation{text-align:right}
+.navigation :is(a,button){justify-content:flex-start;text-align:right}
+@media(min-width:741px){
+ .layout[data-form-section]{grid-template-columns:clamp(182px,18vw,220px) minmax(0,1fr)}
+}
