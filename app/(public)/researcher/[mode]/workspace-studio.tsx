@@ -3,12 +3,13 @@
 import {useState} from 'react';
 import {Bar,BarChart,CartesianGrid,Line,LineChart,ResponsiveContainer,Scatter,ScatterChart,Tooltip,XAxis,YAxis} from 'recharts';
 import Link from 'next/link';
+import {anova,describe,regression,welch,type Point} from './research-statistics';
 import {ToolMenu} from './workspace-tools';
 import styles from './workspace-tools.module.css';
 
-const modes=['تحلیل داده','ترسیم نمودار','تحلیل تصاویر','مقایسه گروه‌ها','گزارش علمی'];
+const modes=['تحلیل داده','ترسیم نمودار','تحلیل تصاویر','مقایسه گروه‌ها','رگرسیون خطی','آزمون t ولچ','آنالیز واریانس یک‌طرفه','گزارش علمی'];
 const charts=['نمودار میله‌ای','نمودار خطی','نمودار پراکندگی'];
-type Point={group:string;value:number};
+
 
 function readPoints(raw:string):Point[]{
  const lines=raw.trim().split(/\r?\n/).filter(line=>line.trim());
@@ -30,15 +31,41 @@ export default function DataStudio(){
  const [raw,setRaw]=useState('');
  const [points,setPoints]=useState<Point[]>([]);
  const [notice,setNotice]=useState('');
- const totals=new Map<string,{sum:number;count:number}>();
- for(const point of points){
-  const cell=totals.get(point.group)||{sum:0,count:0};
-  totals.set(point.group,{sum:cell.sum+point.value,count:cell.count+1});
- }
- const groups=[...totals].map(([group,{sum,count}])=>({group,count,mean:sum/count}));
+ const [sheet,setSheet]=useState<string[][]>([]);
+ const [hasHeaders,setHasHeaders]=useState(true);
+ const [xColumn,setXColumn]=useState(0);
+ const [yColumn,setYColumn]=useState(1);
+ const columnCount=sheet.reduce((max,row)=>Math.max(max,row.length),0);
+ const groups=describe(points);
+ const methods={
+  'رگرسیون خطی':()=>regression(points),
+  'آزمون t ولچ':()=>welch(points),
+  'آنالیز واریانس یک‌طرفه':()=>anova(points),
+ };
+ const analysis=active in methods?methods[active as keyof typeof methods]():null;
+ const numberLabels:Record<string,string>={slope:'شیب',intercept:'عرض از مبدأ',rSquared:'ضریب تعیین (R²)',count:'تعداد',t:'آمارهٔ t',df:'درجهٔ آزادی',f:'آمارهٔ F',dfBetween:'درجهٔ آزادی بین گروه‌ها',dfWithin:'درجهٔ آزادی درون گروه‌ها'};
+ const requirements:Record<string,string>={
+  'رگرسیون خطی':'در ستون اول X عددی و در ستون دوم Y وارد کنید. حداقل سه جفت داده و تغییرپذیری در هر دو ستون لازم است.',
+  'آزمون t ولچ':'دو گروه مستقل با حداقل دو مشاهده در هر گروه وارد کنید. هر دو گروه نمی‌توانند هم‌زمان واریانس صفر داشته باشند.',
+  'آنالیز واریانس یک‌طرفه':'حداقل دو گروه با حداقل دو مشاهده در هر گروه و واریانس درون‌گروهی غیرصفر لازم است.',
+ };
  async function loadFile(file:File){
-  try{const content=await file.text();setRaw(content);run(content)}
-  catch{setNotice('خواندن فایل انجام نشد.')}
+  setPoints([]);setRaw('');setSheet([]);setNotice('در حال خواندن فایل…');
+  try{
+   if(file.name.toLowerCase().endsWith('.xlsx')){
+    const {readSheet}=await import('read-excel-file/browser');
+    const rows=await readSheet(file,1);
+    const cells=rows.map(row=>row.map(cell=>cell instanceof Date?cell.toISOString():String(cell??'')));
+    setSheet(cells);setXColumn(0);setYColumn(1);setHasHeaders(true);
+    setNotice(cells.length?'ستون‌های موردنظر را انتخاب کنید.':'برگهٔ اول خالی است.');
+   }else{const content=await file.text();setRaw(content);run(content)}
+  }catch{setNotice('خواندن فایل انجام نشد. ساختار فایل را بررسی کنید.')}
+ }
+ function useColumns(){
+  if(xColumn===yColumn){setNotice('دو ستون متفاوت انتخاب کنید.');return}
+  const rows=(hasHeaders?sheet.slice(1):sheet).filter(row=>row[xColumn]||row[yColumn]);
+  const content=rows.map(row=>[row[xColumn]||'',row[yColumn]||''].join('\t')).join('\n');
+  setRaw(content);run(content);
  }
  function run(content:string){
   try{setPoints(readPoints(content));setNotice('داده‌ها خوانده شدند.')}
@@ -47,15 +74,27 @@ export default function DataStudio(){
  return <div className={styles.columns}><ToolMenu items={modes} selected={active} onSelect={setActive}/>
   <div className={styles.flow}>
    <section className={styles.panel}><h2>{active}</h2>
-    {active==='تحلیل تصاویر'?<Link href="/researcher/account?section=vision">باز کردن بینایی هوشمند آزمایشگاهی</Link>:<>
-     <label>ورود فایل CSV یا TSV<input type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" onChange={event=>{const file=event.target.files?.[0];if(file)void loadFile(file);event.target.value=''}}/></label>
-     <label>داده‌ها در دو ستون گروه و مقدار<textarea dir="auto" rows={4} value={raw} onChange={event=>setRaw(event.target.value)} placeholder={'group,value\nA,12\nB,18'}/></label>
+    {active==='تحلیل تصاویر'?<Link href="/researcher/account?section=vision">باز کردن پاتولوژیست تخصصی هوشمند</Link>:<>
+     <label>ورود فایل Excel، CSV یا TSV<input type="file" accept=".xlsx,.csv,.tsv,text/csv,text/tab-separated-values" onChange={event=>{const file=event.target.files?.[0];if(file)void loadFile(file);event.target.value=''}}/></label>
+     {!!sheet.length&&<div className={styles.actions}>
+      <label><span><input type="checkbox" checked={hasHeaders} onChange={event=>setHasHeaders(event.target.checked)}/> ردیف اول عنوان ستون‌هاست</span></label>
+      <label>ستون گروه یا X<select value={xColumn} onChange={event=>setXColumn(Number(event.target.value))}>
+       {Array.from({length:columnCount},(_,i)=><option key={i} value={i}>{hasHeaders&&sheet[0]?.[i]||'ستون '+(i+1)}</option>)}
+      </select></label>
+      <label>ستون مقدار یا Y<select value={yColumn} onChange={event=>setYColumn(Number(event.target.value))}>
+       {Array.from({length:columnCount},(_,i)=><option key={i} value={i}>{hasHeaders&&sheet[0]?.[i]||'ستون '+(i+1)}</option>)}
+      </select></label>
+      <button type="button" onClick={useColumns}>تحلیل ستون‌های انتخابی</button>
+     </div>}
+     <label>داده‌ها در دو ستون گروه و مقدار، یا X و Y برای رگرسیون<textarea dir="auto" rows={4} value={raw} onChange={event=>setRaw(event.target.value)} placeholder={'group,value\nA,12\nB,18'}/></label>
      <button type="button" onClick={()=>run(raw)}>خواندن و تحلیل داده‌ها</button>
      {notice&&<p role="status">{notice}</p>}
     </>}
    </section>
    {active!=='تحلیل تصاویر'&&<section className={styles.panel}>
-    {active==='مقایسه گروه‌ها'||active==='گزارش علمی'?<>
+    {active in methods?<><h2>{active}</h2><p>{requirements[active]}</p>
+     {analysis?<dl className={styles.metrics}>{Object.entries(analysis).map(([key,value])=><div key={key}><dt>{numberLabels[key]}</dt><dd>{value.toLocaleString('fa-IR',{maximumFractionDigits:6})}</dd></div>)}</dl>:<p>دادهٔ کافی و معتبر برای محاسبه موجود نیست.</p>}
+    </>:active==='مقایسه گروه‌ها'||active==='گزارش علمی'?<>
      <h2>{active}</h2>
      {groups.length?<><table><thead><tr><th>گروه</th><th>تعداد</th><th>میانگین</th></tr></thead><tbody>{groups.map(row=><tr key={row.group}><td>{row.group}</td><td>{row.count}</td><td>{row.mean.toLocaleString('fa-IR')}</td></tr>)}</tbody></table>
       {active==='گزارش علمی'&&<a download="research-summary.json" href={'data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(groups,null,2))}>دریافت گزارش توصیفی</a>}</>:<p>ابتدا داده‌ها را وارد کنید.</p>}
@@ -63,7 +102,7 @@ export default function DataStudio(){
      <ToolMenu items={charts} selected={chart} onSelect={setChart}/>
      {points.length?<div className={styles.chart} dir="ltr"><ResponsiveContainer width="100%" height={280}>
       {chart===charts[1]?<LineChart data={points}><CartesianGrid/><XAxis dataKey="group"/><YAxis/><Tooltip/><Line dataKey="value" stroke="#6747c7"/></LineChart>:
-       chart===charts[2]?<ScatterChart><CartesianGrid/><XAxis type="number" dataKey="index" name="ردیف"/><YAxis type="number" dataKey="value" name="مقدار"/><Tooltip/><Scatter data={points.map((point,index)=>({...point,index:index+1}))} fill="#6747c7"/></ScatterChart>:
+       chart===charts[2]?<ScatterChart><CartesianGrid/><XAxis type="number" dataKey="x" name="X یا شمارهٔ ردیف"/><YAxis type="number" dataKey="value" name="مقدار"/><Tooltip/><Scatter data={points.map((point,index)=>({...point,x:Number.isFinite(Number(point.group))?Number(point.group):index+1}))} fill="#6747c7"/></ScatterChart>:
        <BarChart data={points}><CartesianGrid/><XAxis dataKey="group"/><YAxis/><Tooltip/><Bar dataKey="value" fill="#6747c7"/></BarChart>}
      </ResponsiveContainer></div>:<p>ابتدا داده‌ها را وارد کنید.</p>}
     </>}

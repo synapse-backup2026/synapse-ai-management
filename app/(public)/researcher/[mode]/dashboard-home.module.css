@@ -93,3 +93,4 @@
 .workspacePreview nav{display:flex;flex-wrap:wrap;gap:.5rem;margin:.5rem 0}
 .workspacePreview nav a{padding:.45rem .8rem;border-radius:.65rem;background:#edf3ff;color:#203766}
 .workspacePreview nav a[aria-current=page]{background:#263e7f;color:#fff}
+.navigation a[data-workspace]{white-space:normal;overflow-wrap:anywhere}
