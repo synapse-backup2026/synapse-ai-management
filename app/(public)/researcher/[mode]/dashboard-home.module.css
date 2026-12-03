@@ -1,4 +1,4 @@
-.layout{display:grid;grid-template-columns:clamp(210px,19vw,318px) minmax(0,1fr);gap:10px;padding:8px 10px 12px;background:#fff}
+.layout{display:grid;grid-template-columns:clamp(268px,21vw,318px) minmax(0,1fr);gap:10px;padding:8px 10px 12px;background:#fff}
 .sidebar{background:linear-gradient(160deg,#031a31,#042845 65%,#06233b);border-radius:20px;padding:10px;color:#fff}
 .navigation{display:grid;align-content:start;gap:3px}
 .brand{display:flex;align-items:center;justify-content:center;gap:8px;color:#ffe23c;font-size:clamp(.95rem,1.4vw,1.32rem);margin:.1rem 0 .45rem}
@@ -6,7 +6,7 @@
 .navigation :is(a,button){display:flex;gap:.45rem;align-items:center;text-align:start;padding:.32rem .55rem;font:inherit;color:#fff;background:none;border:0;border-radius:.68rem;text-decoration:none}
 .navigation button{opacity:.77;cursor:default}
 .navigation a:is(:hover,[aria-current=page]){background:#a9eaff;color:#061a25}
-.main{min-width:0;padding:4px 2px}
+.layout>.main{width:100%;min-width:0;max-width:none;margin:0;padding:4px 2px;align-self:start}
 .main>h1{font-size:1.55rem;color:#153253;margin:.5rem 0 1rem}
 .dashboard{display:grid;gap:12px;color:#0c1436}
 .hero{min-height:140px;border-radius:20px;position:relative;overflow:hidden;background:#032644;color:#fff;display:flex;align-items:center;padding:12px clamp(15px,2.1vw,36px);isolation:isolate}
@@ -55,7 +55,7 @@
 .offerArt[data-offer="2"]{background-position:-473px -675px}
 .offerArt[data-offer="3"]{background-position:-207px -675px}
 @media(max-width:1150px){.columns{grid-template-columns:minmax(0,1fr) minmax(0,2.35fr)}.calendarColumn{grid-column:1/-1;grid-template-columns:1fr 1fr;grid-template-rows:auto}.offers{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:740px){.layout{grid-template-columns:1fr}.sidebar{order:0}.navigation{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:5px}.navigation :is(.brand,h2){grid-column:1/-1}.columns{grid-template-columns:1fr}.calendarColumn{grid-column:auto}.heroArtwork{opacity:.45;width:100%}}
+@media(max-width:820px){.layout{grid-template-columns:minmax(0,1fr)}.sidebar{order:0}.columns{grid-template-columns:1fr}.calendarColumn{grid-column:auto}.heroArtwork{opacity:.45;width:100%}}
 @media(max-width:440px){.cards,.calendarColumn{grid-template-columns:repeat(2,minmax(0,1fr))}.calendarColumn,.offers{grid-template-columns:1fr}.hero{padding:12px}}
 .sidebar{border:3px solid #fff;box-shadow:0 0 0 1px #bde8ff,inset 0 0 14px #1675aa44}
 .navigation h2{background:linear-gradient(165deg,#ffe571,#ffc838)}
@@ -84,6 +84,4 @@
 .layout{direction:rtl}
 .sidebar,.navigation{text-align:right}
 .navigation :is(a,button){justify-content:flex-start;text-align:right}
-@media(min-width:741px){
- .layout[data-form-section]{grid-template-columns:clamp(182px,18vw,220px) minmax(0,1fr)}
-}
+.navigation :is(h2,a,button){white-space:nowrap}
