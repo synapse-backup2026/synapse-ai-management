@@ -1,0 +1,101 @@
+import {db} from './staff-server';
+import {calculateDocument,verifiedNetSQL} from './finance-policy';
+import {motherJobs} from './mother-workflow';
+
+export const resultCategories={
+ raw:'داده‌های خام',images:'تصاویر و میکروگراف‌ها',spreadsheet:'Excel / CSV',graphpad:'GraphPad Prism',
+ analysis:'تحلیل آماری و نمودارها',report:'گزارش نهایی PDF / Word',other:'سایر مستندات',
+} as const;
+
+// Only explicit staff links may transfer access from a signed-in research request
+// to a case. Never infer ownership from a name, phone or invoice number.
+const linksCTE=`
+ WITH linked AS (
+  SELECT id AS operation_id,json_extract(routing,'$.laboratoryProjectId') AS project_id FROM ops_items
+  WHERE json_extract(routing,'$.laboratoryProjectId') IS NOT NULL
+  UNION
+  SELECT o.id,l.target_id FROM ops_items o JOIN workflow_order_links l
+   ON l.order_id=json_extract(o.routing,'$.orderId') AND l.target_type='project' AND l.retired_at=''
+ )
+`;
+
+export async function resultResearcherAccount(projectId:string){
+ const rows=(await db().prepare(linksCTE+`
+  SELECT DISTINCT json_extract(o.source_labels,'$.researcher_account_id') AS account
+  FROM linked l JOIN ops_items o ON o.id=l.operation_id
+  WHERE l.project_id=? AND o.archived_at IS NULL
+   AND json_extract(o.source_labels,'$.website_form')='research_order'
+   AND json_extract(o.source_labels,'$.researcher_account_id') IS NOT NULL
+ `).bind(projectId).all<{account:string}>()).results;
+ return rows.length===1?rows[0].account:null;
+}
+
+async function links(accountId:string){
+ return (await db().prepare(linksCTE+`
+  SELECT DISTINCT o.id,o.title,o.client_name,o.email,o.phone,o.created_at,o.request_state,o.source_body,ro.code AS case_code,
+   l.project_id,p.title AS project_title,p.status AS project_status,w.details
+  FROM ops_items o LEFT JOIN linked l ON l.operation_id=o.id
+   AND NOT EXISTS (
+    SELECT 1 FROM linked x JOIN ops_items other ON other.id=x.operation_id
+    WHERE x.project_id=l.project_id AND json_extract(other.source_labels,'$.researcher_account_id') IS NOT NULL
+     AND json_extract(other.source_labels,'$.researcher_account_id')<>?
+   )
+  LEFT JOIN research_orders ro ON ro.id=json_extract(o.routing,'$.orderId')
+  LEFT JOIN staff_records p ON p.id=l.project_id AND p.kind='project'
+  LEFT JOIN staff_work_details w ON w.record_id=p.id
+  WHERE o.archived_at IS NULL AND json_extract(o.source_labels,'$.researcher_account_id')=?
+   AND json_extract(o.source_labels,'$.website_form')='research_order'
+  ORDER BY o.created_at DESC,o.id,l.project_id
+ `).bind(accountId,accountId).all<any>()).results;
+}
+
+const visibleCase=(details:string|null)=>{
+ const m=details?JSON.parse(details).mother:null;
+ return m&&!m.archived?m:null;
+};
+const sharedResults=(m:any,accountId:string)=>(m?.documents||[]).filter((file:any)=>file.kind==='result_attachment'&&file.researcher_shared===true&&file.researcher_account===accountId&&Object.hasOwn(resultCategories,file.section));
+
+async function billing(m:any){
+ if(!m?.invoice_id){
+  const total=Number(m?.case_invoice_rial||0);
+  return {total:total||null,tax:null,paid:null,balance:null,number:m?.invoice_number||'',due:'',receipts:[]};
+ }
+ const doc=await db().prepare(`SELECT d.number,d.payload,${verifiedNetSQL('d.id')} verified FROM finance_documents d WHERE d.id=? AND d.kind='invoice' AND d.status='issued'`).bind(m.invoice_id).first<any>();
+ if(!doc)return {total:null,tax:null,paid:null,balance:null,number:m.invoice_number||'',due:'',receipts:[]};
+ const payload=JSON.parse(doc.payload),amount=calculateDocument(payload), total=amount.total*10, paid=Math.max(0,Number(doc.verified));
+ const receipts=(await db().prepare("SELECT id,kind,amount_rial,reference,paid_at,description FROM finance_transactions WHERE document_id=? AND status='verified' AND kind IN ('receipt','refund') ORDER BY paid_at,id").bind(m.invoice_id).all<any>()).results;
+ const due=(payload.installments||[]).map((item:any)=>item.due).filter(Boolean).sort()[0]||'';
+ return {total,tax:amount.tax*10,paid,balance:Math.max(0,total-paid),number:doc.number,due,receipts};
+}
+
+export async function readResearcherCases(accountId:string){
+ const grouped=new Map<string,any>();
+ const seen=new Set<string>();
+ for(const row of await links(accountId)){
+  const item=grouped.get(row.id)||{id:row.id,title:row.title,name:row.client_name,email:row.email,phone:row.phone,created:row.created_at,reference:row.case_code||row.id,description:row.source_body,state:row.request_state,projects:[]};
+  const m=visibleCase(row.details),key=row.id+':'+row.project_id;
+  if(m&&!seen.has(key)){
+   seen.add(key);
+   const [jobs,finance,staff]=await Promise.all([
+    motherJobs(row.project_id),billing(m),
+    db().prepare('SELECT email,name FROM staff_members WHERE email IN (?,?)').bind(m.receptionist||'',m.responsibility_person||m.assignee||'').all<{email:string;name:string}>(),
+   ]);
+   const nameOf=(email:string)=>staff.results.find(member=>member.email===email)?.name||'';
+   item.projects.push({id:row.project_id,title:row.project_title,state:row.project_status,
+    labs:[...new Set(jobs.map(j=>String(j.laboratory_name)))],
+    services:jobs.flatMap(j=>(JSON.parse(j.notes).services||[]).map((service:any)=>({name:service.description,quantity:service.quantity,unit:service.unit,lab:j.laboratory_name}))),
+    samples:(m.inventory||[]).filter((i:any)=>!(m.archived_entities||[]).some((entry:any)=>entry.kind==='item'&&entry.id===i.id)).flatMap((i:any)=>(i.events||[]).filter((event:any)=>['intake','return_to_researcher'].includes(event.stage)).map((event:any)=>({kind:event.stage==='return_to_researcher'?'عودت به محقق':'تحویل از محقق',at:event.at,from:event.from,to:event.to,quantity:event.quantity,unit:i.unit,name:i.name}))),
+    address:String(m.customer?.address||''),receptionist:nameOf(m.receptionist),responsible:nameOf(m.responsibility_person||m.assignee),
+    finance,files:sharedResults(m,accountId).map((f:any)=>({id:f.id,name:f.file_name,section:f.section,date:f.shared_at})),
+   });
+  }
+  grouped.set(row.id,item);
+ }
+ return [...grouped.values()];
+}
+
+export async function researcherResultFile(accountId:string,projectId:string,fileId:string){
+ const row=(await links(accountId)).find(item=>item.project_id===projectId);
+ if(!row||!sharedResults(visibleCase(row.details),accountId).some((file:any)=>file.id===fileId))return null;
+ return db().prepare('SELECT file_name,object_key FROM staff_work_files WHERE id=? AND record_id=?').bind(fileId,projectId).first<{file_name:string;object_key:string}>();
+}

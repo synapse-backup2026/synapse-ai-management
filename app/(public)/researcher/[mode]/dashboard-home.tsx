@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import {Atom, BookOpen, CalendarDays, ChartNoAxesColumn, CreditCard, FlaskConical, Settings, UserRound, Receipt, FileSpreadsheet, ChartColumn, Star, ContactRound, Bot, Laptop, TestTubes, Microscope, BrainCircuit, IdCard} from 'lucide-react';
+import {Atom, BookOpen, CalendarDays, ChartNoAxesColumn, FlaskConical, Settings, UserRound, ContactRound, Bot, Laptop, TestTubes, Microscope, BrainCircuit, IdCard} from 'lucide-react';
 import {db} from '../../../../lib/staff-server';
 import {isWorkspaceId,type WorkspaceId} from './workspace-preview';
 import ResearcherCalendar from './researcher-calendar';
@@ -12,12 +12,6 @@ export const workspaceCards=[
  {title:'فضای شخصی پژوهشگر',description:'مدیریت پروژه‌ها، یادداشت‌ها و برنامه‌ریزی پژوهشی',color:'#087431',art:'personal'},
  {title:'دستیار هوشمند پژوهشی',description:'پاسخ علمی، تحلیل مقاله و طراحی مسیر تحقیق',color:'#8903aa',art:'assistant'},
  {title:'آنالیزور آماری و تحلیلی هوشمند',description:'تحلیل، گزارش و نمایش داده‌های آزمایشگاهی',color:'#064ebc',art:'studio'},
-] as const;
-const financial=[
- ['صورت‌حساب و پرداخت‌ها',Receipt],
- ['فاکتورهای رسمی',FileSpreadsheet],
- ['گزارش مالی و هزینه‌ها',ChartColumn],
- ['امتیاز و مزایای عضویت',Star],
 ] as const;
 const workspaceMenu=[
  ['personal','فضای شخصی پژوهشگر',ContactRound],
@@ -36,8 +30,6 @@ export function DashboardNavigation({home,services,workspace}:{
   {home}
   <h2><FlaskConical size={20} aria-hidden="true"/> خدمات پژوهشگر</h2>
   {services}
-  <h2><CreditCard size={20} aria-hidden="true"/> امور مالی و قراردادها</h2>
-  {financial.map(([label,Icon])=><button type="button" disabled key={label}><Icon size={20} aria-hidden="true"/>{label}</button>)}
   <h2><Settings size={20} aria-hidden="true"/> محیط کار علمی</h2>
   {workspaceMenu.map(([id,label,Icon])=>isWorkspaceId(id)?<Link key={id} data-workspace href={"/researcher/account?section="+id} aria-current={workspace===id?"page":undefined}><Icon size={20} aria-hidden="true"/>{label}</Link>:<button type="button" disabled key={label}><Icon size={20} aria-hidden="true"/>{label}</button>)}
   <h2><UserRound size={20} aria-hidden="true"/> حساب کاربری</h2>
