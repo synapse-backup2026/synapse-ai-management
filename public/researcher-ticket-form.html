@@ -567,6 +567,7 @@ form.addEventListener("submit", async (event) => {
     attempt = null;
     setStep(4);
     moveTo(byId("receipt-title"));
+    if(inResearcherPanel&&window.parent!==window)window.parent.postMessage("synapse:researcher-submitted",location.origin);
     await uploadFiles();
   } catch(error) {
     byId("submit-status").textContent = error instanceof Error ? error.message : "ثبت درخواست انجام نشد.";

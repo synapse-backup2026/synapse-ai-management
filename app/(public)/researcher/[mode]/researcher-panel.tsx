@@ -4,6 +4,8 @@ import dashboardStyles from './dashboard-home.module.css';
 import {AccountMenuActions,AccountSettings} from './account-settings';
 import Link from 'next/link';
 import {Bell, ChevronDown, Headset, House, Layers, ShoppingCart, TestTubes, Mail, Search, SlidersHorizontal, Sparkles} from 'lucide-react';
+import {WorkspacePreview,isWorkspaceId} from './workspace-preview';
+import ResearcherSubmissionSync from './researcher-submission-sync';
 import {ResearcherHistory} from './researcher-history';
 import styles from '../../public.module.css';
 
@@ -31,6 +33,8 @@ const panel='/researcher/account';
 const href=(id:string)=>panel+'?section='+id;
 
 export default async function ResearcherPanel({accountId,name,email,section,query,contact}:{accountId:string;name:string;email:string;section?:string;query?:string;contact:{contactPhone:string;contactEmail:string;avatar:string}}){
+ const selectedWorkspace=section==='ideas-session'?'ideas':section;
+ const workspace=isWorkspaceId(selectedWorkspace)?selectedWorkspace:undefined;
  const active=sections.find(item=>item.id===section)||sections[0];
  const search=query?.trim().slice(0,100);
  const matches=search?sections.filter(item=>item.keywords.includes(search)||item.title.includes(search)||serviceLabels[item.id].includes(search)):null;
@@ -49,7 +53,7 @@ export default async function ResearcherPanel({accountId,name,email,section,quer
    <div className={styles.researcherTools}>
     <details><summary aria-label="اعلان‌ها"><Bell size={20}/></summary><p>اعلان‌های پژوهشگری هنوز به این پنل متصل نشده‌اند.</p></details>
     <Link href={href('support')} aria-label="پیام‌ها و پشتیبانی"><Mail size={20}/></Link>
-    <details><summary aria-label="دستیار پژوهش"><Sparkles size={24}/><small>AI</small></summary><p>برای راهنمایی پژوهشی، <Link href={href('support')}>مرکز پشتیبانی</Link> را باز کنید.</p></details>
+    <Link href={href('assistant')} aria-label="دستیار هوشمند پژوهشی"><Sparkles size={24}/></Link>
     <Link href={href('profile')} aria-label="تنظیمات حساب"><SlidersHorizontal size={22}/></Link>
     <details className={styles.researcherProfile}><summary><span aria-hidden="true">{contact.avatar?<img src={contact.avatar} width={32} height={32} alt="" style={{borderRadius:'50%',objectFit:'cover'}}/>:Array.from(name)[0]||'پ'}</span><b>{name}<small>حساب پژوهشگری</small></b><ChevronDown size={16}/></summary><div>
      <Link href={href('profile')}>تنظیمات حساب من</Link>
@@ -59,17 +63,18 @@ export default async function ResearcherPanel({accountId,name,email,section,quer
   </header>
   <div className={dashboardStyles.layout}>
    <aside className={dashboardStyles.sidebar}>
-    <DashboardNavigation home={<Link href={href('home')} data-section="home" aria-current={!search&&section!=='profile'&&active.id==='home'?'page':undefined}><House size={21} aria-hidden="true"/>داشبورد اصلی</Link>}
+    <DashboardNavigation workspace={workspace} home={<Link href={href('home')} data-section="home" aria-current={!search&&!workspace&&section!=='profile'&&active.id==='home'?'page':undefined}><House size={21} aria-hidden="true"/>داشبورد اصلی</Link>}
      services={sections.slice(1).map(item=><Link key={item.id} href={href(item.id)} data-section={item.id} aria-current={!search&&section!=='profile'&&active.id===item.id?'page':undefined}><item.Icon size={20} aria-hidden="true"/>{serviceLabels[item.id]}</Link>)}/>
    </aside>
    <main className={dashboardStyles.main}>
     {matches?<><h1>نتایج جست‌وجو</h1>{matches.length?<ul>{matches.map(item=><li key={item.id}><Link href={href(item.id)}>{serviceLabels[item.id]}</Link></li>)}</ul>:<p>بخشی با این نام پیدا نشد.</p>}</>:
      section==='profile'?<AccountSettings contact={contact} email={email}/>:
-     active.id==='home'?<DashboardHome accountId={accountId} plusCards={plusCards} history={<ResearcherHistory accountId={accountId}/>}/>:
-     active.id==='order'?<><h1>{active.title}</h1><iframe className={styles.sampleFrame} src="/researcher-scientific-order.html" title={active.title}/></>:
-     active.id==='samples'?<><h1>برگهٔ تحویل و اطلاعات نمونه‌های محقق</h1><iframe className={styles.sampleFrame} src="/synapse-sample-form.html?researcher=1" title="برگهٔ تحویل و اطلاعات نمونه‌های محقق"/></>:
-     active.id==='support'?<><h1>{active.title}</h1><iframe className={styles.sampleFrame} src="/researcher-ticket-form.html?view=researcher" title="تیکت و مرکز پشتیبانی علمی"/></>:
-     active.id==='orders'?<><h1>{active.title}</h1><ResearcherHistory accountId={accountId} ordersOnly/></>:null}
+     workspace?<WorkspacePreview workspace={workspace} session={section==='ideas-session'}/>:
+     active.id==='home'?<DashboardHome accountId={accountId} plusCards={plusCards}/>:
+     active.id==='order'?<><h1>{active.title}</h1><iframe data-researcher-form className={styles.sampleFrame} src="/researcher-scientific-order.html" title={active.title}/><ResearcherSubmissionSync/><ResearcherHistory accountId={accountId} kind="order"/></>:
+     active.id==='samples'?<><h1>برگهٔ تحویل و اطلاعات نمونه‌های محقق</h1><iframe data-researcher-form className={styles.sampleFrame} src="/synapse-sample-form.html?researcher=1" title="برگهٔ تحویل و اطلاعات نمونه‌های محقق"/><ResearcherSubmissionSync/><ResearcherHistory accountId={accountId} kind="sample"/></>:
+     active.id==='support'?<><h1>{active.title}</h1><iframe data-researcher-form className={styles.sampleFrame} src="/researcher-ticket-form.html?view=researcher" title="تیکت و مرکز پشتیبانی علمی"/><ResearcherSubmissionSync/><ResearcherHistory accountId={accountId} kind="ticket"/></>:
+     active.id==='orders'?<><h1>{active.title}</h1><ResearcherHistory accountId={accountId} kind="order"/></>:null}
    </main>
   </div>
  </section>;
