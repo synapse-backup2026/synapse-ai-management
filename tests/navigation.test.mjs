@@ -9,7 +9,7 @@ test('workspace keeps distinct case, research and laboratory groups and all eigh
  const research=groups.find(g=>g.id==='research');
  assert.equal(research.label,'مرکز مشاوره علمی');
  assert.deepEqual(research.items.map(i=>i.href),['/work/science']);
- assert.deepEqual(groups.find(g=>g.id==='laboratory-cases').items.map(i=>i.href),['/laboratories','/finance/invoices']);
+ assert.deepEqual(groups.find(g=>g.id==='laboratory-cases').items.map(i=>i.href),['/laboratories','/finance/invoices','/operations?view=researcher-orders','/sample-intake?mode=researcher-submissions']);
  assert.deepEqual(groups.find(g=>g.id==='work').items.map(i=>i.href),['/staff?view=dashboard']);
  assert.ok(!groups.some(g=>g.items.some(i=>i.href==='/laboratories?view=new')));
  assert.ok(!research.items.some(i=>i.href==='/work/projects'||i.href==='/work/mail'));
@@ -69,4 +69,14 @@ test('legacy outbound and visit URLs remain routable independently of sidebar li
  }
  assert.equal(resolveWorkspaceRoute('/operations',new URLSearchParams('source=incoming'),owner).label,'پذیرش، ارتباط و پشتیبانی');
  assert.equal(resolveWorkspaceRoute('/operations',new URLSearchParams('view=tickets'),owner).label,'تیکت و پشتیبانی');
+});
+
+test('researcher submissions open the respective staff lists with existing permissions',()=>{
+ const orders=resolveWorkspaceRoute('/operations',new URLSearchParams('view=researcher-orders'),owner);
+ const samples=resolveWorkspaceRoute('/sample-intake',new URLSearchParams('mode=researcher-submissions'),owner);
+ assert.equal(orders.group,'laboratory-cases');
+ assert.equal(samples.group,'laboratory-cases');
+ const restricted=routeRegistry({email:'staff:restricted',permissions:[],dataPermissions:[]});
+ assert.equal(restricted.find(r=>r.href===orders.href).enabled,false);
+ assert.equal(restricted.find(r=>r.href===samples.href).enabled,false);
 });

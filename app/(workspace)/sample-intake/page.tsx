@@ -10,9 +10,10 @@ export default async function SampleIntake({searchParams}:{searchParams:Promise<
  const user=await workspaceUser();
  const params=await searchParams;
  if(params.mode==='referrals')return <ResearcherSampleFormFrame referrals/>;
- if(user.laboratory)return <IndependentSampleIntake/>;
  const linked=params.legacy==='1'||!!params.id;
  const canOpenResearcherForm=hasDataAccess(user,'sample_intake')||canCoordinate(user)||hasDataAccess(user,'research_supervision');
+ if(params.mode==='researcher-submissions')return canOpenResearcherForm?<ResearcherSampleFormFrame researcherSubmissions/>:<main><h1>دسترسی به این بخش مجاز نیست</h1></main>;
+ if(user.laboratory)return <IndependentSampleIntake/>;
  if(canOpenResearcherForm&&!linked&&params.mode!=='staff')return <ResearcherSampleFormFrame/>;
  return <>{canOpenResearcherForm&&<div className="legacy-linked-intake"><a href="/sample-intake">فرم اطلاعات نمونه‌های پژوهشی</a></div>}<IndependentSampleIntake/>{linked?<details open className="legacy-linked-intake"><summary>پذیرش مرتبط با پرونده و فاکتور موجود (روش قبلی و اختیاری)</summary><ResearcherSampleIntake initialData={await readResearchIntake(user,new URLSearchParams(params))}/></details>:<div className="legacy-linked-intake"><a href="/sample-intake?legacy=1">مشاهده سوابق و فرم پذیرش پرونده‌های دارای فاکتور</a></div>}</>;
 }

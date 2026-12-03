@@ -1,5 +1,5 @@
 import {laboratoryDomains} from './laboratory-center-policy.ts';
-import {hasAccess} from './auth-policy.ts';
+import {hasAccess,hasDataAccess} from './auth-policy.ts';
 export type NavItem={label:string,href:string,enabled:boolean,category?:string};
 export type NavGroup={id:string,label:string,items:NavItem[]};
 function navigationDefinitions(user:any):NavGroup[]{const can=(scope:string)=>hasAccess(user,scope);const item=(label:string,href:string,enabled=true,category?:string)=>({label,href,enabled,...(category?{category}:{})});if(user.laboratory)return [{id:'management',label:'مدیریت و راهبری پژوهشکده',items:[item('مدیریت و پیگیری درخواست‌ها','/operations?view=dispatch')]},{id:'operations',label:'پذیرش و ارتباطات',items:[item('پذیرش، ارتباط و پشتیبانی','/operations'),item('تیکت و پشتیبانی','/operations?view=tickets')]},{id:'laboratory-cases',label:'مدیریت پرونده پژوهشگران',items:[item('اطلاعات جامع پرونده پروژه‌ها','/laboratories')]},{id:'laboratories',label:'آزمایشگاه‌های پژوهشکده',items:laboratoryDomains.map(d=>item(d.title,'/laboratories?domain='+d.id))}];return [
@@ -9,6 +9,8 @@ function navigationDefinitions(user:any):NavGroup[]{const can=(scope:string)=>ha
  {id:'laboratory-cases',label:'مدیریت پرونده پژوهشگران',items:[
  item('اطلاعات جامع پرونده پروژه‌ها','/laboratories',can('lab')||can('lab_operations')||can('sample_intake')||can('research_supervision')||can('finance_ops')||can('customer_ops')),
  item('پرونده‌های مالی پروژه‌ها','/finance/invoices',can('finance_ops')),
+ item('سفارش‌های ثبتی محققان','/operations?view=researcher-orders',user.manager||['operations','calls','billing_ops','results_ops','administration_ops','security_ops'].some(scope=>hasDataAccess(user,scope))),
+ item('ثبت نمونه‌های ثبتی محققان','/sample-intake?mode=researcher-submissions',user.manager||can('lab_operations')||['sample_intake','research_supervision'].some(scope=>hasDataAccess(user,scope))),
  ],
  },
 {id:'laboratories',label:'آزمایشگاه‌های پژوهشکده',items:laboratoryDomains.map(d=>item(d.title,'/laboratories?domain='+d.id,can('lab')||can('lab_operations')||can('sample_intake')||can('research_supervision')))},
