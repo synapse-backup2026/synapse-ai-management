@@ -25,9 +25,9 @@ test('staff desk omits noisy channel selector, retains categories, roles and his
  assert.match(app,/!tickets&&source!=='incoming'/);
  const filters=readFileSync('components/operations/ticket-v3-controls.tsx','utf8');
  assert.match(app,/<ResponsibilityArea/);
- assert.match(filters,/aria-label="منبع تیکت"/);
+ assert.doesNotMatch(filters,/aria-label="منبع تیکت"/);
  assert.match(filters,/aria-label="دسته اصلی"/);
- assert.match(app,/setTicketTopicFilter\(''\)/);
+ assert.match(app,/onCategory=.{0,110}setUnifiedTopic\(''\)/);
  assert.match(app,/owner=\{unifiedRole\}/);
  assert.match(readFileSync('components/operations/unified-intake-filters.tsx','utf8'),/intakeResponsibleRoles\.map/);
  assert.match(app,/ticket-bulk-panel/);
