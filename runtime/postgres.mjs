@@ -39,12 +39,15 @@ async function transaction(client, execute) {
   }
 }
 
-export async function migrateDatabase(directory) {
+export async function migrateDatabase(directory, report = () => {}) {
   const client = new pg.Client(connectionOptions());
   try {
     await client.connect();
+    report("PostgreSQL connected; waiting for migration lock");
     await transaction(client, async () => {
+      await client.query("SET LOCAL lock_timeout = '10s'");
       await client.query("SELECT pg_advisory_xact_lock($1)", [schemaLock]);
+      report("Migration lock acquired; checking schema");
       await client.query(`CREATE SCHEMA IF NOT EXISTS ${namespace}`);
       await client.query(`REVOKE ALL ON SCHEMA ${namespace} FROM PUBLIC`);
       await client.query(`SET LOCAL search_path TO pg_catalog, ${namespace}`);
