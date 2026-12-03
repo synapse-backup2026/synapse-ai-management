@@ -655,6 +655,7 @@ form.addEventListener('click',async e=>{
     try{
      if(live){
       const saved=await send({action:'save',id:record.id,revision:currentRevision,sheet:record.sheet});
+      if(embedded&&new URLSearchParams(location.search).get('researcher')==='1')window.parent.postMessage('synapse:researcher-submitted',location.origin);
       if(currentId===saved.id){currentRevision=saved.revision;data={...data,...saved.sheet};render()}
      }else if(!persist([record,...records.filter(entry=>entry.id!==record.id)])){
       throw new Error('ذخیرهٔ آزمایشی در این مرورگر در دسترس نیست.');

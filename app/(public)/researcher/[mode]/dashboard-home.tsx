@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import {Atom, BookOpen, CalendarDays, ChartNoAxesColumn, CreditCard, FlaskConical, Settings, UserRound, Receipt, FileSpreadsheet, ChartColumn, Star, ContactRound, Bot, Laptop, TestTubes, Microscope, BrainCircuit, IdCard} from 'lucide-react';
 import {db} from '../../../../lib/staff-server';
+import {isWorkspaceId,type WorkspaceId} from './workspace-preview';
 import ResearcherCalendar from './researcher-calendar';
 import styles from './dashboard-home.module.css';
 
@@ -19,16 +20,16 @@ const financial=[
  ['امتیاز و مزایای عضویت',Star],
 ] as const;
 const workspaceMenu=[
- ['فضای شخصی پژوهشگر',ContactRound],
- ['دستیار هوشمند پژوهشی',Bot],
- ['استودیو تحلیل داده‌ها',Laptop],
- ['ابزارهای تخصصی آزمایشگاهی',TestTubes],
- ['بینایی هوشمند آزمایشگاهی',Microscope],
- ['اتاق فکر علمی',BrainCircuit],
+ ['personal','فضای شخصی پژوهشگر',ContactRound],
+ ['assistant','دستیار هوشمند پژوهشی',Bot],
+ ['studio','استودیو تحلیل داده‌ها',Laptop],
+ ['lab','ابزارهای تخصصی آزمایشگاهی',TestTubes],
+ ['vision','بینایی هوشمند آزمایشگاهی',Microscope],
+ ['ideas','اتاق فکر علمی',BrainCircuit],
 ] as const;
 
-export function DashboardNavigation({home,services}:{
- home:React.ReactNode;services:React.ReactNode;
+export function DashboardNavigation({home,services,workspace}:{
+ home:React.ReactNode;services:React.ReactNode;workspace?:WorkspaceId;
 }){
  return <nav className={styles.navigation} aria-label="منوی پنل پژوهشگر">
   <strong className={styles.brand} dir="ltr"><Atom size={24} aria-hidden="true"/> SYNAPSE PLUS+</strong>
@@ -38,7 +39,7 @@ export function DashboardNavigation({home,services}:{
   <h2><CreditCard size={20} aria-hidden="true"/> امور مالی و قراردادها</h2>
   {financial.map(([label,Icon])=><button type="button" disabled key={label}><Icon size={20} aria-hidden="true"/>{label}</button>)}
   <h2><Settings size={20} aria-hidden="true"/> محیط کار علمی</h2>
-  {workspaceMenu.map(([label,Icon])=><button type="button" disabled key={label}><Icon size={20} aria-hidden="true"/>{label}</button>)}
+  {workspaceMenu.map(([id,label,Icon])=>isWorkspaceId(id)?<Link key={id} href={"/researcher/account?section="+id} aria-current={workspace===id?"page":undefined}><Icon size={20} aria-hidden="true"/>{label}</Link>:<button type="button" disabled key={label}><Icon size={20} aria-hidden="true"/>{label}</button>)}
   <h2><UserRound size={20} aria-hidden="true"/> حساب کاربری</h2>
   <button type="button" disabled><IdCard size={20} aria-hidden="true"/> پروفایل و رزومه علمی</button>
   <Link href="/researcher/account?section=profile"><Settings size={20} aria-hidden="true"/> تنظیمات حساب کاربری</Link>
@@ -73,10 +74,26 @@ async function projectProgress(accountId:string){
  }
 }
 
-export async function DashboardHome({accountId,plusCards,history}:{
- accountId:string;plusCards:readonly (readonly [string,string])[];history:React.ReactNode;
+async function researcherDeadlines(accountId:string){
+ try{
+  const result=await db().prepare(`
+   SELECT id,title,due AS date FROM ops_items
+   WHERE archived_at IS NULL AND due<>'' AND COALESCE(NULLIF(request_state,''),status) NOT IN ('closed','done')
+    AND json_extract(source_labels,'$.researcher_account_id')=?
+    AND json_extract(source_labels,'$.website_form')='research_order'
+   ORDER BY due,id
+  `).bind(accountId).all<{id:string;title:string;date:string}>();
+  return result.results.filter(event=>/^\d{4}-\d{2}-\d{2}$/.test(event.date));
+ }catch(error){
+  console.error('Unable to load researcher deadlines',error);
+  return null;
+ }
+}
+
+export async function DashboardHome({accountId,plusCards}:{
+ accountId:string;plusCards:readonly (readonly [string,string])[];
 }){
- const progress=await projectProgress(accountId);
+ const [progress,events]=await Promise.all([projectProgress(accountId),researcherDeadlines(accountId)]);
  const faPercent=new Intl.NumberFormat('fa-IR',{style:'percent'});
  const share=(state:typeof projectStatuses[number][1])=>progress?.total?progress[state]/progress.total:0;
  const display=(state:typeof projectStatuses[number][1])=>progress?faPercent.format(share(state)):'—';
@@ -100,17 +117,15 @@ export async function DashboardHome({accountId,plusCards,history}:{
    <section className={styles.panel}>
     <h2><BookOpen aria-hidden="true"/> محیط کار علمی من</h2>
     <p className={styles.subtitle}>دسترسی سریع به ابزارها و امکانات پژوهشی</p>
-    <div className={styles.cards}>{workspaceCards.map(({title,description,color,art})=>
-     <button key={title} type="button" disabled className={styles.tool} style={{'--card-color':color} as React.CSSProperties}>
-      <span className={styles.art} data-art={art} aria-hidden="true"/>
-      <strong>{title}</strong><span>{description}</span><small>به‌زودی</small>
-     </button>)}</div>
+    <div className={styles.cards}>{workspaceCards.map(({title,description,color,art})=>{
+     const cardProps={className:styles.tool,style:{'--card-color':color} as React.CSSProperties};
+     const content=<><span className={styles.art} data-art={art} aria-hidden="true"/><strong>{title}</strong><span>{description}</span></>;
+     return isWorkspaceId(art)?<Link key={art} {...cardProps} href={'/researcher/account?section='+art}>{content}</Link>
+      :<button key={art} {...cardProps} type="button" disabled>{content}<small>به‌زودی</small></button>;
+    })}</div>
    </section>
    <div className={styles.calendarColumn}>
-    <section className={styles.panel}><h2><CalendarDays aria-hidden="true"/> تقویم پژوهشی من</h2><ResearcherCalendar/></section>
-    <section className={styles.panel}><h2><CalendarDays aria-hidden="true"/> رویدادهای پیش رو</h2>
-     <p>برنامهٔ رویدادهای پژوهشی هنوز فعال نشده است.</p><button className={styles.event} type="button" disabled>افزودن رویداد جدید</button>
-    </section>
+    <section className={styles.panel}><h2><CalendarDays aria-hidden="true"/> تقویم پژوهشی من</h2><ResearcherCalendar events={events}/></section>
    </div>
   </div>
   <section className={styles.plus}>
@@ -119,6 +134,5 @@ export async function DashboardHome({accountId,plusCards,history}:{
    <div className={styles.offers}>{plusCards.map(([title,description],index)=>
     <article key={title}><span className={styles.offerArt} data-offer={index} aria-hidden="true"/><div><h3 dir="ltr">{title}</h3><p>{description}</p></div></article>)}</div>
   </section>
-  <section className={styles.panel}><h2>سوابق ثبت‌شدهٔ من</h2>{history}</section>
  </div>;
 }

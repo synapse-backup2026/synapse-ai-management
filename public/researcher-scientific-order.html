@@ -193,6 +193,7 @@ async function persist(){
   const result=await res.json();
   if(!res.ok||!result.project_id)throw Error(result.detail||'ذخیره انجام نشد.');
   receipt=result.project_id;
+  if(window.parent!==window)window.parent.postMessage("synapse:researcher-submitted",location.origin);
  }catch(e){error=e.message;}finally{sending=false;show();}
 }
 
