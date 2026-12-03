@@ -6,7 +6,8 @@ import dashboardStyles from './dashboard-home.module.css';
 import {AccountMenuActions,AccountSettings} from './account-settings';
 import Link from 'next/link';
 import {Bell, ChevronDown, Headset, House, Layers, ShoppingCart, TestTubes, Mail, Search, SlidersHorizontal, Sparkles} from 'lucide-react';
-import {WorkspacePreview,isWorkspaceId} from './workspace-preview';
+import {WorkspacePreview} from './workspace-preview';
+import {isWorkspaceId,workspaces,workspaceHref,type WorkspaceId} from './workspace-catalog';
 import ResearcherSubmissionSync from './researcher-submission-sync';
 import {ResearcherHistory} from './researcher-history';
 import styles from '../../public.module.css';
@@ -40,6 +41,7 @@ export default async function ResearcherPanel({accountId,name,email,section,quer
  const active=sections.find(item=>item.id===section)||sections[0];
  const search=query?.trim().slice(0,100);
  const cases=section==='orders'&&!search?await readResearcherCases(accountId).catch(error=>{console.error('Unable to load researcher cases',error);return null}):null;
+ const matchingTools=search?(Object.keys(workspaces) as WorkspaceId[]).filter(id=>workspaces[id].title.includes(search)):[];
  const matches=search?sections.filter(item=>item.keywords.includes(search)||item.title.includes(search)||serviceLabels[item.id].includes(search)):null;
  return <section className={styles.researcherWorkspace} dir="rtl">
   <header className={styles.researcherHeader}>
@@ -70,7 +72,7 @@ export default async function ResearcherPanel({accountId,name,email,section,quer
      services={sections.slice(1).map(item=><Link key={item.id} href={href(item.id)} data-section={item.id} aria-current={!search&&section!=='profile'&&active.id===item.id?'page':undefined}><item.Icon size={20} aria-hidden="true"/>{serviceLabels[item.id]}</Link>)}/>
    </aside>
    <main className={dashboardStyles.main}>
-    {matches?<><h1>نتایج جست‌وجو</h1>{matches.length?<ul>{matches.map(item=><li key={item.id}><Link href={href(item.id)}>{serviceLabels[item.id]}</Link></li>)}</ul>:<p>بخشی با این نام پیدا نشد.</p>}</>:
+    {matches?<><h1>نتایج جست‌وجو</h1>{matches.length||matchingTools.length?<ul>{matches.map(item=><li key={item.id}><Link href={href(item.id)}>{serviceLabels[item.id]}</Link></li>)}{matchingTools.map(id=><li key={id}><Link href={workspaceHref(id)}>{workspaces[id].title}</Link></li>)}</ul>:<p>بخشی با این نام پیدا نشد.</p>}</>:
      section==='profile'?<AccountSettings contact={contact} email={email}/>:
      workspace?<WorkspacePreview workspace={workspace} session={section==='ideas-session'}/>:
      active.id==='home'?<DashboardHome accountId={accountId} plusCards={plusCards}/>:

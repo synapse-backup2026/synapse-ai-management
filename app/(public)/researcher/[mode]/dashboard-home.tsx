@@ -1,27 +1,12 @@
 import Link from 'next/link';
 import {Atom, BookOpen, CalendarDays, ChartNoAxesColumn, FlaskConical, Settings, UserRound, ContactRound, Bot, Laptop, TestTubes, Microscope, BrainCircuit, IdCard} from 'lucide-react';
 import {db} from '../../../../lib/staff-server';
-import {isWorkspaceId,type WorkspaceId} from './workspace-preview';
+import {workspaceGroups,workspaces,workspaceHref,type WorkspaceId} from './workspace-catalog';
 import ResearcherCalendar from './researcher-calendar';
 import styles from './dashboard-home.module.css';
 
-export const workspaceCards=[
- {title:'کارگاه هوشمند طراحی و عملیات آزمایشگاهی',description:'محاسبات طراحی آزمایش و ابزارهای کاربردی',color:'#b65a00',art:'lab'},
- {title:'پاتولوژیست تخصصی هوشمند',description:'تحلیل و پردازش تصاویر سلولی و آزمایشگاهی',color:'#006386',art:'vision'},
- {title:'اتاق هم‌اندیشی هوشمند پژوهش',description:'بررسی مسئلهٔ پژوهشی، همکاری و ایده‌پردازی',color:'#6218a0',art:'ideas'},
- {title:'فضای شخصی پژوهشگر',description:'مدیریت پروژه‌ها، یادداشت‌ها و برنامه‌ریزی پژوهشی',color:'#087431',art:'personal'},
- {title:'دستیار هوشمند پژوهشی',description:'پاسخ علمی، تحلیل مقاله و طراحی مسیر تحقیق',color:'#8903aa',art:'assistant'},
- {title:'آنالیزور آماری و تحلیلی هوشمند',description:'تحلیل، گزارش و نمایش داده‌های آزمایشگاهی',color:'#064ebc',art:'studio'},
-] as const;
-const workspaceMenu=[
- ['personal','فضای شخصی پژوهشگر',ContactRound],
- ['assistant','دستیار هوشمند پژوهشی',Bot],
- ['studio','آنالیزور آماری و تحلیلی هوشمند',Laptop],
- ['lab','کارگاه هوشمند طراحی و عملیات آزمایشگاهی',TestTubes],
- ['vision','پاتولوژیست تخصصی هوشمند',Microscope],
- ['ideas','اتاق هم‌اندیشی هوشمند پژوهش',BrainCircuit],
-] as const;
-
+const icons={personal:ContactRound,assistant:Bot,lab:TestTubes,reviewer:BookOpen,ideas:BrainCircuit,
+ design:FlaskConical,quality:Settings,vision:Microscope,molecular:TestTubes,culture:FlaskConical,studio:ChartNoAxesColumn,interpretation:Laptop};
 export function DashboardNavigation({home,services,workspace}:{
  home:React.ReactNode;services:React.ReactNode;workspace?:WorkspaceId;
 }){
@@ -30,8 +15,11 @@ export function DashboardNavigation({home,services,workspace}:{
   {home}
   <h2><FlaskConical size={20} aria-hidden="true"/> خدمات پژوهشگر</h2>
   {services}
-  <h2><Settings size={20} aria-hidden="true"/> محیط کار علمی</h2>
-  {workspaceMenu.map(([id,label,Icon])=>isWorkspaceId(id)?<Link key={id} data-workspace href={"/researcher/account?section="+id} aria-current={workspace===id?"page":undefined}><Icon size={20} aria-hidden="true"/>{label}</Link>:<button type="button" disabled key={label}><Icon size={20} aria-hidden="true"/>{label}</button>)}
+  {workspaceGroups.map(group=><div key={group.title} className={styles.workspaceNavGroup}>
+   <h2><Settings size={20} aria-hidden="true"/> {group.title}</h2>
+   {group.ids.map(id=>{const Icon=icons[id];return <Link key={id} data-workspace href={workspaceHref(id)}
+    aria-current={workspace===id?'page':undefined}><Icon size={20} aria-hidden="true"/>{workspaces[id].title}</Link>})}
+  </div>)}
   <h2><UserRound size={20} aria-hidden="true"/> حساب کاربری</h2>
   <button type="button" disabled><IdCard size={20} aria-hidden="true"/> پروفایل و رزومه علمی</button>
   <Link href="/researcher/account?section=profile"><Settings size={20} aria-hidden="true"/> تنظیمات حساب کاربری</Link>
@@ -106,16 +94,14 @@ export async function DashboardHome({accountId,plusCards}:{
     </div>)}</dl>
     <Link href="/researcher/account?section=orders">مدیریت پروژه‌ها و سفارش‌ها</Link>
    </section>
-   <section className={styles.panel}>
-    <h2><BookOpen aria-hidden="true"/> محیط کار علمی من</h2>
-    <p className={styles.subtitle}>دسترسی سریع به ابزارها و امکانات پژوهشی</p>
-    <div className={styles.cards}>{workspaceCards.map(({title,description,color,art})=>{
-     const cardProps={className:styles.tool,style:{'--card-color':color} as React.CSSProperties};
-     const content=<><span className={styles.art} data-art={art} aria-hidden="true"/><strong>{title}</strong><span>{description}</span></>;
-     return isWorkspaceId(art)?<Link key={art} {...cardProps} href={'/researcher/account?section='+art}>{content}</Link>
-      :<button key={art} {...cardProps} type="button" disabled>{content}<small>به‌زودی</small></button>;
+   <div className={styles.workspaceGroups}>{workspaceGroups.map(group=><section className={styles.panel} key={group.title}>
+    <h2><BookOpen aria-hidden="true"/> {group.title}</h2>
+    <div className={styles.workspaceCards}>{group.ids.map(id=>{const item=workspaces[id],Icon=icons[id];
+     return <Link key={id} className={styles.workspaceCard} href={workspaceHref(id)}>
+      <Icon aria-hidden="true"/><strong>{item.title}</strong><span>{item.description}</span><small>{item.state}</small>
+     </Link>;
     })}</div>
-   </section>
+   </section>)}</div>
    <div className={styles.calendarColumn}>
     <section className={styles.panel}><h2><CalendarDays aria-hidden="true"/> تقویم پژوهشی من</h2><ResearcherCalendar events={events}/></section>
    </div>
