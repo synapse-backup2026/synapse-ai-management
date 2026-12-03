@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
-import type { NextConfig } from "next";
 
-const nextConfig: NextConfig = {
+/** @type {import("next").NextConfig} */
+const nextConfig = {
   async headers() {
     return [{source:"/support/embed",headers:[{
       key:"Content-Security-Policy",value:"frame-ancestors https://synaptome.ir https://www.synaptome.ir"
