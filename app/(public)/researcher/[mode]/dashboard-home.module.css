@@ -94,3 +94,17 @@
 .workspacePreview nav a{padding:.45rem .8rem;border-radius:.65rem;background:#edf3ff;color:#203766}
 .workspacePreview nav a[aria-current=page]{background:#263e7f;color:#fff}
 .navigation a[data-workspace]{white-space:normal;overflow-wrap:anywhere}
+.caseWorkspace{display:grid;gap:12px}
+.caseFields{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-block:8px}
+.caseFields>div{background:#edf4fc;border-radius:8px;padding:8px}
+.caseFields dd{margin:0;overflow-wrap:anywhere;font-weight:700}
+.caseFields button,.caseControls button{border:1px solid #cbd9ee;border-radius:8px;background:#edf4fc;color:#16345b;padding:6px 9px;white-space:nowrap;cursor:pointer}
+.caseFields button[aria-pressed=true],.caseControls button[aria-pressed=true]{background:#21569b;color:#fff}
+.caseFields button svg{vertical-align:middle}
+.caseControls{display:flex;align-items:end;flex-wrap:wrap;gap:8px;margin-block:8px}
+.caseWorkspace label{display:grid;gap:3px}
+.caseWorkspace :is(input,select){max-width:100%;border:1px solid #cbd9ee;border-radius:8px;background:white;padding:6px}
+.caseWorkspace :is(th,td){min-width:95px}
+.caseFilters{display:grid;grid-template-columns:minmax(0,1fr) minmax(200px,25%);gap:12px}
+.caseFilters>section{min-width:0}
+@media(max-width:700px){.caseFilters{grid-template-columns:1fr}}
