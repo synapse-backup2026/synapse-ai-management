@@ -288,6 +288,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <form id="ticket">
 <fieldset id="fields" disabled><div class="fields">
 <label class="full" id="other-field" hidden>موضوع درخواست *<input class="control" id="other-title" maxlength="160"></label>
+<label class="full" id="other-details-choice" hidden><span><input type="checkbox" id="other-details"> اطلاعات این درخواست به شخص، فاکتور یا پروژهٔ دیگری مربوط است.</span></label>
 <label>نام و نام خانوادگی <em>*</em><span class="input-wrap"><i aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.3"/><path d="M4.5 21v-2a5 5 0 0 1 5-5h5a5 5 0 0 1 5 5v2z"/></svg></i><input class="control" id="full-name" name="fullName" required autocomplete="name" maxlength="160" placeholder="نام و نام خانوادگی خود را به فارسی وارد کنید" aria-describedby="full-name-error"></span><small id="full-name-error" class="field-error"></small></label>
 <label>شماره موبایل <em>*</em><span class="input-wrap"><i aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M10 17h4"/></svg></i><input class="control" name="mobile" id="mobile" dir="ltr" type="tel" inputmode="tel" autocomplete="tel" required placeholder="۰۹۱۲۳۴۵۶۷۸۹" aria-describedby="mobile-error"></span><small id="mobile-error" class="field-error"></small></label>
 <label>آدرس ایمیل <em>*</em><span class="input-wrap"><i aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></i><input class="control" id="email" name="email" dir="ltr" type="email" autocomplete="email" required placeholder="example@example.com" aria-describedby="email-error"></span><small id="email-error" class="field-error"></small></label>
@@ -307,6 +308,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <script>
 const catalog = {"orders": [["درخواست خدمات و سفارش‌ها", ["درخواست خدمات پژوهشی", "ارسال پیش‌فاکتور", "اصلاح پیش‌فاکتور", "مغایرت پیش‌فاکتور", "تحویل نمونه یا مواد پروژه"]], ["پروژه‌های در حال اجرا", ["پیگیری پیشرفت پروژه", "زمان‌بندی اجرای پروژه", "تغییر آزمون سفارش", "پروتکل و روش آزمایش", "سایر موارد"]], ["نتایج و خدمات علمی", ["زمان تحویل نتایج", "نحوه ارسال نتایج", "بازبینی نتایج ارسالی", "رفع ابهام نتایج", "مستندات تکمیلی", "سایر موارد"]], ["امور مالی و قراردادها", ["پرداخت‌ها و واریزی‌ها", "اعلام مانده حساب", "مغایرت پرداخت‌ها", "سایر موارد", "تأیید پرداخت‌ها", "فاکتور رسمی", "مشاوره مالی"]], ["امور داخلی و اداری", ["امور کارکنان", "انتقاد و پیشنهاد", "درخواست جلسه حضوری", "ارتباط با مدیریت", "استخدام و همکاری", "سایر موارد"]], ["پشتیبانی فنی و خدمات عمومی", ["ایراد فنی سایت", "مشکلات فرم سامانه", "مشکل حساب کاربری", "اطلاع‌رسانی و تبلیغات", "ساختمان و تأسیسات", "سایر درخواست‌ها"]]], "consult": [["مشاوره پیش از سفارش", ["بررسی ایده پژوهشی", "بررسی پروپوزال", "امکان‌سنجی پروژه", "انتخاب مدل آزمایشگاهی", "انتخاب روش و آزمون", "طراحی گروه‌ها و نمونه‌ها", "بررسی پروتکل"]], ["مشاوره اصلاح سفارش", ["توضیح خدمات پیش‌فاکتور", "اصلاح روش آزمایش", "تغییر تعداد نمونه‌ها", "افزودن یا حذف آزمون", "تغییر محدوده پروژه", "مغایرت علمی فاکتور"]], ["مشاوره حین اجرا", ["مشاوره پذیرش نمونه", "هماهنگی تخصصی آزمایشگاه", "رفع اشکال پروتکل", "تغییر روش اجرا", "مشکلات کیفیت نمونه", "زمان‌بندی علمی پروژه", "بررسی داده‌های اولیه"]], ["مشاوره نتایج و گزارش", ["پیگیری آماده‌شدن نتایج", "بررسی داده‌های خام", "بررسی تصاویر آزمایشگاهی", "بررسی نمودارها", "تفسیر نتایج", "اصلاح گزارش علمی", "بررسی مستندات و پروتکل", "درخواست بازبینی نهایی"]]]};
 const byId = (id) => document.getElementById(id);
+const inResearcherPanel = new URLSearchParams(location.search).get("view")==="researcher";
 const form = byId("ticket");
 const files = byId("files");
 const mobile = byId("mobile");
@@ -429,10 +431,26 @@ const validatedFields = [
 function wordCount(value) {
   return value.match(/[\p{L}\p{N}]+(?:[‌'’.-][\p{L}\p{N}]+)*/gu)?.length || 0;
 }
+const otherDetails=byId("other-details");
+const panelContactFields=[byId("full-name"),mobile,form.elements.reference];
+if(inResearcherPanel){
+  byId("other-details-choice").hidden=false;
+  byId("email").disabled=true;
+  byId("email").closest("label").hidden=true;
+}
+function toggleContactFields(){
+  if(!inResearcherPanel)return;
+  for(const field of panelContactFields){
+    field.disabled=!otherDetails.checked;
+    field.closest("label").hidden=field.disabled;
+  }
+}
+otherDetails.addEventListener("change",()=>{toggleContactFields();updateForm();});
+toggleContactFields();
 function updateForm() {
   byId("words").textContent = numberFormat.format(wordCount(description.value)) + " / ۵۰۰";
   const validFields = validatedFields.map(([input, validate, message]) => {
-    const valid = validate(input.value.trim());
+    const valid = input.disabled || validate(input.value.trim());
     const showError = !valid && input.dataset.touched === "true";
     input.setCustomValidity(valid ? "" : message);
     input.setAttribute("aria-invalid", String(showError));
@@ -485,7 +503,7 @@ async function responseData(response) {
   return result;
 }
 
-const inResearcherPanel = new URLSearchParams(location.search).get("view")==="researcher";
+
 const panelHeaders = inResearcherPanel ? {"x-researcher-panel":"1"} : {};
 if(inResearcherPanel) document.documentElement.dataset.researcherPanel = "";
 async function uploadFiles() {
@@ -520,7 +538,7 @@ form.addEventListener("submit", async (event) => {
   const customTopic = byId("other-title").required ? byId("other-title").value.trim() : "";
   const payload = {source:"site",researcherView:true,group:selectedCategory.group,category:selectedCategory.id,
     topic:activeSubject,customTopic,title:"",description:fields.get("description"),clientName:fields.get("fullName"),
-    phone:normalizeMobile(mobile.value),email:fields.get("email"),reference:fields.get("reference"),organization:"",due:""};
+    phone:normalizeMobile(mobile.value),email:fields.get("email"),reference:fields.get("reference")??"",otherDetails:inResearcherPanel?otherDetails.checked:undefined,organization:"",due:""};
   const fingerprint = JSON.stringify(payload);
   if (attempt?.fingerprint !== fingerprint) attempt = {fingerprint,key:crypto.randomUUID()};
   setSaving(true);
@@ -553,6 +571,7 @@ byId("retry-files").addEventListener("click",async ()=>{
 byId("restart").addEventListener("click", () => {
   const reference = form.elements.reference.value;
   form.reset();
+  toggleContactFields();
   for (const [input] of validatedFields) delete input.dataset.touched;
   byId("other-title").required = false;
   byId("other-field").hidden = true;

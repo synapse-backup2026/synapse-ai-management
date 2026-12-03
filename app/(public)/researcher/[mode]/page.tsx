@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import {Headset} from 'lucide-react';
 import {notFound, redirect} from 'next/navigation';
-import {researcherAccessStatus, researcherIdentity} from '../../../../lib/researcher-access';
+import {researcherAccessStatus, researcherContact, researcherIdentity} from '../../../../lib/researcher-access';
 import AccessForm from './access-form';
 import ResearcherPanel, {plusCards} from './researcher-panel';
 import styles from '../../public.module.css';
@@ -19,7 +19,7 @@ export default async function ResearcherAccess({params,searchParams}:{params:Pro
  if(selected==='account'){
   const user=await researcherIdentity();
   if(!user)redirect('/researcher/login');
-  return <div className={styles.researcherPage}><ResearcherPanel accountId={user.id} name={user.first_name} email={user.email} section={query.section} query={query.q} logout={<AccessForm mode="account" status={status} activation={false} loggedOut={false}/>}/></div>;
+  return <div className={styles.researcherPage}><ResearcherPanel accountId={user.id} name={user.first_name} email={user.email} section={query.section} query={query.q} contact={researcherContact(user)}/></div>;
  }
  if((selected==='login'||selected==='register'&&query.promotion!=='1')&&query.loggedOut!=='1'&&await researcherIdentity())redirect('/researcher/account');
  const showPlus=selected==='login'||selected==='register';

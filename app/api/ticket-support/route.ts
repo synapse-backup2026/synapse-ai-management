@@ -1,4 +1,4 @@
-import {researcherIdentity} from '../../../lib/researcher-access';
+import {researcherContact,researcherIdentity} from '../../../lib/researcher-access';
 import {publicSupportLimit} from '../../../lib/public-support';
 import {OWNER} from '../../../lib/staff-policy';
 import {submitSupportTicket} from '../../../lib/ticket-support-submit';
@@ -20,8 +20,14 @@ export async function POST(req:Request){
   const raw=await limitedText(req,128*1024);
   let b:unknown;
   try{b=JSON.parse(raw)}catch{return json({error:'فرمت درخواست معتبر نیست'},400)}
-  if(account&&b&&typeof b==='object')b={...b,email:account.email};
-  if(!validTicketEntry(b,!!u.manager))return json({error:'دسته، موضوع، اطلاعات تماس یا عنوان درخواست معتبر نیست'},400);
+  const ownAccount=!!(account&&b&&typeof b==='object'&&'otherDetails' in b&&b.otherDetails===false);
+  if(account&&b&&typeof b==='object'){
+   const contact=researcherContact(account);
+   b={...b,email:account.email,...(ownAccount?{
+    clientName:account.first_name+' '+account.last_name,phone:contact.contactPhone,reference:'',
+   }:{})};
+  }
+  if(!validTicketEntry(b,!!u.manager,ownAccount))return json({error:'دسته، موضوع، اطلاعات تماس یا عنوان درخواست معتبر نیست'},400);
   if(typeof b.requestKey!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(b.requestKey)){
    return json({error:'شناسه ثبت درخواست معتبر نیست'},400);
   }
@@ -31,7 +37,7 @@ export async function POST(req:Request){
    const other=/^سایر (موارد|درخواست‌ها)$/.test(b.topic);
    const custom=typeof researcher.customTopic==='string'?researcher.customTopic.trim():'';
    const words=countResearcherWords(b.description);
-   if(b.source!=='site'||!validResearcherContact(b.clientName,b.phone,b.email)||!words||words>500||custom.length>160||
+   if(b.source!=='site'||(!ownAccount&&!validResearcherContact(b.clientName,b.phone,b.email))||!words||words>500||custom.length>160||
     (other&&!custom)||(!other&&custom)){
     return json({error:'اطلاعات فرم پژوهشگر معتبر نیست.'},400);
    }

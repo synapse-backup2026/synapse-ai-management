@@ -203,13 +203,17 @@ export async function registerResearcher(body:Record<string,unknown>){
  if(template&&phoneVerified)await sms(phone,'SYNAPSE',template).catch(()=>console.warn('Researcher welcome SMS unavailable'));
 }
 
-export async function recoverResearcher(email:string){
+export async function recoverResearcher(email:string, reportDeliveryFailure=false){
  check(researcherAccessStatus().recovery,'بازیابی ایمیلی هنوز فعال نیست.',503);
  await publicSupportLimit('research-recovery-global','all',90);
  await publicSupportLimit('research-recovery',email,3);
  const proof=token();
  const account=await db().prepare('UPDATE researcher_accounts SET activation_hash=?,activation_expires=? WHERE email=? RETURNING id,email,phone,password_hash,phone_verified').bind(hash(proof),Date.now()+1800000,email).first<Account>();
- if(account)await sendPasswordLink(account,true,proof).catch(()=>console.warn('Researcher recovery email unavailable'));
+ if(account){
+  const delivery=sendPasswordLink(account,true,proof);
+  if(reportDeliveryFailure)await delivery;
+  else await delivery.catch(()=>console.warn('Researcher recovery email unavailable'));
+ }
 }
 
 async function derive(password:string,salt:string){return Buffer.from(await scryptAsync(password,salt,64) as Buffer);}
@@ -274,8 +278,29 @@ export async function revokeResearcherSession(){
  if(session&&/^[\w-]{43}$/.test(session))await db().prepare('DELETE FROM researcher_sessions WHERE token_hash=?').bind(hash(session)).run();
 }
 
+export function researcherContact(account:{profile:string;phone:string;email:string}){
+ let profile;
+ try{profile=JSON.parse(account.profile||'{}');}catch{profile={};}
+ return {
+  contactPhone: typeof profile?.contactPhone==='string'?profile.contactPhone:account.phone,
+  contactEmail: typeof profile?.contactEmail==='string'?profile.contactEmail:account.email,
+  avatar: typeof profile?.avatar==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(profile.avatar)?profile.avatar:'',
+ };
+}
+
+export async function updateResearcherContact(id:string,body:Record<string,unknown>){
+ const phone=phoneOf(body.contactPhone),email=emailOf(body.contactEmail);
+ const avatar=body.avatar;
+ check(avatar===undefined||typeof avatar==='string'&&avatar.length<=96000&&(!avatar||/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/=]+$/.test(avatar)),'عکس نمایه معتبر نیست.');
+ if(typeof avatar==='string'){
+  await db().prepare("UPDATE researcher_accounts SET profile=json_set(profile,'$.contactPhone',?,'$.contactEmail',?,'$.avatar',?) WHERE id=?").bind(phone,email,avatar,id).run();
+ }else{
+  await db().prepare("UPDATE researcher_accounts SET profile=json_set(profile,'$.contactPhone',?,'$.contactEmail',?) WHERE id=?").bind(phone,email,id).run();
+ }
+}
+
 export async function researcherIdentity(){
  const session=(await cookies()).get(researcherCookie)?.value;
  if(!session||!(/^[\w-]{43}$/.test(session)))return null;
- return db().prepare('SELECT a.id,a.first_name,a.last_name,a.email,a.phone,a.phone_verified FROM researcher_sessions s JOIN researcher_accounts a ON a.id=s.account_id AND a.session_version=s.session_version WHERE s.token_hash=? AND s.expires_at>?').bind(hash(session),Date.now()).first<{id:string;first_name:string;last_name:string;email:string;phone:string;phone_verified:number}>();
+ return db().prepare('SELECT a.id,a.first_name,a.last_name,a.email,a.phone,a.phone_verified,a.profile FROM researcher_sessions s JOIN researcher_accounts a ON a.id=s.account_id AND a.session_version=s.session_version WHERE s.token_hash=? AND s.expires_at>?').bind(hash(session),Date.now()).first<{id:string;first_name:string;last_name:string;email:string;phone:string;phone_verified:number;profile:string}>();
 }
