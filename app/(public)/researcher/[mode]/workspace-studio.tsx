@@ -5,10 +5,11 @@ import {Bar,BarChart,CartesianGrid,Line,LineChart,ResponsiveContainer,Scatter,Sc
 import Link from 'next/link';
 import {anova,describe,regression,welch,type Point} from './research-statistics';
 import {ToolMenu} from './workspace-tools';
+import {terms} from './scientific-terminology';
 import styles from './workspace-tools.module.css';
 
-const modes=['تحلیل داده','ترسیم نمودار','تحلیل تصاویر','مقایسه گروه‌ها','رگرسیون خطی','آزمون t ولچ','آنالیز واریانس یک‌طرفه','گزارش علمی'];
-const charts=['نمودار میله‌ای','نمودار خطی','نمودار پراکندگی'];
+const modes=['تحلیل داده','ترسیم نمودار','تحلیل تصاویر','مقایسه گروه‌ها',terms.linear.name,terms.welch.name,terms.anova.name,'گزارش علمی'];
+const charts=[terms.bar.name,terms.line.name,terms.scatter.name];
 
 
 function readPoints(raw:string):Point[]{
@@ -26,8 +27,9 @@ function readPoints(raw:string):Point[]{
 }
 
 export default function DataStudio(){
+ const [termQuery,setTermQuery]=useState('');
  const [active,setActive]=useState(modes[0]);
- const [chart,setChart]=useState(charts[0]);
+ const [chart,setChart]=useState<string>(charts[0]);
  const [raw,setRaw]=useState('');
  const [points,setPoints]=useState<Point[]>([]);
  const [notice,setNotice]=useState('');
@@ -38,16 +40,20 @@ export default function DataStudio(){
  const columnCount=sheet.reduce((max,row)=>Math.max(max,row.length),0);
  const groups=describe(points);
  const methods={
-  'رگرسیون خطی':()=>regression(points),
-  'آزمون t ولچ':()=>welch(points),
-  'آنالیز واریانس یک‌طرفه':()=>anova(points),
+  [terms.linear.name]:()=>regression(points),
+  [terms.welch.name]:()=>welch(points),
+  [terms.anova.name]:()=>anova(points),
  };
- const analysis=active in methods?methods[active as keyof typeof methods]():null;
+ const matchingTerms=Object.values(terms).filter(term=>{
+  const query=termQuery.trim().toLowerCase();
+  return query&&['statistics','charts'].includes(term.category)&&[term.name,term.abbreviation,...term.aliases].some(value=>value.toLowerCase().includes(query));
+ });
+ const analysis=Object.hasOwn(methods,active)?methods[active as keyof typeof methods]():null;
  const numberLabels:Record<string,string>={slope:'شیب',intercept:'عرض از مبدأ',rSquared:'ضریب تعیین (R²)',count:'تعداد',t:'آمارهٔ t',df:'درجهٔ آزادی',f:'آمارهٔ F',dfBetween:'درجهٔ آزادی بین گروه‌ها',dfWithin:'درجهٔ آزادی درون گروه‌ها'};
  const requirements:Record<string,string>={
-  'رگرسیون خطی':'در ستون اول X عددی و در ستون دوم Y وارد کنید. حداقل سه جفت داده و تغییرپذیری در هر دو ستون لازم است.',
-  'آزمون t ولچ':'دو گروه مستقل با حداقل دو مشاهده در هر گروه وارد کنید. هر دو گروه نمی‌توانند هم‌زمان واریانس صفر داشته باشند.',
-  'آنالیز واریانس یک‌طرفه':'حداقل دو گروه با حداقل دو مشاهده در هر گروه و واریانس درون‌گروهی غیرصفر لازم است.',
+  [terms.linear.name]:'در ستون اول X عددی و در ستون دوم Y وارد کنید. حداقل سه جفت داده و تغییرپذیری در هر دو ستون لازم است.',
+  [terms.welch.name]:'دو گروه مستقل با حداقل دو مشاهده در هر گروه وارد کنید. هر دو گروه نمی‌توانند هم‌زمان واریانس صفر داشته باشند.',
+  [terms.anova.name]:'حداقل دو گروه با حداقل دو مشاهده در هر گروه و واریانس درون‌گروهی غیرصفر لازم است.',
  };
  async function loadFile(file:File){
   setPoints([]);setRaw('');setSheet([]);setNotice('در حال خواندن فایل…');
@@ -74,7 +80,12 @@ export default function DataStudio(){
  return <div className={styles.columns}><ToolMenu items={modes} selected={active} onSelect={setActive}/>
   <div className={styles.flow}>
    <section className={styles.panel}><h2>{active}</h2>
-    {active==='تحلیل تصاویر'?<Link href="/researcher/account?section=vision">باز کردن پاتولوژیست تخصصی هوشمند</Link>:<>
+    <label>جستجوی اصطلاح علمی<input value={termQuery} onChange={event=>setTermQuery(event.target.value)} /></label>
+    {!!matchingTerms.length&&<ul>{matchingTerms.map(term=><li key={term.name}><button type="button" onClick={()=>{
+     if(term.category==='charts'){setActive('ترسیم نمودار');setChart(term.name)}else setActive(term.name);
+     setTermQuery('');
+    }}><bdi>{term.name}</bdi></button> {term.description}</li>)}</ul>}
+    {active==='تحلیل تصاویر'?<Link href="/researcher/account?section=vision">باز کردن دستیار هوشمند پاتولوژی</Link>:<>
      <label>ورود فایل Excel، CSV یا TSV<input type="file" accept=".xlsx,.csv,.tsv,text/csv,text/tab-separated-values" onChange={event=>{const file=event.target.files?.[0];if(file)void loadFile(file);event.target.value=''}}/></label>
      {!!sheet.length&&<div className={styles.actions}>
       <label><span><input type="checkbox" checked={hasHeaders} onChange={event=>setHasHeaders(event.target.checked)}/> ردیف اول عنوان ستون‌هاست</span></label>
@@ -92,11 +103,11 @@ export default function DataStudio(){
     </>}
    </section>
    {active!=='تحلیل تصاویر'&&<section className={styles.panel}>
-    {active in methods?<><h2>{active}</h2><p>{requirements[active]}</p>
-     {analysis?<dl className={styles.metrics}>{Object.entries(analysis).map(([key,value])=><div key={key}><dt>{numberLabels[key]}</dt><dd>{value.toLocaleString('fa-IR',{maximumFractionDigits:6})}</dd></div>)}</dl>:<p>دادهٔ کافی و معتبر برای محاسبه موجود نیست.</p>}
+    {Object.hasOwn(methods,active)?<><h2>{active}</h2><p>{requirements[active]}</p>
+     {analysis?<dl className={styles.metrics}>{Object.entries(analysis).map(([key,value])=><div key={key}><dt>{numberLabels[key]}</dt><dd><bdi dir="ltr">{value.toLocaleString('en-US',{maximumFractionDigits:6})}</bdi></dd></div>)}</dl>:<p>دادهٔ کافی و معتبر برای محاسبه موجود نیست.</p>}
     </>:active==='مقایسه گروه‌ها'||active==='گزارش علمی'?<>
      <h2>{active}</h2>
-     {groups.length?<><table><thead><tr><th>گروه</th><th>تعداد</th><th>میانگین</th></tr></thead><tbody>{groups.map(row=><tr key={row.group}><td>{row.group}</td><td>{row.count}</td><td>{row.mean.toLocaleString('fa-IR')}</td></tr>)}</tbody></table>
+     {groups.length?<><table><thead><tr><th>گروه</th><th>تعداد</th><th>میانگین</th></tr></thead><tbody>{groups.map(row=><tr key={row.group}><td>{row.group}</td><td>{row.count}</td><td>{row.mean.toLocaleString('en-US')}</td></tr>)}</tbody></table>
       {active==='گزارش علمی'&&<a download="research-summary.json" href={'data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(groups,null,2))}>دریافت گزارش توصیفی</a>}</>:<p>ابتدا داده‌ها را وارد کنید.</p>}
     </>:<>
      <ToolMenu items={charts} selected={chart} onSelect={setChart}/>

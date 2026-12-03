@@ -2,6 +2,8 @@
 
 import {useEffect,useId,useState} from 'react';
 import Link from 'next/link';
+import {workspaceGroups,workspaces} from './workspace-catalog';
+import {terms} from './scientific-terminology';
 import styles from './workspace-tools.module.css';
 
 export function ToolMenu({items,selected,onSelect}:{items:readonly string[];selected:string;onSelect:(item:string)=>void}){
@@ -33,7 +35,7 @@ export function AssistantTools(){
  </div>;
 }
 
-const visionModes=['تحلیل تصویر','پاتولوژی دیجیتال','رنگ‌آمیزی عمومی (H&E)','رنگ‌آمیزی اختصاصی','ایمونوهیستوشیمی (IHC)','تحلیل بالینی','تحلیل پژوهشی','مدیریت پروژه‌های تصویری','گزارش‌ها و خروجی‌ها'] as const;
+const visionModes=['تحلیل تصویر','Digital Pathology','H&E','Special Staining','IHC','تحلیل بالینی','تحلیل پژوهشی','مدیریت پروژه‌های تصویری','گزارش‌ها و خروجی‌ها'] as const;
 type ImageFacts={width:number;height:number;mean:number;contrast:number};
 
 export function VisionTools(){
@@ -80,7 +82,7 @@ export function VisionTools(){
   setMode(item);
   if(item.includes('H&E'))setStain('H&E');
   if(item.includes('IHC'))setStain('IHC');
-  if(item==='رنگ‌آمیزی اختصاصی')setStain('اختصاصی');
+  if(item==='Special Staining')setStain('اختصاصی');
  }}/>
  <div className={styles.flow}>
   <section className={styles.panel}><h2>{mode}</h2>
@@ -106,12 +108,12 @@ export function VisionTools(){
  </div></div>;
 }
 
-const labModes=['مانیتورینگ آزمایشگاهی','طراحی آزمایش (DoE)','پردازش و تحلیل داده','شبیه‌سازی و مدل‌سازی','بیوانفورماتیک (AI)','مدیریت نمونه‌ها','گزارش و مستندات','نتایج آزمایش‌ها','محاسبهٔ مولاریته'] as const;
+const labModes=['مانیتورینگ آزمایشگاهی','طراحی آزمایش (DoE)','پردازش و تحلیل داده','شبیه‌سازی و مدل‌سازی','بیوانفورماتیک (AI)','مدیریت نمونه‌ها','گزارش و مستندات','نتایج آزمایش‌ها',terms.molarity.name] as const;
 const labLinks:Record<string,string>={
  'مانیتورینگ آزمایشگاهی':'orders','پردازش و تحلیل داده':'studio','مدیریت نمونه‌ها':'samples',
- 'بیوانفورماتیک (AI)':'studio','گزارش و مستندات':'studio',
+ 'بیوانفورماتیک (AI)':'molecular','گزارش و مستندات':'studio',
 };
-function PlanningTool({mode}:{mode:'design'|'model'}){
+export function PlanningTool({mode}:{mode:'design'|'model'}){
  const [rows,setRows]=useState<string[][]>([]);
  return <form className={styles.flow} onSubmit={event=>{
   event.preventDefault();
@@ -142,11 +144,11 @@ function PlanningTool({mode}:{mode:'design'|'model'}){
 }
 
 export function LabTools(){
- const [active,setActive]=useState<string>('محاسبهٔ مولاریته');
+ const [active,setActive]=useState<string>(terms.molarity.name);
  const [result,setResult]=useState<number|null>(null);
  return <div className={styles.columns}><ToolMenu items={labModes} selected={active} onSelect={setActive}/>
   <section className={styles.panel}><h2>{active}</h2>
-   {active==='طراحی آزمایش (DoE)'?<PlanningTool key="design" mode="design"/>:active==='شبیه‌سازی و مدل‌سازی'?<PlanningTool key="model" mode="model"/>:active==='محاسبهٔ مولاریته'?<form className={styles.flow} onSubmit={event=>{
+   {active==='طراحی آزمایش (DoE)'?<PlanningTool key="design" mode="design"/>:active==='شبیه‌سازی و مدل‌سازی'?<PlanningTool key="model" mode="model"/>:active===terms.molarity.name?<form className={styles.flow} onSubmit={event=>{
     event.preventDefault();const data=new FormData(event.currentTarget);
     const value=Number(data.get('mass'))/(Number(data.get('molarMass'))*(Number(data.get('volume'))/1000));
     setResult(Number.isFinite(value)?value:null);
@@ -168,7 +170,7 @@ export function ThinkTank({session}:{session:boolean}){
  const [agenda,setAgenda]=useState('');
  const [notes,setNotes]=useState('');
  const [members,setMembers]=useState('');
- const agentRoles=['مرور منابع','نقد روش پژوهش','تحلیل آماری','جمع‌بندی جلسه'];
+ const agentRoles=['assistant','reviewer',...workspaceGroups[1].ids].map(id=>workspaces[id as keyof typeof workspaces].title);
  const [agents,setAgents]=useState<string[]>([]);
  return <div className={styles.columns}>
   <ToolMenu items={['تعریف جلسه','نمای جلسه و خروجی‌ها']} selected={step?'نمای جلسه و خروجی‌ها':'تعریف جلسه'}

@@ -108,3 +108,8 @@
 .caseFilters{display:grid;grid-template-columns:minmax(0,1fr) minmax(200px,25%);gap:12px}
 .caseFilters>section{min-width:0}
 @media(max-width:700px){.caseFilters{grid-template-columns:1fr}}
+.workspaceNavGroup{border-top:1px solid #44658f;margin-top:.4rem}
+.workspaceGroups{display:grid;align-content:start;gap:12px}
+.workspaceCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:7px;margin-top:8px}
+.workspaceCard{display:grid;align-content:start;gap:4px;padding:10px;border:1px solid #dce5fa;border-radius:12px;background:#f2f5ff;color:#203766;text-decoration:none}
+.workspaceCard svg{color:#554ab0}.workspaceCard small{color:#435675}.workspaceCard:hover{background:#e8edff}
