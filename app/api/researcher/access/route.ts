@@ -1,7 +1,7 @@
 import {NextResponse} from 'next/server';
 import {check,IntegrationError,limitedText} from '../../../../lib/integration-store';
 import {requestOrigin} from '../../../../lib/request-origin';
-import {activationCode,completeResearcherRegistration,emailOf,phoneOf,recoverResearcher,registerResearcher,researcherCookie,researcherLogin,revokeResearcherSession,sendPhoneChallenge,sendRegistrationCode,sendResearcherEmailLoginCode,verifyRegistration,sessionAge,setResearcherPassword,text} from '../../../../lib/researcher-access';
+import {activationCode,completeResearcherRegistration,emailOf,phoneOf,recoverResearcher,registerResearcher,researcherCookie,researcherIdentity,updateResearcherContact,researcherLogin,revokeResearcherSession,sendPhoneChallenge,sendRegistrationCode,sendResearcherEmailLoginCode,verifyRegistration,sessionAge,setResearcherPassword,text} from '../../../../lib/researcher-access';
 
 function json(data:Record<string,unknown>,status=200){
  return NextResponse.json(data,{status,headers:{'Cache-Control':'no-store'}});
@@ -17,7 +17,7 @@ export async function POST(req:Request){
  try{
   check(req.headers.get('origin')===requestOrigin(req),'درخواست نامعتبر است.',403);
   let body:Record<string,unknown>;
-  try{body=JSON.parse(await limitedText(req,8192));}catch(error){if(error instanceof IntegrationError)throw error;return json({error:'ساختار درخواست معتبر نیست.'},400);}
+  try{body=JSON.parse(await limitedText(req,100000));}catch(error){if(error instanceof IntegrationError)throw error;return json({error:'ساختار درخواست معتبر نیست.'},400);}
   check(body&&typeof body==='object'&&!Array.isArray(body),'ساختار درخواست معتبر نیست.');
   switch(body.action){
    case 'register-code':
@@ -47,6 +47,14 @@ export async function POST(req:Request){
    case 'otp':
    case 'login':
     return sessionResponse(await researcherLogin(body,body.action==='otp'));
+   case 'profile':
+   case 'password-email':{
+    const account=await researcherIdentity();
+    check(account,'ابتدا وارد حساب پژوهشگری شوید.',401);
+    if(body.action==='profile')await updateResearcherContact(account!.id,body);
+    else await recoverResearcher(account!.email,true);
+    break;
+   }
    case 'logout':{
     await revokeResearcherSession();
     const response=json({ok:true});

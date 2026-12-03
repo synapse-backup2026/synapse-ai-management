@@ -191,3 +191,7 @@
 .accessPlus dl div{background:#1b3658;border:1px solid #426080;border-radius:.75rem;padding:.75rem}
 .accessPlus dt{color:#f6cb81;text-align:right;font-weight:800}
 .accessPlus dd{margin:.25rem 0 0;font-size:.875rem;line-height:1.65}
+
+.researcherProfile>div button{font:inherit;text-align:start;padding:.55rem .65rem;background:transparent;color:inherit;border:0;border-radius:.45rem;cursor:pointer}
+.researcherProfile>div button:hover{background:#e8f0fb}
+.researcherProfile>div button:disabled{opacity:.55;cursor:wait}
