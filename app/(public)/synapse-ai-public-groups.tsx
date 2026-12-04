@@ -35,6 +35,10 @@ export function AiPublicGroups({groups}:{groups:Group[]}){
      <span className={styles.glyph}><Icon size={24} strokeWidth={1.8} aria-hidden="true"/></span>
      <span>{group.title}</span>
      <ChevronDown className={styles.chevron} size={16} aria-hidden="true"/>
+     <svg className={styles.cardTrace} aria-hidden="true" focusable="false">
+      <rect x="1" y="1" rx="14" pathLength="100" />
+      <rect x="1" y="1" rx="14" pathLength="100" />
+     </svg>
     </button>;
    })}
   </div>
