@@ -1,6 +1,7 @@
 import {db} from './staff-server';
 import {calculateDocument,verifiedNetSQL} from './finance-policy';
 import {motherJobs} from './mother-workflow';
+import {jobMetadata} from './laboratory-center-policy';
 import {storedResearcherOrderReport} from './researcher-order-report';
 
 export const resultCategories={
@@ -152,12 +153,12 @@ export async function readResearcherCases(accountId:string){
      .flatMap((item:any)=>(item.events||[]).flatMap((event:any)=>{
       if(!Object.hasOwn(handoverStages,event.stage))return [];
       const stage=handoverStages[event.stage as keyof typeof handoverStages];
-      return [{group:stage.group,kind:stage.label,at:event.at,from:event.from,to:event.to,condition:event.condition,
+      return [{sampleId:item.id,group:stage.group,kind:stage.label,at:event.at,from:event.from,to:event.to,condition:event.condition,
        quantity:event.entered_quantity??event.quantity,unit:event.entered_unit||item.unit,name:item.name}];
      })).sort((a:any,b:any)=>String(b.at||'').localeCompare(String(a.at||'')));
    item.projects.push({id:row.project_id,title:row.project_title,state:row.project_status,
     labs:[...new Set(jobs.map(j=>String(j.laboratory_name)))],
-    services:jobs.flatMap(j=>(JSON.parse(j.notes).services||[]).map((service:any)=>({name:service.description,quantity:service.quantity,unit:service.unit,lab:j.laboratory_name,due:j.due||'',code:j.work_code||''}))),
+    services:jobs.flatMap(j=>(jobMetadata(j).services||[]).map((service:any)=>({name:service.description,quantity:service.quantity,unit:service.unit,notes:typeof service.notes==='string'?service.notes:'',lab:j.laboratory_name,due:j.due||''}))),
     samples,
     address:String(m.customer?.address||''),receptionist:nameOf(m.receptionist)||samples.find((item:any)=>item.group==='intake'&&item.to)?.to||'',registeredBy:nameOf(row.registered_by),
     responsible:nameOf(m.research_project?.responsibility_person||m.responsibility_person||row.project_assignee),
@@ -176,4 +177,17 @@ export async function researcherResultFile(accountId:string,projectId:string,fil
  const files=(invoice?sharedInvoices:sharedResults)(visibleCase(row.details),accountId);
  if(!files.some((file:any)=>file.id===fileId))return null;
  return db().prepare('SELECT file_name,object_key FROM staff_work_files WHERE id=? AND record_id=?').bind(fileId,projectId).first<{file_name:string;object_key:string}>();
+}
+
+export async function researcherHandoverScope(accountId:string,caseId:string,projectId:string){
+ const rows=(await links(accountId)).filter(row=>row.id===caseId);
+ if(!rows.length)return null;
+ const projects=rows.filter(row=>visibleCase(row.details));
+ if(!projectId)return projects.length?null:{labs:[],writable:rows[0].request_state!=='closed'};
+ const project=projects.find(row=>row.project_id===projectId);
+ if(!project)return null;
+ return {
+  labs:[...new Set((await motherJobs(projectId)).map(row=>String(row.laboratory_name)))],
+  writable:project.project_status!=='done',
+ };
 }

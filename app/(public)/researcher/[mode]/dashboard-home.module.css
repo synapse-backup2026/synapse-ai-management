@@ -149,3 +149,21 @@
 .checkoutActions button:last-child{background:#eff3f8;color:#284764}
 .checkoutActions button:disabled{opacity:.5;cursor:not-allowed}
 @container(max-width:600px){.checkoutGrid{grid-template-columns:1fr}.checkoutGrid>section:last-child{grid-row:1}.checkoutActions button{width:100%}}
+
+.caseBrief{flex-wrap:nowrap;overflow-x:auto;max-width:100%;gap:12px}
+.caseBrief div{flex:none;flex-wrap:nowrap;white-space:nowrap;font-size:.81rem}
+.caseBrief div+div{border-inline-start:1px solid #dfe7ef;padding-inline-start:10px}
+.caseContacts{overflow-x:auto}
+.caseContacts .caseFields{display:flex;flex-wrap:nowrap;gap:12px}
+.caseContacts .caseFields>div{background:transparent;padding:4px;flex:none}
+.manualCustody{margin-block:18px 8px}
+.sampleStorageEntry,.handoverEntry{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));align-items:end;gap:10px;margin-block:12px}
+.sampleStorageEntry label,.handoverEntry label,.handoverEntry>div{display:grid;gap:4px}
+.sampleStorageEntry :is(input,select),.handoverEntry :is(input,select){min-width:0;width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd9ee;border-radius:7px;background:#fff;color:#16345b}
+.handoverEntry>button{justify-self:start;align-self:end}
+.handoverLog{overflow-x:auto}
+.handoverLog table{width:100%;border-collapse:collapse;font-size:.85rem}
+.handoverLog :is(th,td){padding:8px;text-align:start;border-bottom:1px solid #dde7f0}
+.handoverLog th{background:#edf4fc;white-space:nowrap}
+.handoverEntry :global(.persian-date-row){display:flex;gap:4px}
+.handoverEntry :global(.persian-date-row)>button{flex:none}
