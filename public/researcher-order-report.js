@@ -37,6 +37,21 @@ function list(value) {
  return join(items(value));
 }
 
+/** @param {unknown} value @param {'stain'|'imaging'} step */
+export function histologyStepError(value,step){
+ const job=record(value), ihc=items(job.advanced).includes('IHC');
+ if(step==='stain'){
+  if(items(job.preps).includes('فقط رنگ‌آمیزی')&&!items(job.stains).some(plain)&&!plain(job.otherStain)){
+   return 'حداقل یک رنگ‌آمیزی انتخاب کنید یا نام آن را در «سایر رنگ‌آمیزی‌ها» بنویسید.';
+  }
+  if(ihc&&!plain(job.markers))return 'برای IHC نام مارکر و آنتی‌بادی را وارد کنید.';
+ }else{
+  if(ihc&&!items(job.imaging).some(mode=>mode==='میکروسکوپی نوری'||mode==='میکروسکوپی فلورسنت'))return 'برای IHC نوع تصویربرداری را انتخاب کنید.';
+  if(!items(job.analysis).some(plain))return 'یک روش آنالیز یا «انتخاب روش آنالیز توسط پژوهشگر» را انتخاب کنید.';
+ }
+ return '';
+}
+
 /** @param {unknown} value @returns {[label: string, value: string][]} */
 export function researcherOrderReport(value) {
  const form=record(value), client=record(form.client), animal=record(form.animal), analysis=record(form.analysis);
