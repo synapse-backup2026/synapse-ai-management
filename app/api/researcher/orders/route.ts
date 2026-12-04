@@ -19,6 +19,15 @@ export async function POST(req:Request){
   const form=body?.scientific,client=form?.client;
   if(form?.consent!==true||!['animal','consult','lab'].includes(form.kind)||!Array.isArray(form.services)||!Array.isArray(form.samples)||!client||
      (form.kind==='lab'&&!form.services.length))return json({detail:'نوع درخواست، خدمات و تأیید نهایی را بررسی کنید.'},400);
+  if(form.kind==='animal'){
+   const validCount=(value:unknown,min:number)=>{
+    if(typeof value!=='string'&&typeof value!=='number')return false;
+    return /^[0-9]+$/.test(String(value))&&Number.isSafeInteger(Number(value))&&Number(value)>=min;
+   };
+   if(!validCount(form.animal?.groupCount,1)||!validCount(form.animal?.perGroup,3)){
+    return json({detail:'تعداد گروه‌ها باید حداقل ۱ و تعداد حیوان در هر گروه حداقل ۳ باشد. هر دو مقدار باید عدد صحیح باشند.'},400);
+   }
+  }
   const list=(value:unknown)=>Array.isArray(value)?value.slice(0,100).map(item=>text(item,120)).filter(Boolean).join('، '):'';
   const choices=[
    ['آزمون رفتاری',form.animal?.behaviors],['مسیر مولکولی',form.mol?.paths],
