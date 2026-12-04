@@ -1,4 +1,4 @@
-import {researcherOrderReport} from '../public/researcher-order-report.mjs';
+import {researcherOrderReport} from '../public/researcher-order-report.js';
 
 export type OrderReportRow = [label: string, value: string];
 
