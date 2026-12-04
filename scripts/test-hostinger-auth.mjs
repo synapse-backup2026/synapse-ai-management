@@ -26,7 +26,7 @@ process.env.SYNAPSE_STANDALONE_BUILD='1';process.env.SYNAPSE_PUBLIC_ORIGIN='http
 try{
  await database.exec('CREATE SCHEMA synapse; SET search_path TO synapse, pg_catalog;');
  for(const file of (await readdir(join(project,'runtime/postgres'))).filter(f=>f.endsWith('.sql')).sort())await database.exec(await readFile(join(project,'runtime/postgres',file),'utf8'));
- await build({stdin:{contents:`export {POST as researcherAccess} from './app/api/researcher/access/route';export {researcherIdentity} from './lib/researcher-access';export {POST as login} from './app/api/auth/login/route';export {POST as provision} from './app/api/auth/provision/route';export {POST as changePassword} from './app/api/auth/password/route';export {POST as logout} from './app/api/auth/logout/route';export {GET as accounts,POST as accountWrite} from './app/api/auth/accounts/route';export {GET as legacySignIn} from './app/signin-with-chatgpt/route';export {default as LoginPage} from './app/login/page';export {identity} from './lib/staff-server';export {localSession,passwordHash} from './lib/staff-auth';export {workspaceUser} from './lib/workspace-user';export {standaloneOwnerSetupAvailable as setupAvailable} from './lib/standalone-owner-setup';export {safeAuthReturnPath} from './lib/auth-redirect';export {getChatGPTUser,chatGPTSignInPath,chatGPTSignOutPath} from './app/chatgpt-auth';`,resolveDir:project,loader:'ts'},bundle:true,platform:'node',format:'esm',packages:'external',jsx:'automatic',outfile:join(directory,'handlers.mjs'),logLevel:'silent',plugins:[{name:'request-contracts',setup(b){
+ await build({stdin:{contents:`export {GET as labOperations} from './app/api/lab-operations/route';export {POST as researcherAccess} from './app/api/researcher/access/route';export {researcherIdentity} from './lib/researcher-access';export {POST as login} from './app/api/auth/login/route';export {POST as provision} from './app/api/auth/provision/route';export {POST as changePassword} from './app/api/auth/password/route';export {POST as logout} from './app/api/auth/logout/route';export {GET as accounts,POST as accountWrite} from './app/api/auth/accounts/route';export {GET as legacySignIn} from './app/signin-with-chatgpt/route';export {default as LoginPage} from './app/login/page';export {identity} from './lib/staff-server';export {localSession,passwordHash} from './lib/staff-auth';export {workspaceUser} from './lib/workspace-user';export {standaloneOwnerSetupAvailable as setupAvailable} from './lib/standalone-owner-setup';export {safeAuthReturnPath} from './lib/auth-redirect';export {getChatGPTUser,chatGPTSignInPath,chatGPTSignOutPath} from './app/chatgpt-auth';`,resolveDir:project,loader:'ts'},bundle:true,platform:'node',format:'esm',packages:'external',jsx:'automatic',outfile:join(directory,'handlers.mjs'),logLevel:'silent',plugins:[{name:'request-contracts',setup(b){
   b.onResolve({filter:/^next\/server$/},()=>({path:require.resolve('next/server'),external:true}));
   b.onResolve({filter:/^cloudflare:workers$|^next\/headers$|^next\/navigation$/},args=>({path:args.path,namespace:'request-fixture'}));
   b.onLoad({filter:/.*/,namespace:'request-fixture'},args=>({contents:args.path==='cloudflare:workers'?'export const env=globalThis.__synapseAuthEnv;':args.path==='next/navigation'?`export function redirect(location){const error=new Error('Redirect');error.location=location;throw error}`:`export async function headers(){return globalThis.__synapseAuthRequests.getStore()?.headers||new Headers()}export async function cookies(){return {get(name){const raw=globalThis.__synapseAuthRequests.getStore()?.headers.get('cookie')||'';const item=raw.split(';').map(v=>v.trim()).find(v=>v.startsWith(name+'='));return item?{value:item.slice(name.length+1)}:undefined}}}`}));
@@ -38,12 +38,33 @@ try{
  async function context(cookie,fn,headers={}){return requests.run(new Request(origin,{headers:{...headers,...(cookie?{cookie}:{})}}),fn)}
  if(process.argv.includes('--researcher-profile')){
  const researcherEmail='researcher-profile@fixture.test',researcherPassword='FixtureResearcherBefore7',newResearcherPassword='FixtureResearcherAfter8';
+ const caseId='fixture-researcher-history',staffEmail='ekramiihamid@gmail.com';
+ await db.prepare("INSERT INTO staff_records(id,kind,title,body,assignee,reviewer,created_by,updated_at,ref) VALUES(?,'project','History fixture','',?,?,?,'2026-01-01','FIXTURE')").bind(caseId,staffEmail,staffEmail,staffEmail).run();
+ await db.prepare("INSERT INTO staff_work_details(record_id,details) VALUES(?,?)").bind(caseId,JSON.stringify({mother:{researcher_portal:{email:researcherEmail}}})).run();
+ for(const [username,email,permissions] of [['owner',staffEmail,['institute_admin']],['history-employee','staff:history-employee',['lab']]]){
+  await db.prepare("INSERT INTO staff_members(email,name,role) VALUES(?,'Login History Fixture','employee')").bind(email).run();
+  const staffHash=await h.passwordHash('StaffHistoryFixture9','fixture-staff-history-salt');
+  await db.prepare("INSERT INTO staff_accounts(username,member_id,password_hash,salt,must_change,permissions,updated_at) VALUES(?,?,?,'fixture-staff-history-salt',0,?,'2026-01-01')").bind(username,email,staffHash,JSON.stringify(permissions)).run();
+ }
+ const managerLogin=await call(h.login,{username:'owner',password:'StaffHistoryFixture9'});
+ const employeeLogin=await call(h.login,{username:'history-employee',password:'StaffHistoryFixture9'});
+ assert.equal(managerLogin.res.status,200);
+ assert.equal(employeeLogin.res.status,200);
+ const timeline=(cookie,before='')=>call(h.labOperations,undefined,{cookie,path:'/api/lab-operations?'+new URLSearchParams({view:'researcher-login-history',id:caseId,before})});
+ assert.equal((await timeline()).res.status,403);
+ assert.equal((await timeline(employeeLogin.cookie)).res.status,403);
+ const unregistered=await timeline(managerLogin.cookie);
+ assert.equal(unregistered.res.status,200,JSON.stringify(unregistered.data));
+ assert.equal(unregistered.data.status,'unregistered');
  const researcherSalt='fixture-researcher-salt',researcherHash=researcherSalt+':'+scryptSync(researcherPassword,researcherSalt,64).toString('hex');
  await db.prepare(`INSERT INTO researcher_accounts(id,email,phone,first_name,last_name,profile,accepted_at,password_hash,activation_hash,activation_expires)
   VALUES('profile-fixture',?,'09120000000','نام','قدیمی','{"previous":true}',1,?,'fixture-activation',9999999999999)`).bind(researcherEmail,researcherHash).run();
  const research=(body,cookie)=>call(h.researcherAccess,body,{path:'/api/researcher/access',cookie});
  const signedIn=await research({action:'login',phone:researcherEmail,password:researcherPassword});
+ assert.equal((await timeline(managerLogin.cookie)).data.status,'active');
  assert.equal(signedIn.res.status,200);
+ assert.equal((await timeline(signedIn.cookie)).res.status,403);
+
  const update={action:'profile',displayName:'نام نمایشی',contactPhone:'09120000001',contactEmail:'contact@fixture.test',organization:'دانشگاه',field:'آمار',bio:'معرفی کوتاه'};
  assert.equal((await research(update)).res.status,401);
  assert.equal((await research(update,signedIn.cookie)).res.status,200);
@@ -67,7 +88,20 @@ try{
  assert.equal((await research({action:'login',phone:researcherEmail,password:researcherPassword})).res.status,401);
  assert.equal((await research({action:'login',phone:researcherEmail,password:newResearcherPassword})).res.status,200);
  assert.equal((await db.prepare("SELECT activation_hash FROM researcher_accounts WHERE id='profile-fixture'").first()).activation_hash,null);
-  console.log(`PASS researcher account: ${checks} isolated API checks for profile updates, avatar validation and removal, password rotation and session invalidation.`);
+ const observed=await timeline(managerLogin.cookie);
+ assert.equal(observed.res.status,200);
+ assert.equal(observed.data.history.length,2,'only successful sign-ins are counted');
+ assert.equal(observed.data.history[0].method,'password');
+ assert.equal(observed.data.lastLogin,observed.data.history[0].at);
+ assert.ok(!JSON.stringify(observed.data).includes('password_hash'));
+ for(let i=0;i<20;i++)await db.prepare("INSERT INTO researcher_login_history(id,account_id,logged_in_at,method) VALUES(?,'profile-fixture',?,'email_code')").bind(crypto.randomUUID(),i<19?2:3).run();
+ const firstPage=(await timeline(managerLogin.cookie)).data;
+ assert.equal(firstPage.history.length,20);
+ const secondPage=(await timeline(managerLogin.cookie,firstPage.next)).data;
+ assert.equal(secondPage.history.length,2);
+ assert.equal(new Set([...firstPage.history,...secondPage.history].map(event=>event.id)).size,22);
+ assert.equal((await timeline(managerLogin.cookie,'invalid')).res.status,400);
+  console.log(`PASS researcher account: ${checks} isolated API checks for profile updates, avatar validation and removal, password rotation, managed login history, role enforcement and pagination.`);
  }else{
  const setup={action:'initial_owner',name:'Synthetic initial owner',password:'InitialHostinger8',confirmInitialOwner:true},authorization={'x-synapse-setup':globalThis.__synapseAuthEnv.STAFF_ACCOUNT_SETUP_TOKEN};
  const savedToken=globalThis.__synapseAuthEnv.STAFF_ACCOUNT_SETUP_TOKEN;

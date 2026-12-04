@@ -242,7 +242,7 @@ export async function setResearcherPassword(proof:string,password:string,body:Re
  const salt=randomBytes(24).toString('hex');
  const row=await db().prepare('UPDATE researcher_accounts SET password_hash=?,activation_hash=NULL,activation_expires=NULL,session_version=session_version+1 WHERE activation_hash=? AND activation_expires>? RETURNING id,session_version').bind(salt+':'+(await derive(password,salt)).toString('hex'),hash(proof),Date.now()).first<Pick<Account,'id'|'session_version'>>();
  check(row,'پیوند نامعتبر، استفاده‌شده یا منقضی است.',400);
- return account.password_hash ? null : createResearcherSession(row!);
+ return account.password_hash ? null : createResearcherSession(row!,'activation');
 }
 
 export async function changeResearcherPassword(accountId:string,email:string,body:Record<string,unknown>){
@@ -281,13 +281,23 @@ export async function researcherLogin(body:Record<string,unknown>,otp:boolean){
   check(timingSafeEqual(await derive(password,salt),Buffer.from(expected,'hex')),'ایمیل، شماره موبایل یا رمز عبور صحیح نیست.',401);
  }
  check(account?.password_hash,'حساب فعال نیست یا اطلاعات ورود صحیح نیست.',401);
- return createResearcherSession(account!);
+ return createResearcherSession(account!,otp?(email?'email_code':'sms_code'):'password');
 }
 
-async function createResearcherSession(account:Pick<Account,'id'|'session_version'>){
+type LoginMethod='password'|'email_code'|'sms_code'|'activation';
+
+async function createResearcherSession(account:Pick<Account,'id'|'session_version'>,method:LoginMethod){
  const session=token(),now=Date.now();
- await db().prepare('DELETE FROM researcher_sessions WHERE expires_at<?').bind(now).run();
- await db().prepare('INSERT INTO researcher_sessions(token_hash,account_id,session_version,expires_at) VALUES(?,?,?,?)').bind(hash(session),account!.id,account!.session_version,now+sessionAge*1000).run();
+ const store=db();
+ const results=await store.batch([
+  store.prepare('DELETE FROM researcher_sessions WHERE expires_at<?').bind(now),
+  store.prepare(`INSERT INTO researcher_sessions(token_hash,account_id,session_version,expires_at)
+   SELECT ?,id,session_version,? FROM researcher_accounts WHERE id=? AND session_version=?`)
+   .bind(hash(session),now+sessionAge*1000,account.id,account.session_version),
+  store.prepare(`INSERT INTO researcher_login_history(id,account_id,logged_in_at,method)
+   SELECT ?,?,?,? WHERE changes()=1`).bind(randomUUID(),account.id,now,method),
+ ]);
+ check(results[1].meta.changes===1,'اطلاعات ورود تغییر کرده است. دوباره وارد شوید.',409);
  return session;
 }
 
