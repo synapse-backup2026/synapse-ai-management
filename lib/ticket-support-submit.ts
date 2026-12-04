@@ -19,7 +19,7 @@ export async function submitSupportTicket(user:{email:string;manager?:boolean;na
  };
  const fingerprint=await digest(JSON.stringify(scientificOrder?{...dispatchEntry,scientificOrder,accountId}:researcher?{...dispatchEntry,researcher:true,...(accountId?{accountId}:{})}:dispatchEntry));
  const result=await dispatchCreate(user,dispatchEntry,fromPublic,'',{labels,fingerprint});
- const receipt=researcher?await db().prepare('SELECT number FROM researcher_ticket_receipts WHERE ticket_id=?').bind(result.id).first<{number:number}>():null;
+ const receipt=researcher||scientificOrder?await db().prepare('SELECT number FROM researcher_ticket_receipts WHERE ticket_id=?').bind(result.id).first<{number:number}>():null;
  if(researcher&&!receipt)throw new Error('Missing researcher ticket receipt');
  return {
   ok:true,id:result.id,trackingCode:receipt?String(Number(receipt.number)+100000):result.id,replayed:result.replayed,
