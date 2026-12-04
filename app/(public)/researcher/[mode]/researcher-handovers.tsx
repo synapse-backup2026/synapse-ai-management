@@ -76,6 +76,7 @@ export default function ResearcherHandovers({caseId,projectId,labs}:{caseId:stri
  return <section className={css.manualCustody}>
   <h3>گزارش تحویل و عودت نمونه</h3>
   <p>این گزارش با عنوان «ثبت پژوهشگر» در پروندهٔ شما ذخیره می‌شود. تأیید تحویل و تغییر موجودی با پذیرش پژوهشکده است.</p>
+  {!writable&&<p>این پرونده بسته است. گزارش‌های ذخیره‌شده در ادامه قابل مشاهده‌اند.</p>}
   {writable&&<form ref={storageForm} className={css.sampleStorageEntry} onSubmit={event=>event.preventDefault()}>
    <label>کد / شناسهٔ نمونه<input name="sampleCode" required maxLength={180}/></label>
    <SelectField label="دمای نگهداری" name="storageMode" options={handoverTemperatures} change={setStorageMode}/>

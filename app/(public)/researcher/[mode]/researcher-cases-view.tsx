@@ -16,6 +16,7 @@ const custodyGroups=[
  ['intake','تحویل محقق به پذیرش'],['lab','تحویل پذیرش به آزمایشگاه'],
  ['return','عودت آزمایشگاه به پذیرش'],['researcher','تحویل نهایی به محقق'],
 ] as const;
+const serviceColumns=['شرح خدمات','تعداد','واحد','توضیحات'];
 const categories:Record<string,string>={raw:'داده‌های خام',images:'تصاویر و میکروگراف‌ها',spreadsheet:'Excel / CSV',graphpad:'GraphPad Prism',analysis:'تحلیل آماری و نمودارها',report:'گزارش نهایی PDF / Word',other:'سایر مستندات'};
 const summaries=[
  ['همه پرونده‌ها',FolderOpen],['آماده اجرا',PlayCircle],['در حال اجرا',Clock],['متوقف‌شده',PauseCircle],['در آستانه اتمام',CheckCircle2],['اتمام‌یافته',Archive],
@@ -63,10 +64,10 @@ const runState=(item:Case)=>{
  return 'آماده اجرا';
 };
 
-function Table({heads,rows,empty='موردی ثبت نشده است.'}:{heads:string[];rows:ReactNode[][];empty?:string}){
- if(!rows.length)return <p>{empty}</p>;
+function Table({heads,rows,empty='موردی ثبت نشده است.',keepHead=false}:{heads:string[];rows:ReactNode[][];empty?:string;keepHead?:boolean}){
+ if(!rows.length&&!keepHead)return <p>{empty}</p>;
  return <div className={styles.researcherTable}><table><thead><tr>{heads.map(h=><th key={h} scope="col">{h}</th>)}</tr></thead>
-  <tbody>{rows.map((row,index)=><tr key={index}>{row.map((cell,n)=><td key={n}>{cell}</td>)}</tr>)}</tbody></table></div>;
+  <tbody>{rows.length?rows.map((row,index)=><tr key={index}>{row.map((cell,n)=><td key={n}>{cell}</td>)}</tr>):<tr><td colSpan={heads.length}>{empty}</td></tr>}</tbody></table></div>;
 }
 function Fields({items}:{items:[string,ReactNode][]}){
  return <dl className={dashboard.caseFields}>{items.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value||'—'}</dd></div>)}</dl>;
@@ -170,18 +171,23 @@ export default function ResearcherCasesView({cases,sampleRegistrations}:{cases:C
      {project?.invoices?.length?<ul>{project.invoices.map((file:{id:string;name:string;date:string})=><li key={file.id}>
       <a href={'/api/researcher/results?'+new URLSearchParams({project:project.id,file:file.id,kind:'invoice'})}>{file.name}</a> · {day(file.date||'')}
      </li>)}</ul>:<p>PDF فاکتور هنوز در پرونده منتشر نشده است.</p>}{active.description&&<p className={styles.researcherDescription}>{active.description}</p>}</>:
-     tab===1?<>
+     tab===1?<><h3>خدمات سفارش و آزمایشگاهی</h3>
       {serviceGroups.map(lab=>{
        const rows=project.services.filter((service:any)=>service.lab===lab);
        const due=[...new Set(rows.map((service:any)=>service.due).filter(Boolean))].map(value=>day(String(value))).join('، ');
        return <section key={lab} className={dashboard.labServices}><h3>{lab}</h3>{due&&<p>موعد اعلام‌شده {due}</p>}
-        <Table heads={['شرح خدمات','تعداد','واحد','توضیحات']} rows={rows.map((service:any)=>[service.name,fa.format(service.quantity),service.unit,service.notes||'—'])}/>
+        <Table heads={serviceColumns} rows={rows.map((service:any)=>[service.name,fa.format(service.quantity),service.unit,service.notes||'—'])}/>
        </section>;
       })}
-      {active.orderReport.length>0&&<ResearcherOrderReport rows={active.orderReport}/>}
-      {!active.orderReport.length&&!project?.services.length&&<p>خدمتی برای این پرونده ثبت نشده است.</p>}
+      {!serviceGroups.length&&<Table heads={serviceColumns} keepHead empty="خدمت آزمایشگاهی برای این پرونده ثبت نشده است."
+       rows={((active.requestedServices||[]) as {name:string;quantity:string;unit:string;notes:string}[]).map(service=>[
+        service.name,service.quantity||'—',service.unit||'—',service.notes||'—',
+       ])}/>}
+      {active.orderReport.length>0&&<details className={dashboard.caseModule}><summary>جزئیات فرم سفارش</summary><ResearcherOrderReport rows={active.orderReport}/></details>}
      </>:
-     tab===2?<><h2>گردش نمونه‌های من</h2>
+     tab===2?<><h2>مدیریت نمونه‌ها</h2>
+      <ResearcherHandovers key={active.id+':'+(project?.id||'')} caseId={active.id} projectId={project?.id||''} labs={project?.labs||[]}/>
+      <h3>گردش ثبت‌شدهٔ نمونه‌ها</h3>
       <div className={dashboard.caseControls}>{sampleNames.length>0&&<label>نمونه<select value={selectedSample} onChange={event=>setSelectedSample(event.target.value)}>
        <option value="">همهٔ نمونه‌ها</option>{sampleNames.map(name=><option key={name}>{name}</option>)}
       </select></label>}<Link href="/researcher/account?section=records&record=samples">برگه‌های نمونهٔ من</Link></div>
@@ -194,7 +200,6 @@ export default function ResearcherCasesView({cases,sampleRegistrations}:{cases:C
           empty="تحویلی در این مرحله ثبت نشده است."/>
         </div>)}
        </section>)}
-      <ResearcherHandovers key={active.id+':'+(project?.id||'')} caseId={active.id} projectId={project?.id||''} labs={project?.labs||[]}/>
      </>:
      tab===3?<><h2>خلاصهٔ مالی و سوابق پرداخت</h2><Fields items={[[ 'شماره فاکتور',finance?.number||'صادر نشده'],['مبلغ کل فاکتور',money(finance?.total)],['مالیات و عوارض ثبت‌شده',money(finance?.tax)],['مجموع وصول‌شده',money(finance?.paid)],['مانده',money(finance?.balance)],['درصد مانده',finance?.total&&finance.balance!=null?fa.format(Math.round(finance.balance/finance.total*100))+'٪':'—'],['وضعیت',payState({...active,projects:project?[project]:[]})],['تعداد پرداخت‌ها',fa.format((finance?.receipts||[]).filter((r:any)=>r.kind==='receipt').length)]]}/>
       <h3>سوابق پرداخت و اسناد مالی</h3>

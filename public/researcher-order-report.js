@@ -150,3 +150,41 @@ export function researcherOrderReport(value) {
  row('توضیحات نهایی',analysis.notes);
  return rows;
 }
+
+/** @param {unknown} value @returns {{name:string, quantity:string, unit:string, notes:string}[]} */
+export function requestedLaboratoryServices(value) {
+ const form=record(value);
+ const rows=[];
+ const add=(name,quantity='',notes='')=>rows.push({
+  name,quantity:plain(quantity),unit:plain(quantity)?'نمونه':'',notes:plain(notes),
+ });
+ for(const key of new Set(items(form.services).map(plain).filter(Boolean))){
+  const name=Object.hasOwn(services,key)?services[key]:key;
+  const data=record(form[key]);
+  const start=rows.length;
+  if(key==='hist'){
+   for(const entry of items(data.jobs)){
+    const job=record(entry);
+    const work=join([...items(job.preps),...items(job.stains),job.otherStain,...items(job.advanced),
+     job.ihc?'IHC':'',job.tunel?'TUNEL':'',...items(job.imaging),...items(job.analysis)]);
+    add(work||name,job.qty,join([job.sampleName||job.sample,job.markers,job.notes],' · '));
+   }
+  }else if(key==='mol'){
+   const sub=record(data.sub);
+   for(const path of items(data.paths).map(plain).filter(Boolean)){
+    const test=record(Object.hasOwn(sub,path)?sub[path]:undefined);
+    add(translate(path),test.qty,join([list(test.methods),list(test.targets),test.sample,test.notes],' · '));
+   }
+  }else if(key==='bio'||key==='cell'||key==='micro'){
+   const overrides=record(data.overrides),testInfo=record(data.testInfo);
+   for(const test of new Set([...items(data.tests),data.otherTest].map(plain).filter(Boolean))){
+    const detail=record(Object.hasOwn(overrides,test)&&overrides[test]&&Object.hasOwn(testInfo,test)?testInfo[test]:undefined);
+    add(test,detail.qty,join([detail.notes,key==='bio'&&test.includes('ELISA')&&list(data.elisaTargets)],' · '));
+   }
+  }else if(key==='misc'&&plain(data.title||data.description)){
+   add(plain(data.title)||name,'',data.description);
+  }
+  if(rows.length===start)add(name);
+ }
+ return rows;
+}

@@ -127,6 +127,7 @@ test('a staff reservation grants access after activation, without copying the ca
   const unlinked=(await api.readResearcherCases('other'))[0];
   assert.equal(unlinked.projects.length,0);
   assert.deepEqual(unlinked.orderReport,online.orderReport);
+  assert.deepEqual(unlinked.requestedServices,[{name:'H&E',quantity:'',unit:'',notes:'Tissue X'}]);
   const tokens={};
   for(const account of ['recipient','other']){
    const token=randomBytes(32).toString('base64url');
