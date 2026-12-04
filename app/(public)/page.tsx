@@ -1,4 +1,5 @@
 import {HomeV9} from './home-v9';
+import {SynapseAiSection} from './synapse-ai-section';
 import Link from 'next/link';
 import {LogIn, Mail, MapPin, Phone, UserRoundPlus, Users} from 'lucide-react';
 import styles from './public.module.css';
@@ -38,5 +39,6 @@ export default function PublicHome() {
   </section>
  </main>
  <HomeV9/>
+ <SynapseAiSection/>
  </>;
 }
