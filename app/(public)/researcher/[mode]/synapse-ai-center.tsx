@@ -37,10 +37,13 @@ export function AiNavigation({selection}: {selection?: AiSelection}) {
 }
 
 function CategoryCard({category}: {category: AiCategory}) {
- return <Link className={styles.categoryCard} href={aiCategoryHref(category.id)}>
-  <span className={styles.icon}><AiIcon kind="category" id={category.id}/></span>
-  <strong>{category.title}</strong>
-  <span className={styles.english} lang="en" dir="ltr">{category.english}</span>
+ return <Link className={styles.categoryCard} href={aiCategoryHref(category.id)}
+  title={category.english + ' · ' + category.title}>
+  <span className={styles.cardTitle}>
+   <span className={styles.icon}><AiIcon kind="category" id={category.id}/></span>
+   <span className={styles.english} lang="en" dir="ltr">{category.english}</span>
+   <strong dir="rtl">{category.title}</strong>
+  </span>
   <span className={styles.cardFooter}>{category.tools.length.toLocaleString('fa-IR')} ابزار <ArrowLeft size={17} aria-hidden="true"/></span>
  </Link>;
 }
@@ -124,8 +127,11 @@ export function AiCenter({selection}: {selection: AiSelection}) {
     href={workspaceHref(category.legacy as Parameters<typeof workspaceHref>[0])}>{category.title} — امکانات موجود <ArrowLeft size={16} aria-hidden="true"/></Link>}
    <div className={styles.toolGrid}>
     {category.tools.map((tool,index) => <article id={'tool-' + tool.id} className={styles.toolCard} key={tool.id}>
-     <span className={styles.icon}><AiIcon kind="tool" id={category.id} index={index}/></span>
-     <h2 lang="en" dir="ltr">{tool.name}</h2><p>{tool.description}</p>
+     <div className={styles.cardTitle}>
+      <span className={styles.icon}><AiIcon kind="tool" id={category.id} index={index}/></span>
+      <h2 lang="en" dir="ltr" title={tool.name}>{tool.name}</h2>
+     </div>
+     <p>{tool.description}</p>
      <small>{tool.status === 'catalog' ? 'معرفی ابزار' : ''}</small>
     </article>)}
    </div>
