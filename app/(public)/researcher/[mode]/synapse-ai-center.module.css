@@ -2,21 +2,18 @@
 .navigation h2 > a{width:100%;justify-content:center;color:#171400}
 .navigation a > span{min-width:0;text-overflow:ellipsis;overflow:hidden}
 .navigation a > .icon{display:grid;place-items:center;overflow:visible}
-.navigation a[aria-expanded=true] .chevron{transform:rotate(180deg)}
-.chevron{margin-inline-start:auto;flex:none}
-.submenu{padding-inline-start:.55rem;border-inline-start:1px solid #ffffff3b;margin-inline-start:.75rem}
-.navigation .submenu a{font-size:.86rem;gap:.45rem;padding-inline:.35rem}
-.navigation [aria-current=page]{font-weight:750}
+.navigation a[aria-current]{font-weight:750}
+.navigation a[aria-current=location]{background:#a9eaff;color:#061a25}
 .icon{display:inline-grid;flex:none;place-items:center;width:30px;height:30px;border-radius:6px;color:var(--ink,#1760ae);background:var(--wash,#dbeafe)}
 .navigation .icon{color:var(--light,#a9d8ff);background:color-mix(in srgb,currentColor 18%,transparent)}
-.navigation a:is(:hover,[aria-current=page]) .icon{color:var(--ink,#18598d)}
+.navigation a:is(:hover,[aria-current]) .icon{color:var(--ink,#18598d)}
 .center{min-width:0;color:#142d46;display:grid;gap:1rem}
-.center [data-accent=life-sciences],.center[data-accent=life-sciences],.navigation [data-accent=life-sciences]{--ink:#09624e;--wash:#d8f6e8;--light:#8ff0cb}
-.center [data-accent=data],.center[data-accent=data],.navigation [data-accent=data]{--ink:#174da0;--wash:#dfebff;--light:#aad0ff}
+.center [data-accent=life-sciences],.center[data-accent=life-sciences],.navigation [data-accent=life-sciences]{--ink:#1d46a2;--wash:#e0eaff;--light:#b3cbff}
+.center [data-accent=data],.center[data-accent=data],.navigation [data-accent=data]{--ink:#09625d;--wash:#d9f5ee;--light:#8ff0db}
 .center [data-accent=research],.center[data-accent=research],.navigation [data-accent=research]{--ink:#813b07;--wash:#ffedcd;--light:#ffd294}
 .center [data-accent=publications],.center[data-accent=publications],.navigation [data-accent=publications]{--ink:#603695;--wash:#eee5fc;--light:#dcc1ff}
 .center [data-accent=discovery],.center[data-accent=discovery],.navigation [data-accent=discovery]{--ink:#8f2858;--wash:#fbe2ee;--light:#ffbdda}
-.banner{display:flex;align-items:center;gap:1rem;min-height:145px;border-radius:16px;padding:clamp(1rem,3vw,2rem);background:radial-gradient(ellipse at 12% 10%,#245e85,transparent 58%),linear-gradient(145deg,#102a49,#143d60);color:white}
+.banner{display:flex;align-items:center;gap:1rem;min-height:145px;border-radius:16px;padding:clamp(1rem,3vw,2rem);background:linear-gradient(145deg,#102a49,var(--ink,#143d60));color:white}
 .banner h1{margin:0;color:inherit;font-size:clamp(1.45rem,3vw,2.4rem)}
 .banner p{margin:.35rem 0 0;color:#e3eff8;text-align:start}
 .banner p[dir=ltr]{text-align:right}
@@ -36,7 +33,7 @@
 .results a svg{flex:none}
 .results small{margin-inline-start:auto}
 .categoryGrid,.toolGrid{display:grid;gap:.75rem}
-.categoryGrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,345px),1fr))}
+.categoryGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .toolGrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr))}
 .group > h2{margin:.2rem 0 .65rem;font-size:1.13rem}
 .categoryCard,.toolCard{display:grid;align-content:start;gap:.5rem;min-width:0;padding:.85rem;border:1px solid color-mix(in srgb,var(--ink,#1760ae) 46%,white);border-radius:11px;background:linear-gradient(110deg,white 60%,var(--wash,#dbeafe));color:inherit;text-decoration:none;overflow-wrap:anywhere}
@@ -55,9 +52,22 @@
 .legacy{justify-content:flex-start;width:fit-content}
 .toolCard h2{font-size:1rem;margin:0;text-align:left}
 .toolCard p{margin:0;font-size:.88rem}
+.categoryCard{align-content:space-between;min-height:108px;padding:1.05rem}
+.categoryCard[aria-current=page]{outline:2px solid var(--ink);outline-offset:-2px;background:var(--wash)}
+.categoryCard .icon{width:36px;height:36px}
+.categoryCard .cardTitle > :is(strong,.english){font-size:.93rem}
+.toolSection{display:grid;min-width:0;gap:.65rem}
+.toolSection > h2{color:var(--ink);margin:0;font-size:1.2rem}
+.brandIcon{display:block;width:24px;height:24px;object-fit:contain}
+@container(max-width:620px){
+ .categoryCard .cardTitle{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.2rem .55rem}
+ .categoryCard .icon{grid-row:span 2}
+ .categoryCard .cardTitle .english{max-width:none;text-align:right}
+ .categoryCard .cardTitle strong::before{display:none}
+}
 @media(max-width:420px){
  .categoryCard,.toolCard{padding:.65rem}
+ .categoryCard .cardTitle > :is(strong,.english){font-size:.79rem;white-space:normal;overflow-wrap:anywhere}
  .cardTitle{gap:.4rem}
  .cardTitle .icon{width:26px;height:26px}
- .cardTitle strong,.cardTitle .english{font-size:.79rem}
 }
