@@ -2,7 +2,7 @@ import {db} from './staff-server';
 import {calculateDocument,verifiedNetSQL} from './finance-policy';
 import {motherJobs} from './mother-workflow';
 import {jobMetadata} from './laboratory-center-policy';
-import {storedResearcherOrderReport} from './researcher-order-report';
+import {storedResearcherOrderReport,storedRequestedLaboratoryServices} from './researcher-order-report';
 
 export const resultCategories={
  raw:'داده‌های خام',images:'تصاویر و میکروگراف‌ها',spreadsheet:'Excel / CSV',graphpad:'GraphPad Prism',
@@ -137,7 +137,7 @@ export async function readResearcherCases(accountId:string){
    const intake=row.intake_assignee?await db().prepare('SELECT name FROM staff_members WHERE email=?').bind(row.intake_assignee).first<{name:string}>():null;
    item={id:row.id,title:row.title,name:row.client_name,email:row.email,phone:row.phone,created:row.created_at,
     reference:row.case_code||row.tracking_code||row.id,description:row.source_body,state:row.request_state,
-    orderReport:storedResearcherOrderReport(row.order_data),intakeAssignee:intake?.name||'',projects:[]};
+    orderReport:storedResearcherOrderReport(row.order_data),requestedServices:storedRequestedLaboratoryServices(row.order_data),intakeAssignee:intake?.name||'',projects:[]};
   }
   const m=visibleCase(row.details),key=row.id+':'+row.project_id;
   if(m&&!seen.has(key)){
