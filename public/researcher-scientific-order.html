@@ -44,6 +44,16 @@ body.order-embedded:has(.sn-first) > :is(.order-top,.notice){display:none}
 .synapse-order-root .sn-first .sn-btn{min-height:40px;padding:5px 15px}
 .synapse-order-root .sn-first .sn-actions [disabled]{visibility:hidden}
 .synapse-order-root .sn-first .sn-caption{margin:7px 0 0}
+.synapse-order-root .sn-animal-counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px 12px}
+.synapse-order-root .sn-animal .sn-note{margin:4px 0}
+.synapse-order-root .sn-animal-counts + .sn-field{margin-block:6px}
+.synapse-order-root .sn-inline-choices{min-width:0;margin:6px 0;padding:2px 6px;border:1px solid #c5ddeb;border-radius:8px}
+.synapse-order-root .sn-inline-choices legend{padding-inline:4px;font-size:13px;font-weight:700}
+.synapse-order-root .sn-inline-choices > div{display:flex;align-items:center;gap:8px;overflow-x:auto}
+.synapse-order-root .sn-inline-choices .sn-opt{flex:none;white-space:nowrap;min-height:34px;border:0;background:transparent}
+.synapse-order-root .sn-inline-choices .sn-opt:has(input:checked){background:#e6f4ff}
+.synapse-order-root .sn-reference{margin-top:5px}
+@media(max-width:640px){.synapse-order-root .sn-animal-counts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:780px){.synapse-order-root .sn-first .sn-opts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){.synapse-order-root .sn-first .sn-opts{grid-template-columns:1fr}}
 @media(max-width:620px){.synapse-order-root .sn-grid,.synapse-order-root .sn-grid3,.synapse-order-root .sn-opts{grid-template-columns:1fr}.synapse-order-root .sn-brand{font-size:21px}.synapse-order-root .sn-shell{padding:14px}.synapse-order-root h2{font-size:18px}}
@@ -70,7 +80,7 @@ const types=[['tissue','بافت'],['serum','سرم'],['plasma','پلاسما'],
 const units=[['frozen','فریز‌شده'],['fresh','تازه'],['fixed','فیکس‌شده'],['processed','فرآوری / استخراج‌شده'],['review','نیازمند بررسی']];
 const S={
  client:{name:'',phone:'',email:'',role:'پژوهشگر',roleOther:'',org:'',title:'',description:''},kind:'lab',
- animal:{species:'rat',otherSpecies:'',strain:'Wistar',otherStrain:'',sex:'review',age:'',weight:'',groupCount:'',perGroup:'',groupDetails:'',diseaseCat:'neuro',disease:'آلزایمر',otherDisease:'',induction:'review',otherInduction:'',protocol:'',material:'',dose:'',route:'review',otherRoute:'',duration:'',observations:'',behaviors:[],behaviorOther:'',samplingDetails:''},
+ animal:{species:'rat',otherSpecies:'',strain:'Wistar',otherStrain:'',sex:'review',age:'',weight:'',groupCount:'',perGroup:'',groupDetails:'',diseaseCat:'neuro',disease:'آلزایمر',otherDisease:'',induction:'review',inductionMethods:['review'],otherInduction:'',protocol:'',material:'',dose:'',route:'review',otherRoute:'',duration:'',observations:'',behaviors:[],behaviorOther:'',samplingDetails:''},
  services:[],samples:[],sampleDraft:{type:'tissue',name:'',count:'',origin:'rat',storage:'frozen',storageNote:'',notes:''},
  hist:{jobs:[],draft:{sample:'',qty:'',preps:[],orientation:'review',otherOrientation:'',thickness:'',sections:'',slides:'',surface:'review',stains:[],otherStain:'',ihc:false,tunel:false,detection:'review',ifCount:'single',markers:'',markerSource:'review',imaging:[],analysis:[],notes:''}},
  mol:{paths:[],sub:{pcr:{methods:[],sample:'',qty:'',targets:[],draft:'',reference:'',supplier:'review',replicates:'',notes:''},wb:{methods:[],sample:'',qty:'',targets:[],draft:'',reference:'',supplier:'review',replicates:'',notes:''},elisa:{methods:[],sample:'',qty:'',targets:[],draft:'',reference:'',supplier:'review',replicates:'',notes:''},protein:{methods:[],sample:'',qty:'',targets:[],draft:'',reference:'',supplier:'review',replicates:'',notes:''}}},
@@ -81,10 +91,10 @@ const S={
  analysis:{mode:'standard',custom:'',outputs:['گزارش نتایج','داده‌های خام','نمودارهای استاندارد'],notes:'',deadline:'review'},consent:false
 };
 let pos=0, sending=false, receipt='',error='';
-const paths={client:'مشخصات کارفرما و خدمات آزمایشگاهی',animal:'مشخصات حیوان و گروه‌ها',disease:'مدل بیماری',intervention:'دارو و مداخله',behavior:'آزمون‌های رفتاری',samples:'نمونه‌های موردنیاز آزمون‌های انتخاب‌شده','hist.main':'بافت‌شناسی: نمونه و برش','hist.stain':'بافت‌شناسی: رنگ‌آمیزی','hist.ihc':'بافت‌شناسی: IHC / IF / TUNEL','hist.imaging':'بافت‌شناسی: تصویربرداری و آنالیز','hist.confirm':'بافت‌شناسی: ثبت چند بافت', 'mol.pick':'مولکولی: انتخاب خدمات','mol.pcr':'مولکولی: PCR','mol.wb':'مولکولی: Western Blot','mol.elisa':'مولکولی: ELISA','mol.protein':'مولکولی: سایر پروتئینی','cell.main':'سلولی: مشخصات سلول','cell.pick':'سلولی: انتخاب آزمون','cell.treatment':'سلولی: ماده و مداخله','cell.groups':'سلولی: گروه‌ها و کنترل‌ها','cell.dose':'سلولی: دوز و زمان','cell.detail':'سلولی: جزئیات آزمون‌ها','cell.analysis':'سلولی: آنالیز و خروجی','cell.confirm':'سلولی: خلاصه', 'bio.groups':'بیوشیمی: گروه‌های آزمایش','bio.pick1':'بیوشیمی: استرس اکسیداتیو و آنتی‌اکسیدانی + ELISA','bio.pick2':'بیوشیمی: عملکرد کبد، کلیه و سایر گروه‌های منتخب','bio.alloc':'بیوشیمی: نمونه، روش و تعداد برای گروه‌های آزمون','bio.analysis':'بیوشیمی: آنالیز','bio.confirm':'بیوشیمی: خلاصه','micro.pick':'میکروب‌شناسی: انتخاب آزمون','micro.detail':'میکروب‌شناسی: جزئیات و نمونه','misc.detail':'سایر خدمات: شرح درخواست',review:'خلاصه سفارش و ثبت'};
+const paths={client:'مشخصات کارفرما و خدمات آزمایشگاهی',animal:'مشخصات حیوان، گروه‌ها و مدل بیماری',intervention:'دارو و مداخله',behavior:'آزمون‌های رفتاری',samples:'نمونه‌های موردنیاز آزمون‌های انتخاب‌شده','hist.main':'بافت‌شناسی: نمونه و برش','hist.stain':'بافت‌شناسی: رنگ‌آمیزی','hist.ihc':'بافت‌شناسی: IHC / IF / TUNEL','hist.imaging':'بافت‌شناسی: تصویربرداری و آنالیز','hist.confirm':'بافت‌شناسی: ثبت چند بافت', 'mol.pick':'مولکولی: انتخاب خدمات','mol.pcr':'مولکولی: PCR','mol.wb':'مولکولی: Western Blot','mol.elisa':'مولکولی: ELISA','mol.protein':'مولکولی: سایر پروتئینی','cell.main':'سلولی: مشخصات سلول','cell.pick':'سلولی: انتخاب آزمون','cell.treatment':'سلولی: ماده و مداخله','cell.groups':'سلولی: گروه‌ها و کنترل‌ها','cell.dose':'سلولی: دوز و زمان','cell.detail':'سلولی: جزئیات آزمون‌ها','cell.analysis':'سلولی: آنالیز و خروجی','cell.confirm':'سلولی: خلاصه', 'bio.groups':'بیوشیمی: گروه‌های آزمایش','bio.pick1':'بیوشیمی: استرس اکسیداتیو و آنتی‌اکسیدانی + ELISA','bio.pick2':'بیوشیمی: عملکرد کبد، کلیه و سایر گروه‌های منتخب','bio.alloc':'بیوشیمی: نمونه، روش و تعداد برای گروه‌های آزمون','bio.analysis':'بیوشیمی: آنالیز','bio.confirm':'بیوشیمی: خلاصه','micro.pick':'میکروب‌شناسی: انتخاب آزمون','micro.detail':'میکروب‌شناسی: جزئیات و نمونه','misc.detail':'سایر خدمات: شرح درخواست',review:'خلاصه سفارش و ثبت'};
 function stages(){
  let out=['client'];
- if(S.kind==='animal')out.push('animal','disease','intervention','behavior');
+ if(S.kind==='animal')out.push('animal','intervention','behavior');
  // ترتیب قطعی حوزه‌ها: بافت، مولکولی، سلولی، بیوشیمی، میکروب و سایر.
  // برای حوزه‌های پیش از بیوشیمی، نمونه‌ها پیش از تخصیص آن حوزه تعریف می‌شوند.
  if(S.services.some(x=>['hist','mol','cell'].includes(x)))out.push('samples');
@@ -135,8 +145,55 @@ function renderClient(){
   </div>
  </div>`;
 }
-function renderAnimal(step){let a='animal';if(step==='animal')return `<div class="sn-grid">${select('گونه حیوان',a+'.species',[['rat','رت'],['mouse','موش'],['rabbit','خرگوش'],['other','سایر']])}${S.animal.species==='other'?field('نام گونه دیگر',a+'.otherSpecies'):''}${select('نژاد یا سویه',a+'.strain',arrOpts(list.strains[S.animal.species]))}${S.animal.strain==='سایر'?field('نام نژاد یا سویه دیگر',a+'.otherStrain'):''}</div>${options('جنس حیوان',a+'.sex',[['male','نر'],['female','ماده'],['both','هر دو جنس'],['review','تعیین توسط تیم علمی']],'one')}<div class="sn-grid">${field('سن پیشنهادی',a+'.age','مثلاً ۸ هفته')}${field('وزن پیشنهادی',a+'.weight','مثلاً ۲۰۰ گرم')}${field('تعداد گروه‌ها',a+'.groupCount','','number')}${field('حیوان در هر گروه',a+'.perGroup','','number')}</div>${textarea('شرح گروه‌های آزمایشی و کنترل',a+'.groupDetails','مثلاً کنترل، شم و سه گروه درمانی')}<p class="sn-note">تعداد گروه و حیوان باید توسط تیم علمی و اخلاق پژوهش بررسی شود.</p>`;
-if(step==='disease')return `${select('حوزه مدل بیماری',a+'.diseaseCat',[['neuro','سیستم عصبی'],['cancer','سرطان'],['metabolic','بیماری‌های متابولیک و مزمن'],['reproductive','تولیدمثل'],['other','سایر']])}${select('مدل بیماری',a+'.disease',arrOpts(list.disease[S.animal.diseaseCat]))}${S.animal.disease==='سایر'?field('نام دقیق بیماری / مدل دیگر',a+'.otherDisease'):''}${options('روش القای مدل',a+'.induction',[['review','تعیین توسط تیم علمی'],['chemical','دارویی / شیمیایی'],['surgical','جراحی / آسیب'],['genetic','ژنتیکی'],['other','سایر']],'one')}${S.animal.induction==='other'?field('توضیح روش دیگر',a+'.otherInduction'):''}${textarea('مرجع علمی و مشخصات مدل',a+'.protocol','مقاله مرجع یا توضیح اختصاصی')}`;
+const animalSexes=[['male','نر'],['female','ماده'],['both','هر دو جنس'],['review','تعیین توسط تیم علمی']];
+const inductionOptions=[['review','تعیین توسط تیم علمی'],['chemical','دارویی / شیمیایی'],['surgical','جراحی / آسیب'],['genetic','ژنتیکی'],['other','سایر']];
+let referenceFile=null, referenceUploadKey='', referenceUploaded=false, referenceError='';
+
+function animalChoices(title,attribute,choices,selected){
+ return `<fieldset class="sn-inline-choices"><legend>${esc(title)}</legend>
+  <div>${choices.map(([id,label])=>`<label class="sn-opt"><input type="checkbox" ${attribute} value="${id}" ${selected.includes(id)?'checked':''}>${esc(label)}</label>`).join('')}</div>
+ </fieldset>`;
+}
+function requiredCount(label,path,min){
+ return `<label class="sn-field">${esc(label)}<input type="number" step="1" min="${min}" required data-field="${esc(path)}" value="${esc(refPath(path))}"></label>`;
+}
+function renderAnimal(step){
+ const a='animal',animal=S.animal;
+ if(step==='animal')return `<div class="sn-grid">
+  ${select('گونه حیوان',a+'.species',[['rat','رت'],['mouse','موش'],['rabbit','خرگوش'],['other','سایر']])}
+  ${select('نژاد یا سویه',a+'.strain',arrOpts(list.strains[animal.species]))}
+  ${animal.species==='other'?field('نام گونه دیگر',a+'.otherSpecies'):''}
+  ${animal.strain==='سایر'?field('نام نژاد یا سویه دیگر',a+'.otherStrain'):''}
+ </div>
+ ${animalChoices('جنسیت حیوان','data-animal-sex',animalSexes,[animal.sex])}
+ <div class="sn-animal-counts">
+  ${field('سن پیشنهادی (اختیاری)',a+'.age','مثلاً ۸ هفته')}
+  ${field('وزن پیشنهادی (اختیاری)',a+'.weight','مثلاً ۲۰۰ گرم')}
+  ${requiredCount('تعداد گروه‌ها *',a+'.groupCount',1)}
+  ${requiredCount('حیوان در هر گروه * (حداقل ۳)',a+'.perGroup',3)}
+ </div>
+ ${textarea('نام گروه‌های مورد مطالعه',a+'.groupDetails','مثلاً کنترل، شم و گروه‌های درمانی')}
+ <p class="sn-note">تعداد گروه و حیوان باید توسط تیم علمی و اخلاق پژوهش بررسی شود.</p>
+ <section class="sn-card" aria-labelledby="sn-disease-title">
+  <h3 id="sn-disease-title">مدل بیماری</h3>
+  <div class="sn-grid">
+   ${select('حوزه مدل بیماری',a+'.diseaseCat',[['neuro','سیستم عصبی'],['cancer','سرطان'],['metabolic','بیماری‌های متابولیک و مزمن'],['reproductive','تولیدمثل'],['other','سایر']])}
+   ${animal.diseaseCat==='other'
+    ? field('سایر — نام مدل بیماری',a+'.otherDisease')
+    : select('مدل بیماری',a+'.disease',arrOpts(list.disease[animal.diseaseCat]))}
+   ${animal.diseaseCat!=='other'&&animal.disease==='سایر'?field('سایر — نام مدل بیماری',a+'.otherDisease'):''}
+  </div>
+  ${animalChoices('روش القای مدل','data-model-induction',inductionOptions,animal.inductionMethods)}
+  ${animal.inductionMethods.includes('other')?field('توضیح روش دیگر',a+'.otherInduction'):''}
+  <div class="sn-grid sn-reference">
+   ${textarea('مرجع علمی و مشخصات مدل (اختیاری)',a+'.protocol','عنوان یا شناسه مقاله، یا توضیح کوتاه درباره مدل پیشنهادی')}
+   <div><label class="sn-field">پیوست مقاله (اختیاری)<input type="file" data-reference-file accept=".pdf,.doc,.docx"></label>
+    <p class="sn-caption">PDF، DOC یا DOCX تا ۸ مگابایت.</p>
+    ${referenceFile?`<p class="sn-caption"><bdi>${esc(referenceFile.name)}</bdi> <button type="button" class="sn-btn sn-secondary" data-act="removeReference">حذف پیوست</button></p>`:''}
+   </div>
+  </div>
+  <p class="sn-note">اگر مقاله یا مشخصات مدلی را دارید، آن را وارد کنید تا تیم علمی بتواند مدلی نزدیک‌تر به فرضیهٔ پژوهش شما پیشنهاد دهد.</p>
+ </section>`;
 if(step==='intervention')return `${textarea('نام دارو، ماده یا نوع مداخله',a+'.material','دارو، نانوذره، نور، ورزش و...')}${field('دوز یا میزان مداخله پیشنهادی',a+'.dose')}${select('مسیر تجویز',a+'.route',[['review','تعیین توسط تیم علمی'],...arrOpts(['خوراکی / گاواژ','موضعی','زیرجلدی SC','داخل صفاقی IP','عضلانی IM','وریدی IV','داخل مغزی / استریوتاکسیک','داخل بینی','بدون تیمار','سایر'])])}${S.animal.route==='سایر'?field('روش تجویز دیگر',a+'.otherRoute'):''}${textarea('زمان‌بندی درمان، مدت مطالعه و وزن‌گیری',a+'.duration')}${textarea('پایش بالینی، زمان ارزیابی یا توضیحات',a+'.observations')}`;
 if(step==='behavior')return `${cards(list.behavior,a+'.behaviors')}${textarea('آزمون رفتاری دیگر / تعداد جلسات و زمان‌ها',a+'.behaviorOther','در صورت وجود آزمون دیگر اینجا بنویسید')}`;
 return '';
@@ -201,28 +258,60 @@ if(step==='micro.pick')return `<p class="sn-note">ابتدا هدف درخواس
 return `${sampleAllocation('micro')}${select('نوع / وضعیت نمونه مرتبط','micro.sampleType',[['review','با بررسی پژوهشکده مشخص شود'],['clinical','نمونه زیستی / بالینی'],['environment','نمونه محیطی'],['product','فرآورده / ماده'],['culture','کشت / ایزوله آماده'],['other','سایر']])}${m.sampleType==='other'?field('نوع نمونه دیگر','micro.otherSample'):''}${field('میکروارگانیسم یا هدف موردنظر (در صورت اطلاع)','micro.organism','نام باکتری، قارچ یا هدف شناسایی')}${select('روش سنجش','micro.method',[['review','پیشنهاد پژوهشکده'],['custom','روش اختصاصی در توضیحات']])}${select('تأمین کیت و مواد اختصاصی','micro.supplier',[['review','نیازمند بررسی'],['center','پژوهشکده'],['client','کارفرما']])}${textarea('جزئیات آزمایش، روش مرجع، نوع خروجی و شرایط نمونه','micro.notes','در صورت نیاز نام استاندارد، مقاله یا نیاز به داده خام را بنویسید')}`;
 }
 function renderMisc(){return `<p class="sn-note">اگر خدمت موردنظر در سایر بخش‌ها نیست، عنوان و هدف را توضیح دهید. پذیرش و هزینه بعد از بررسی کارشناسی مشخص می‌شود.</p>${field('عنوان خدمت یا تست موردنظر *','misc.title','مثلاً آنالیز یا آزمون تخصصی')}${textarea('شرح دقیق درخواست *','misc.description','نمونه، هدف مطالعه، روش پیشنهادی و نیاز اصلی')}${sampleAllocation('misc')}${textarea('نتیجه و خروجی موردانتظار','misc.expected','داده‌های خام، تصویر، جدول، گزارش یا تحلیل')}${field('استاندارد / مقاله / نام روش (اختیاری)','misc.reference')}${textarea('توضیحات تکمیلی','misc.notes')}`;}
-function validStep(s){if(s==='client'&&(!S.client.name.trim()||!S.client.phone.trim()||!S.client.email.trim()))return 'نام، شماره تماس و ایمیل را وارد کنید.';if(s==='animal'&&S.animal.species==='other'&&!S.animal.otherSpecies.trim())return 'نام گونه دیگر را وارد کنید.';if(s==='disease'&&S.animal.disease==='سایر'&&!S.animal.otherDisease.trim())return 'نام بیماری دیگر را وارد کنید.';if(s==='samples'&&S.samples.length===0&&S.kind==='lab')return 'برای خدمات آزمایشگاهی مستقل دست‌کم یک نمونه تعریف کنید.';if(s==='bio.alloc'&&S.samples.length===0)return 'برای آزمون‌های بیوشیمیایی دست‌کم یک نمونه در همین صفحه اضافه کنید.';if(s==='client'&&S.kind==='lab'&&S.services.length===0)return 'یک حوزه خدمات آزمایشگاهی انتخاب کنید.';if(s==='hist.confirm'&&S.hist.jobs.length===0)return 'حداقل یک سفارش بافت‌شناسی ثبت کنید.';if(s==='micro.pick'&&!S.micro.tests.length&&!S.micro.otherTest.trim())return 'حداقل یک آزمون میکروبی یا نام آزمون اختصاصی را وارد کنید.';if(s==='misc.detail'&&(!S.misc.title.trim()||!S.misc.description.trim()))return 'عنوان و شرح درخواست سایر خدمات را کامل کنید.';return ''}
+function validateAnimal(){
+ const animal=S.animal;
+ if(animal.species==='other'&&!animal.otherSpecies.trim())return 'نام گونه دیگر را وارد کنید.';
+ if(!/^[0-9]+$/.test(animal.groupCount)||!Number.isSafeInteger(Number(animal.groupCount))||Number(animal.groupCount)<1)return 'تعداد گروه‌ها را به‌صورت عدد صحیح و حداقل ۱ وارد کنید.';
+ if(!/^[0-9]+$/.test(animal.perGroup)||!Number.isSafeInteger(Number(animal.perGroup))||Number(animal.perGroup)<3)return 'تعداد حیوان در هر گروه باید عدد صحیح و حداقل ۳ باشد.';
+ if(animal.disease==='سایر'&&!animal.otherDisease.trim())return 'نام دیگر مدل بیماری را وارد کنید.';
+ return '';
+}
+function validStep(s){if(s==='animal')return validateAnimal();if(s==='client'&&(!S.client.name.trim()||!S.client.phone.trim()||!S.client.email.trim()))return 'نام، شماره تماس و ایمیل را وارد کنید.';if(s==='samples'&&S.samples.length===0&&S.kind==='lab')return 'برای خدمات آزمایشگاهی مستقل دست‌کم یک نمونه تعریف کنید.';if(s==='bio.alloc'&&S.samples.length===0)return 'برای آزمون‌های بیوشیمیایی دست‌کم یک نمونه در همین صفحه اضافه کنید.';if(s==='client'&&S.kind==='lab'&&S.services.length===0)return 'یک حوزه خدمات آزمایشگاهی انتخاب کنید.';if(s==='hist.confirm'&&S.hist.jobs.length===0)return 'حداقل یک سفارش بافت‌شناسی ثبت کنید.';if(s==='micro.pick'&&!S.micro.tests.length&&!S.micro.otherTest.trim())return 'حداقل یک آزمون میکروبی یا نام آزمون اختصاصی را وارد کنید.';if(s==='misc.detail'&&(!S.misc.title.trim()||!S.misc.description.trim()))return 'عنوان و شرح درخواست سایر خدمات را کامل کنید.';return ''}
 function review(){const services=['animal','consult',...S.services].filter(x=>x===S.kind||S.services.includes(x));return `<div class="sn-card sn-soft"><h3>خلاصه نهایی سفارش</h3><table><tr><th>کارفرما</th><td>${esc(S.client.name)}</td></tr><tr><th>تماس</th><td>${esc(S.client.phone)}</td></tr><tr><th>نوع درخواست</th><td>${esc(S.kind==='animal'?'مطالعه حیوانی کامل':S.kind==='consult'?'مشاوره و طراحی':'خدمات آزمایشگاهی مستقل')}</td></tr><tr><th>گروه‌های نمونه ثبت‌شده</th><td>${S.samples.length} نوع/مجموعه (نه تعداد آزمون)</td></tr><tr><th>خدمات تکمیلی</th><td>${esc(S.services.join('، ')||'ندارد')}</td></tr><tr><th>بافت‌شناسی</th><td>${S.hist.jobs.length} سفارش</td></tr><tr><th>مولکولی</th><td>${S.mol.paths.length} مسیر</td></tr><tr><th>سلولی</th><td>${S.cell.tests.length} تست</td></tr><tr><th>بیوشیمی</th><td>${uniq(S.bio.tests).length + S.bio.elisaTargets.length} آزمون/مارکر</td></tr><tr><th>میکروب‌شناسی</th><td>${S.services.includes('micro')?S.micro.tests.length+(S.micro.otherTest.trim()?1:0):0} تست</td></tr><tr><th>سایر خدمات</th><td>${S.services.includes('misc')?esc(S.misc.title||'درخواست آزاد'):'ندارد'}</td></tr></table></div>${`<div class="sn-card"><h3>جزئیات آزمون‌های انتخاب‌شده و نمونه‌ها</h3>${S.services.includes('bio')?Object.entries(S.bio.groupInfo).map(([g,x])=>{const t=uniq(S.bio.tests).filter(v=>(S.bio.categories.find(k=>(list.biochemical[k]||[]).includes(v))||'آزمون‌های اختصاصی')===g);return `<div class="sn-listrow"><div><b>${esc(g)}</b><div class="sn-caption">${esc(t.join('، ')||'مارکرهای ELISA')}</div><div class="sn-caption">نمونه: ${esc(S.samples.find(s=>s.id===x.sample)?.name||S.samples.find(s=>s.id===x.sample)?.type||'نیازمند تعیین')} · تعداد در هر آزمون: ${esc(x.qty||'تعیین نشده')} · روش: ${esc(x.method||'review')}</div></div></div>`;}).join(''):''}<h4>جزئیات هر آزمون بیوشیمیایی</h4>${uniq(S.bio.tests).map(t=>{const g=S.bio.categories.find(k=>(list.biochemical[k]||[]).includes(t))||'آزمون‌های اختصاصی';const defaults=S.bio.groupInfo[g]||{};const o=S.bio.overrides[t]?{...defaults,...S.bio.testInfo[t]}:defaults;const name=S.samples.find(s=>s.id===o.sample);return `<div class="sn-listrow"><div><b>${esc(t)}</b><div class="sn-caption">گروه: ${esc(g)} | نمونه: ${esc(name?.name||name?.type||'تعیین نشده')} | تعداد برای این آزمون: ${esc(o.qty||'تعیین نشده')} | روش: ${esc(o.method||'تعیین نشده')} | تأمین کیت: ${esc(o.supplier||'تعیین نشده')}${S.bio.overrides[t]?' | تنظیم اختصاصی':''}</div></div></div>`;}).join('')}<h4>نمونه‌های ثبت‌شده</h4>${S.samples.map(s=>`<div class="sn-listrow">${esc(s.name||s.type)} — ${esc(s.count)} نمونه فیزیکی</div>`).join('')||'بدون نمونه'}</div>`}${options('نوع گزارش و آنالیز','analysis.mode',[['standard','استاندارد پژوهشکده'],['custom','اختصاصی طبق درخواست'],['consult','مشاوره قبل از اجرا']],'one')}${S.analysis.mode==='custom'?textarea('جزئیات خروجی اختصاصی','analysis.custom','نوع نمودار، روش آماری، مقاله مرجع'):''}${options('اقلام خروجی', 'analysis.outputs',arrOpts(['گزارش نتایج','داده‌های خام','نمودارهای استاندارد','آنالیز Prism','تصاویر خام','گزارش هیستوپاتولوژی','فایل FCS فلوسایتومتری','فایل قابل ویرایش','گزارش روش اجرا']))}${select('زمان تحویل موردنظر','analysis.deadline',[['review','پس از بررسی مشخص شود'],['standard','عادی'],['urgent','فوری؛ در صورت امکان']])}${textarea('توضیحات نهایی کارفرما','analysis.notes')}${options('رضایت به ثبت اطلاعات','consent',[['true','با ثبت و استفاده از اطلاعات برای پیگیری این درخواست موافقم.']],'one')}`;}
-function show(){if(receipt){root.innerHTML=`<div class="sn-shell"><div class="sn-success"><h2>درخواست ثبت شد</h2><p>شماره پیگیری: <strong>${esc(receipt)}</strong></p><p>پژوهشکده پس از بررسی علمی و امکان‌سنجی برای اعلام هزینه و زمان اجرا تماس می‌گیرد.</p><button class="sn-btn sn-secondary" data-act="print">چاپ / ذخیره رسید</button></div></div>`;return;}
+function show(){if(receipt){root.innerHTML=`<div class="sn-shell"><div class="sn-success"><h2>درخواست ثبت شد</h2><p>شماره پیگیری: <strong>${esc(receipt)}</strong></p>${referenceUploaded?'<p>مقاله به درخواست پیوست شد.</p>':''}${referenceError?`<p class="sn-error" role="alert">سفارش ثبت شد، اما مقاله پیوست نشد. ${esc(referenceError)}</p><button type="button" class="sn-btn sn-secondary" data-act="retryReference" ${sending?'disabled':''}>تلاش دوباره برای پیوست مقاله</button>`:''}<p>پژوهشکده پس از بررسی علمی و امکان‌سنجی برای اعلام هزینه و زمان اجرا تماس می‌گیرد.</p><button class="sn-btn sn-secondary" data-act="print">چاپ / ذخیره رسید</button></div></div>`;return;}
 let st=stages(),s=st[Math.min(pos,st.length-1)];pos=Math.min(pos,st.length-1);let body='';
 if(s==='client')body=renderClient();
-else if(['animal','disease','intervention','behavior'].includes(s))body=renderAnimal(s);
+else if(['animal','intervention','behavior'].includes(s))body=renderAnimal(s);
 else if(s==='samples')body=`${S.kind==='animal'?textarea('جزئیات برداشت، کشتار، آماده‌سازی یا زمان نمونه‌برداری','animal.samplingDetails'):''}${samplesView()}${sampleDraft()}`;
 else if(s.startsWith('hist.'))body=renderHist(s);else if(s.startsWith('mol.'))body=renderMol(s);else if(s.startsWith('cell.'))body=renderCell(s);else if(s.startsWith('bio.'))body=renderBio(s);else if(s.startsWith('micro.'))body=renderMicro(s);else if(s==='misc.detail')body=renderMisc();else if(s==='review')body=review();
 const total=st.length,ind=pos+1;
 const navigation=`<div class="sn-nav"><div class="sn-small">مرحله ${ind} از ${total}</div><select aria-label="رفتن به بخش دیگر" data-jump>${st.map((p,i)=>`<option value="${i}" ${i===pos?'selected':''}>${esc(paths[p])}</option>`).join('')}</select></div>`;
-const heading=s==='client'
+const compact=s==='client'||s==='animal';
+const heading=compact
  ? `<div class="sn-first-head"><h2>${esc(paths[s])}</h2>${navigation}</div>`
  : `<div class="sn-head"><div><div class="sn-brand">SYNAPSE</div><div class="sn-small">Integrated Research Services Request</div></div>${navigation}</div><div class="sn-progress"><div class="sn-bar" style="width:${Math.round(ind/total*100)}%"></div></div><h2>${esc(paths[s])}</h2>`;
-root.innerHTML=`<div class="sn-shell${s==='client'?' sn-first':''}">${heading}${body}${error?`<div class="sn-error" role="alert">${esc(error)}</div>`:''}<div class="sn-actions"><button type="button" class="sn-btn sn-secondary" data-act="prev" ${pos===0?'disabled':''}>مرحله قبل</button><button type="button" class="sn-btn" data-act="${s==='review'?'submit':'next'}" ${sending?'disabled':''}>${s==='review'?(sending?'در حال ثبت...':'ثبت و ارسال درخواست'):'ادامه ←'}</button></div><p class="sn-caption">این فرم درخواست اولیه پژوهشی است. پذیرش علمی، حجم نمونه، پروتکل، هزینه و زمان پس از بررسی توسط پژوهشکده تأیید می‌شود.</p>${s==='client'&&embedded?`<p class="sn-caption">${esc(orderNotice)}</p>`:''}</div>`;
+root.innerHTML=`<div class="sn-shell${compact?' sn-first':''}${s==='animal'?' sn-animal':''}">${heading}${body}${error?`<div class="sn-error" role="alert">${esc(error)}</div>`:''}<div class="sn-actions"><button type="button" class="sn-btn sn-secondary" data-act="prev" ${pos===0?'disabled':''}>مرحله قبل</button><button type="button" class="sn-btn" data-act="${s==='review'?'submit':'next'}" ${sending?'disabled':''}>${s==='review'?(sending?'در حال ثبت...':'ثبت و ارسال درخواست'):'ادامه ←'}</button></div><p class="sn-caption">این فرم درخواست اولیه پژوهشی است. پذیرش علمی، حجم نمونه، پروتکل، هزینه و زمان پس از بررسی توسط پژوهشکده تأیید می‌شود.</p>${compact&&embedded?`<p class="sn-caption">${esc(orderNotice)}</p>`:''}</div>`;
 }
 function scrub(){let copy=JSON.parse(JSON.stringify(S));delete copy.sampleDraft;delete copy.hist.draft;for(const m of Object.values(copy.mol.sub))delete m.draft;delete copy.bio.extraDraft;delete copy.bio.elisaDraft;return copy;}
-function checkAll(){if(!S.client.name.trim()||!S.client.phone.trim()||!S.client.email.trim())return 'مشخصات کارفرما کامل نیست.';if(!S.consent)return 'تأیید ثبت اطلاعات الزامی است.';if(S.kind==='lab'&&!S.services.length)return 'خدمات آزمایشگاهی را انتخاب کنید.';if(S.services.includes('hist')&&!S.hist.jobs.length)return 'سفارش بافت‌شناسی ثبت نشده است.';if(S.services.includes('mol')&&!S.mol.paths.length)return 'یک روش مولکولی انتخاب کنید.';if(S.services.includes('cell')&&!S.cell.tests.length&&!S.cell.otherTest.trim())return 'هیچ آزمون سلولی انتخاب نشده است.';if(S.services.includes('bio')&&!S.bio.tests.length&&!S.bio.elisaTargets.length)return 'هیچ آزمون بیوشیمیایی انتخاب نشده است.';if(S.services.includes('micro')&&!S.micro.tests.length&&!S.micro.otherTest.trim())return 'آزمون میکروب‌شناسی مشخص نشده است.';if(S.services.includes('misc')&&(!S.misc.title.trim()||!S.misc.description.trim()))return 'شرح سایر خدمات ناقص است.';return ''}
+function checkAll(){if(S.kind==='animal'){const animalError=validateAnimal();if(animalError){pos=stages().indexOf('animal');return animalError;}}if(!S.client.name.trim()||!S.client.phone.trim()||!S.client.email.trim())return 'مشخصات کارفرما کامل نیست.';if(!S.consent)return 'تأیید ثبت اطلاعات الزامی است.';if(S.kind==='lab'&&!S.services.length)return 'خدمات آزمایشگاهی را انتخاب کنید.';if(S.services.includes('hist')&&!S.hist.jobs.length)return 'سفارش بافت‌شناسی ثبت نشده است.';if(S.services.includes('mol')&&!S.mol.paths.length)return 'یک روش مولکولی انتخاب کنید.';if(S.services.includes('cell')&&!S.cell.tests.length&&!S.cell.otherTest.trim())return 'هیچ آزمون سلولی انتخاب نشده است.';if(S.services.includes('bio')&&!S.bio.tests.length&&!S.bio.elisaTargets.length)return 'هیچ آزمون بیوشیمیایی انتخاب نشده است.';if(S.services.includes('micro')&&!S.micro.tests.length&&!S.micro.otherTest.trim())return 'آزمون میکروب‌شناسی مشخص نشده است.';if(S.services.includes('misc')&&(!S.misc.title.trim()||!S.misc.description.trim()))return 'شرح سایر خدمات ناقص است.';return ''}
 root.addEventListener('input',e=>{const t=e.target;if(t.dataset.field){put(t.dataset.field,t.value);error='';}if(t.dataset.detail)S.cell.testDetails[t.dataset.detail]=t.value;if(t.dataset.bio){S.bio.testInfo[t.dataset.bio] ||= {};S.bio.testInfo[t.dataset.bio][t.dataset.biofield]=t.value;}if(t.dataset.bgroup){S.bio.groupInfo[t.dataset.bgroup] ||= {};S.bio.groupInfo[t.dataset.bgroup][t.dataset.bfield]=t.value;}});
-root.addEventListener('change',e=>{const t=e.target;if(t.hasAttribute('data-animal-study')){S.kind=t.checked?'animal':'lab';error='';show();root.querySelector('[data-animal-study]')?.focus();return;}if(t.dataset.boverride){S.bio.overrides[t.dataset.boverride]=t.checked;show();return;}if(t.dataset.choice){const path=t.dataset.choice,v=t.value,cur=refPath(path);if(Array.isArray(cur)){put(path,t.checked?uniq([...cur,v]):cur.filter(x=>x!==v))}else put(path,v==='true'?true:v);if(path==='micro.route'){S.micro.tests=[];}error='';show();if(path==='services')root.querySelector(`[data-choice="services"][value="${v}"]`)?.focus();return;}
+root.addEventListener('change',e=>{const t=e.target;
+if(t.hasAttribute('data-animal-sex')){
+ const before=S.animal.sex, option=t.value;
+ S.animal.sex=!t.checked?'review':(['male','female'].includes(option)&&['male','female'].includes(before)&&option!==before?'both':option);
+ error='';show();root.querySelector(`[data-animal-sex][value="${S.animal.sex}"]`)?.focus();return;
+}
+if(t.hasAttribute('data-model-induction')){
+ const selected=S.animal.inductionMethods.filter(id=>id!==t.value&&id!=='review');
+ if(t.checked&&t.value!=='review')selected.push(t.value);
+ S.animal.inductionMethods=t.checked&&t.value==='review'||!selected.length?['review']:selected;
+ S.animal.induction=S.animal.inductionMethods[0];
+ error='';show();root.querySelector(`[data-model-induction][value="${t.value}"]`)?.focus();return;
+}
+if(t.hasAttribute('data-reference-file')){
+ const file=t.files?.[0];
+ if(!file)return;
+ if(!/\.(pdf|docx?)$/i.test(file.name)||!file.size||file.size>8*1024*1024){
+  error='مقاله باید PDF، DOC یا DOCX و حداکثر ۸ مگابایت باشد.';
+ }else{referenceFile=file;referenceUploadKey=crypto.randomUUID();error='';}
+ show();return;
+}
+if(t.hasAttribute('data-animal-study')){S.kind=t.checked?'animal':'lab';error='';show();root.querySelector('[data-animal-study]')?.focus();return;}if(t.dataset.boverride){S.bio.overrides[t.dataset.boverride]=t.checked;show();return;}if(t.dataset.choice){const path=t.dataset.choice,v=t.value,cur=refPath(path);if(Array.isArray(cur)){put(path,t.checked?uniq([...cur,v]):cur.filter(x=>x!==v))}else put(path,v==='true'?true:v);if(path==='micro.route'){S.micro.tests=[];}error='';show();if(path==='services')root.querySelector(`[data-choice="services"][value="${v}"]`)?.focus();return;}
 if(t.dataset.select){put(t.dataset.select,t.value);if(t.dataset.select==='animal.species'){put('animal.strain',list.strains[t.value][0]);put('animal.otherStrain','');put('sampleDraft.origin',t.value);}if(t.dataset.select==='animal.diseaseCat'){put('animal.disease',list.disease[t.value][0]);put('animal.otherDisease','');}error='';show();return;}
 if(t.dataset.bio){S.bio.testInfo[t.dataset.bio] ||= {};S.bio.testInfo[t.dataset.bio][t.dataset.biofield]=t.value;}if(t.dataset.bgroup){S.bio.groupInfo[t.dataset.bgroup] ||= {};S.bio.groupInfo[t.dataset.bgroup][t.dataset.bfield]=t.value;}if(t.hasAttribute('data-jump')){pos=Number(t.value);error='';show();}});
 root.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;let a=b.dataset.act;const st=stages(),s=st[pos];
+if(a==='removeReference'){referenceFile=null;referenceUploadKey='';error='';show();return;}
+if(a==='retryReference'){await retryReference();return;}
 if(a==='prev'){pos=Math.max(0,pos-1);error='';show();return;}if(a==='next'){const v=validStep(s);if(v){error=v;show();return;}pos=Math.min(pos+1,stages().length-1);error='';show();return;}
 if(a==='addSample'){const d=S.sampleDraft;if(!Number(d.count)||Number(d.count)<=0){error='تعداد نمونه را وارد کنید.';show();return;}let id='S'+(S.samples.reduce((m,x)=>Math.max(m,Number(x.id.slice(1))||0),0)+1);S.samples.push({...d,id});S.sampleDraft={...d,name:'',count:'',storageNote:'',notes:''};error='';show();return;}
 if(a==='removeSample'){const id=b.dataset.id;S.samples=S.samples.filter(x=>x.id!==id);error='';show();return;}
@@ -242,6 +331,26 @@ S.hist.draft.advanced=[];S.cell.iccCount='Single IF';S.hist.draft.ifCount='Singl
 show();
 
 let requestKey=crypto.randomUUID(), lastRequest='';
+async function uploadReference(){
+ const form=new FormData();
+ form.append('file',referenceFile);
+ form.append('ticket_id',receipt);
+ form.append('upload_key',referenceUploadKey);
+ const response=await fetch('/api/ticket-support/public/files',{
+  method:'POST',headers:{'x-researcher-order':'1','x-support-tracking-code':receipt},
+  body:form,signal:AbortSignal.timeout(25000)
+ });
+ const data=await response.json();
+ if(!response.ok||!data.ok)throw Error(data.error||'ذخیرهٔ مقاله انجام نشد.');
+ referenceUploaded=true;
+}
+async function retryReference(){
+ if(!referenceFile||sending)return;
+ sending=true;show();
+ try{await uploadReference();referenceError='';}
+ catch(error){referenceError=error.message;}
+ finally{sending=false;show();}
+}
 async function persist(){
  if(sending)return;
  const title=S.client.title.trim()||S.client.description.slice(0,100)||'درخواست پژوهشی';
@@ -253,6 +362,10 @@ async function persist(){
   const result=await res.json();
   if(!res.ok||!result.project_id)throw Error(result.detail||'ذخیره انجام نشد.');
   receipt=result.project_id;
+  if(S.kind==='animal'&&referenceFile){
+   try{await uploadReference();}
+   catch(error){referenceError=error.message;}
+  }
   if(window.parent!==window)window.parent.postMessage("synapse:researcher-submitted",location.origin);
  }catch(e){error=e.message;}finally{sending=false;show();}
 }
