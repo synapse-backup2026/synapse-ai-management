@@ -1,0 +1,56 @@
+.section{
+ display:grid;
+ justify-items:center;
+ gap:clamp(18px,3vw,36px);
+ padding:clamp(32px,5vw,70px) clamp(12px,4vw,48px);
+ color:#143052;
+ background:linear-gradient(180deg,#edf4fa,#fff);
+ font-family:Vazirmatn,Tahoma,sans-serif;
+}
+
+.intro{max-width:780px;text-align:center}
+.intro h2{color:#093e8b;font-size:clamp(1.38rem,3vw,2.4rem);line-height:1.55;margin:0}
+.intro p{font-size:clamp(.94rem,1.35vw,1.06rem);line-height:1.9;margin:.75rem 0 0}
+.intro .lead{font-weight:750;color:#154e8d}
+.carousel{
+ width:min(100%,1080px);
+ min-width:0;
+ box-sizing:border-box;
+ display:grid;
+ align-content:end;
+ gap:clamp(12px,2vw,26px);
+ min-height:clamp(300px,37vw,450px);
+ padding:clamp(14px,4vw,46px);
+ border-radius:18px;
+ color:#fff;
+ background:#10294d linear-gradient(270deg,#091c37f5,#0b2248b3 59%,#07192f47);
+ background-image:linear-gradient(270deg,#091c37f7,#0b2248bb 59%,#07192f62),url('/home/academic-research.webp');
+ background-size:cover;
+ background-position:center;
+}
+.slides{display:grid;align-items:end;max-width:620px}
+.slides article{grid-area:1/1;visibility:hidden}
+.slides article.active{visibility:visible}
+.slides h3{margin:0 0 .45rem;color:inherit;font-size:clamp(1.3rem,3.8vw,2.65rem);line-height:1.45}
+.slides p{margin:0;line-height:1.8;font-size:clamp(.91rem,1.5vw,1.12rem)}
+.slides .methods{margin-top:.45rem;color:#cce9ff;font-size:.86rem}
+.controls,.dots{display:flex;align-items:center;gap:4px}
+.controls{flex-wrap:wrap}
+.controls button{display:grid;place-items:center;flex:none;width:38px;height:40px;padding:0;border:1px solid #ffffff80;border-radius:8px;color:#fff;background:#132d50;cursor:pointer}
+.controls .dots button{width:26px;height:40px;background:transparent;border:0}
+.dots button span{width:8px;height:8px;border-radius:12px;background:#fff}
+.dots [aria-current=true] span{width:18px;background:#ffd04b}
+.controls button:focus-visible,.cta:focus-visible{outline:2px solid #ffc52d;outline-offset:3px}
+.cta{display:inline-flex;align-items:center;justify-content:center;gap:.6rem;min-height:44px;padding:.3rem 1.35rem;border-radius:9px;color:#fff;background:#0b4aa0;text-decoration:none;font-weight:800}
+.cta:hover{background:#063b83}
+@media(max-width:600px){
+ .carousel{
+  border-radius:13px;
+  min-height:355px;
+  background-image:linear-gradient(0deg,#07192ff7 0%,#091e3bf0 48%,#11244528 100%),url('/home/academic-research.webp');
+  background-position:65% center;
+ }
+ .controls,.dots{gap:1px}
+ .controls button{width:34px}
+ .controls .dots button{width:19px}
+}
