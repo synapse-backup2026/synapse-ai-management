@@ -1,6 +1,7 @@
 import {db} from './staff-server';
 import {calculateDocument,verifiedNetSQL} from './finance-policy';
 import {motherJobs} from './mother-workflow';
+import {storedResearcherOrderReport} from './researcher-order-report';
 
 export const resultCategories={
  raw:'داده‌های خام',images:'تصاویر و میکروگراف‌ها',spreadsheet:'Excel / CSV',graphpad:'GraphPad Prism',
@@ -51,13 +52,17 @@ export async function resultResearcherAccount(projectId:string){
 async function links(accountId:string){
  return (await db().prepare(linksCTE+`
   SELECT DISTINCT o.id,o.title,o.client_name,o.email,o.phone,o.created_at,o.request_state,o.source_body,ro.code AS case_code,
-   l.project_id,p.title AS project_title,p.status AS project_status,w.details
+   l.project_id,p.title AS project_title,p.status AS project_status,w.details,
+   json_extract(o.source_labels,'$.scientific_order') AS order_data,
+   o.assignee AS intake_assignee,p.assignee AS project_assignee,p.created_by AS registered_by,
+   CAST(r.number+100000 AS TEXT) AS tracking_code
   FROM ops_items o LEFT JOIN linked l ON l.operation_id=o.id
    AND NOT EXISTS (
     SELECT 1 FROM linked x JOIN ops_items other ON other.id=x.operation_id
     WHERE x.project_id=l.project_id AND json_extract(other.source_labels,'$.researcher_account_id') IS NOT NULL
      AND json_extract(other.source_labels,'$.researcher_account_id')<>?
    )
+  LEFT JOIN researcher_ticket_receipts r ON r.ticket_id=o.id
   LEFT JOIN research_orders ro ON ro.id=json_extract(o.routing,'$.orderId')
   LEFT JOIN staff_records p ON p.id=l.project_id AND p.kind='project'
   LEFT JOIN staff_work_details w ON w.record_id=p.id
@@ -68,7 +73,7 @@ async function links(accountId:string){
    json_extract(w.details,'$.mother.customer.phone'),
    COALESCE(NULLIF(json_extract(w.details,'$.mother.registered_at'),''),p.updated_at),p.status,'',
    COALESCE(NULLIF(p.ref,''),json_extract(w.details,'$.mother.invoice_number')),
-   p.id,p.title,p.status,w.details
+   p.id,p.title,p.status,w.details,NULL,NULL,p.assignee,p.created_by,NULL
   FROM staff_records p JOIN staff_work_details w ON w.record_id=p.id
   ${reservedAccountJoin} AND a.id=?
    AND NOT EXISTS (
@@ -85,6 +90,8 @@ const visibleCase=(details:string|null)=>{
  const m=details?JSON.parse(details).mother:null;
  return m&&!m.archived?m:null;
 };
+const sharedInvoices=(m:any,accountId:string)=>(m?.documents||[]).filter((file:any)=>
+ file.kind==='invoice'&&file.researcher_shared===true&&file.researcher_account===accountId&&/\.pdf$/i.test(file.file_name||''));
 const sharedResults=(m:any,accountId:string)=>(m?.documents||[]).filter((file:any)=>file.kind==='result_attachment'&&file.researcher_shared===true&&file.researcher_account===accountId&&Object.hasOwn(resultCategories,file.section));
 
 async function billing(m:any){
@@ -100,24 +107,61 @@ async function billing(m:any){
  return {total,tax:amount.tax*10,paid,balance:Math.max(0,total-paid),number:doc.number,due,receipts};
 }
 
+const handoverStages={
+ intake:{group:'intake',label:'تحویل از محقق'},
+ send:{group:'lab',label:'ارسال از پذیرش'},
+ receive:{group:'lab',label:'دریافت در آزمایشگاه'},
+ return_send:{group:'return',label:'ارسال عودت از آزمایشگاه'},
+ return_receive:{group:'return',label:'دریافت عودت در پذیرش'},
+ return_to_researcher:{group:'researcher',label:'تحویل نهایی به محقق'},
+} as const;
+
+export async function readResearcherSampleRegistrations(accountId:string){
+ const rows=await db().prepare(`SELECT id,updated_at,sheet FROM researcher_sample_sheets
+  WHERE created_by=? AND deleted_at IS NULL ORDER BY updated_at DESC,id`)
+  .bind('researcher:'+accountId).all<{id:string;updated_at:string;sheet:string}>();
+ return rows.results.map(row=>{
+  const sheet=JSON.parse(row.sheet);
+  return {id:row.id,date:sheet.acceptanceSignedAt||row.updated_at,invoice:sheet.invoice||'',
+   samples:(sheet.samples||[]).map((sample:any)=>({name:sample.name||sample.code||'',count:sample.count||'',amount:sample.amount||''}))};
+ });
+}
+
 export async function readResearcherCases(accountId:string){
  const grouped=new Map<string,any>();
  const seen=new Set<string>();
  for(const row of await links(accountId)){
-  const item=grouped.get(row.id)||{id:row.id,title:row.title,name:row.client_name,email:row.email,phone:row.phone,created:row.created_at,reference:row.case_code||row.id,description:row.source_body,state:row.request_state,projects:[]};
+  let item=grouped.get(row.id);
+  if(!item){
+   const intake=row.intake_assignee?await db().prepare('SELECT name FROM staff_members WHERE email=?').bind(row.intake_assignee).first<{name:string}>():null;
+   item={id:row.id,title:row.title,name:row.client_name,email:row.email,phone:row.phone,created:row.created_at,
+    reference:row.case_code||row.tracking_code||row.id,description:row.source_body,state:row.request_state,
+    orderReport:storedResearcherOrderReport(row.order_data),intakeAssignee:intake?.name||'',projects:[]};
+  }
   const m=visibleCase(row.details),key=row.id+':'+row.project_id;
   if(m&&!seen.has(key)){
    seen.add(key);
    const [jobs,finance,staff]=await Promise.all([
     motherJobs(row.project_id),billing(m),
-    db().prepare('SELECT email,name FROM staff_members WHERE email IN (?,?)').bind(m.receptionist||'',m.responsibility_person||m.assignee||'').all<{email:string;name:string}>(),
+    db().prepare('SELECT email,name FROM staff_members WHERE email IN (?,?,?)')
+     .bind(m.receptionist||'',m.research_project?.responsibility_person||m.responsibility_person||row.project_assignee||'',row.registered_by||'')
+     .all<{email:string;name:string}>(),
    ]);
    const nameOf=(email:string)=>staff.results.find(member=>member.email===email)?.name||'';
+   const samples=(m.inventory||[]).filter((item:any)=>!(m.archived_entities||[]).some((entry:any)=>entry.kind==='item'&&entry.id===item.id))
+     .flatMap((item:any)=>(item.events||[]).flatMap((event:any)=>{
+      if(!Object.hasOwn(handoverStages,event.stage))return [];
+      const stage=handoverStages[event.stage as keyof typeof handoverStages];
+      return [{group:stage.group,kind:stage.label,at:event.at,from:event.from,to:event.to,condition:event.condition,
+       quantity:event.entered_quantity??event.quantity,unit:event.entered_unit||item.unit,name:item.name}];
+     })).sort((a:any,b:any)=>String(b.at||'').localeCompare(String(a.at||'')));
    item.projects.push({id:row.project_id,title:row.project_title,state:row.project_status,
     labs:[...new Set(jobs.map(j=>String(j.laboratory_name)))],
     services:jobs.flatMap(j=>(JSON.parse(j.notes).services||[]).map((service:any)=>({name:service.description,quantity:service.quantity,unit:service.unit,lab:j.laboratory_name}))),
-    samples:(m.inventory||[]).filter((i:any)=>!(m.archived_entities||[]).some((entry:any)=>entry.kind==='item'&&entry.id===i.id)).flatMap((i:any)=>(i.events||[]).filter((event:any)=>['intake','return_to_researcher'].includes(event.stage)).map((event:any)=>({kind:event.stage==='return_to_researcher'?'عودت به محقق':'تحویل از محقق',at:event.at,from:event.from,to:event.to,quantity:event.quantity,unit:i.unit,name:i.name}))),
-    address:String(m.customer?.address||''),receptionist:nameOf(m.receptionist),responsible:nameOf(m.responsibility_person||m.assignee),
+    samples,
+    address:String(m.customer?.address||''),receptionist:nameOf(m.receptionist)||samples.find((item:any)=>item.group==='intake'&&item.to)?.to||'',registeredBy:nameOf(row.registered_by),
+    responsible:nameOf(m.research_project?.responsibility_person||m.responsibility_person||row.project_assignee),
+    invoices:sharedInvoices(m,accountId).map((file:any)=>({id:file.id,name:file.file_name,date:file.shared_at})),
     finance,files:sharedResults(m,accountId).map((f:any)=>({id:f.id,name:f.file_name,section:f.section,date:f.shared_at})),
    });
   }
@@ -126,8 +170,10 @@ export async function readResearcherCases(accountId:string){
  return [...grouped.values()];
 }
 
-export async function researcherResultFile(accountId:string,projectId:string,fileId:string){
+export async function researcherResultFile(accountId:string,projectId:string,fileId:string,invoice=false){
  const row=(await links(accountId)).find(item=>item.project_id===projectId);
- if(!row||!sharedResults(visibleCase(row.details),accountId).some((file:any)=>file.id===fileId))return null;
+ if(!row)return null;
+ const files=(invoice?sharedInvoices:sharedResults)(visibleCase(row.details),accountId);
+ if(!files.some((file:any)=>file.id===fileId))return null;
  return db().prepare('SELECT file_name,object_key FROM staff_work_files WHERE id=? AND record_id=?').bind(fileId,projectId).first<{file_name:string;object_key:string}>();
 }

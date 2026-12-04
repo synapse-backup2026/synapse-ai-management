@@ -1,5 +1,5 @@
 import ResearcherCasesView from './researcher-cases-view';
-import {readResearcherCases} from '../../../../lib/researcher-cases';
+import {readResearcherCases,readResearcherSampleRegistrations} from '../../../../lib/researcher-cases';
 import ResearcherCalendar from './researcher-calendar';
 import {DashboardHome,DashboardNavigation} from './dashboard-home';
 import dashboardStyles from './dashboard-home.module.css';
@@ -46,7 +46,10 @@ export default async function ResearcherPanel({accountId,name,email,section,quer
  const accountSettings=section==='profile'||section==='password';
  const active=sections.find(item=>item.id===section)||sections[0];
  const search=query?.trim().slice(0,100);
- const cases=section==='orders'&&!search?await readResearcherCases(accountId).catch(error=>{console.error('Unable to load researcher cases',error);return null}):null;
+ const [cases,sampleRegistrations]=section==='orders'&&!search?await Promise.all([
+  readResearcherCases(accountId).catch(error=>{console.error('Unable to load researcher cases',error);return null}),
+  readResearcherSampleRegistrations(accountId).catch(error=>{console.error('Unable to load researcher sample registrations',error);return null}),
+ ]):[null,null];
  const matchingTools=search?(Object.keys(workspaces) as WorkspaceId[]).filter(id=>
   workspaces[id].title.includes(search)||workspaces[id].menuLabel.includes(search)):[];
  const matches=search?sections.filter(item=>item.keywords.includes(search)||item.title.includes(search)||serviceLabels[item.id].includes(search)):null;
@@ -88,7 +91,7 @@ export default async function ResearcherPanel({accountId,name,email,section,quer
      active.id==='order'?<><h1>{active.title}</h1><iframe data-researcher-form className={styles.sampleFrame} src="/researcher-scientific-order.html?v=2" title={active.title}/><ResearcherSubmissionSync/><ResearcherHistory accountId={accountId} kind="order"/></>:
      active.id==='samples'?<><h1>برگهٔ تحویل و اطلاعات نمونه‌های محقق</h1><iframe data-researcher-form className={styles.sampleFrame} src="/synapse-sample-form.html?researcher=1" title="برگهٔ تحویل و اطلاعات نمونه‌های محقق"/><ResearcherSubmissionSync/><ResearcherHistory accountId={accountId} kind="sample"/></>:
      active.id==='support'?<><h1>{active.title}</h1><iframe data-researcher-form className={styles.sampleFrame} src="/researcher-ticket-form.html?view=researcher" title="تیکت و مرکز پشتیبانی علمی"/><ResearcherSubmissionSync/><ResearcherHistory accountId={accountId} kind="ticket"/></>:
-     active.id==='orders'?(cases?<ResearcherCasesView cases={cases}/>:<p role="alert">بارگذاری پرونده‌ها انجام نشد.</p>):null}
+     active.id==='orders'?(cases?<ResearcherCasesView cases={cases} sampleRegistrations={sampleRegistrations}/>:<p role="alert">بارگذاری پرونده‌ها انجام نشد.</p>):null}
    </main>
   </div>
  </section>;

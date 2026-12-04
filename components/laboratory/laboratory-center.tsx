@@ -253,7 +253,7 @@ function CaseDetail({data,selected,send,openCase,close,setModal,refresh,initialT
  ];
  return <Modal caseView title={'اطلاعات پرونده | '+person+' — شماره فاکتور '+(c.invoice_number||'—')} close={close}><dl className={styles.caseBrief}>{fields.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value||'—'}</dd></div>)}</dl>
  <nav className={styles.caseTabs} aria-label="بخش‌های پرونده مادر">{tabs.map((t,n)=><button type="button" key={t} aria-pressed={tab===n} onClick={()=>setTab(n)}>{t}</button>)}</nav>{c.archived&&<p className={styles.notice}>پرونده بایگانی است؛ سوابق و مدارک حذف نشده‌اند. {c.archived.reason}</p>}
- {tab===0&&<section className={styles.caseModule}><h3>خلاصه پرونده</h3><dl className={styles.caseBrief}>{fields.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value||'—'}</dd></div>)}</dl>{!data.user.laboratory&&<p>{c.customer.phone} · {c.customer.email} · {c.customer.organization}</p>}{data.user.manager&&!data.user.laboratory&&<details className={styles.caseInline}>
+ {tab===0&&<section className={styles.caseModule}><h3>خلاصه پرونده</h3><dl className={styles.caseBrief}>{fields.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value||'—'}</dd></div>)}</dl>{!data.user.laboratory&&<CaseResultAttachment project={p} invoice title="PDF فاکتور پژوهشگر" refresh={()=>openCase(p.id)}/>}{!data.user.laboratory&&<p>{c.customer.phone} · {c.customer.email} · {c.customer.organization}</p>}{data.user.manager&&!data.user.laboratory&&<details className={styles.caseInline}>
   <summary>اتصال پرونده به پنل پژوهشگر</summary>
   {p.researcher_portal?<><p>دسترسی برای <bdi>{p.researcher_portal.email}</bdi> ثبت شده است. پرونده پس از ورود با همین ایمیل دیده می‌شود.</p>
    <Form button="لغو اتصال" send={(body:any)=>{
@@ -424,8 +424,8 @@ function CaseSampleBoard({project,record,items,data,resources,send,sendMother}:a
  </section>
 }
 const resultAccept='.pdf,.doc,.docx,.xls,.xlsx,.xlsm,.csv,.tsv,.txt,.png,.jpg,.jpeg,.webp,.gif,.bmp,.tif,.tiff,.zip,.pptx,.pzfx,.prism,.pzf';
-function CaseResultAttachment({project,section,title,refresh,manager}:any){
- const kind=section?'result_attachment':'result_letterhead';
+function CaseResultAttachment({project,section,title,refresh,manager,invoice=false}:any){
+ const kind=invoice?'invoice':section?'result_attachment':'result_letterhead';
  const files=(project.documents||[]).filter((file:any)=>file.kind===kind&&(!section||file.section===section)&&file.can_download);
  const canAttach=project.can_edit&&!project.archived&&project.status!=='done';
  if(!canAttach&&!files.length)return null;
@@ -436,16 +436,17 @@ function CaseResultAttachment({project,section,title,refresh,manager}:any){
   form.set('kind',kind);
   if(section)form.set('section',section);
   form.set('file',body.file);
-  if(body.share_researcher==='on')form.set('share_researcher','on');
+  if(invoice||body.share_researcher==='on')form.set('share_researcher','on');
   const response=await fetch('/api/lab-operations?view=mother',{method:'POST',body:form});
   const result=await response.json() as {error?:string};
   if(!response.ok)throw Error(result.error);
   await refresh();
  }
  return <div className={styles.caseAttachment}>
-  {canAttach&&<details><summary>{section?'پیوست فایل':'پیوست سربرگ سند'}</summary>
+  {canAttach&&<details><summary>{invoice?'بارگذاری PDF فاکتور برای پژوهشگر':section?'پیوست فایل':'پیوست سربرگ سند'}</summary>
    <Form compact button="ذخیره پیوست" resetOnSuccess send={upload}>
-    <Field label={title} name="file" type="file" accept={section?resultAccept:'.pdf,.docx,.png,.jpg,.jpeg,.webp'} required/>
+    <Field label={title} name="file" type="file" accept={invoice?'.pdf':section?resultAccept:'.pdf,.docx,.png,.jpg,.jpeg,.webp'} required/>
+    {invoice&&<p>فایل برای حساب پژوهشگرِ متصل به همین پرونده نمایش داده می‌شود.</p>}
     {section&&manager&&<label><input type="checkbox" name="share_researcher"/> انتشار این فایل برای پژوهشگر پرونده</label>}
    </Form>
   </details>}

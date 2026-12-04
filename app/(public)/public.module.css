@@ -213,3 +213,6 @@
 .researcherCalendar footer ul{list-style:none;padding:0;max-height:13rem;overflow:auto}
 .researcherCalendar footer li{display:grid;gap:.15rem;padding:.3rem 0;border-bottom:1px solid #e3eefa}
 .researcherCalendar footer li small{color:#465873}
+.researcherCalendar[data-case-calendar]{color:#173451;background:#f8fbff}
+.researcherCalendar[data-case-calendar] header{display:grid;grid-template-columns:repeat(2,auto) minmax(0,1fr) repeat(2,auto);gap:4px}
+.researcherCalendar[data-case-calendar] header strong{text-align:center;line-height:1.35;color:#173451}

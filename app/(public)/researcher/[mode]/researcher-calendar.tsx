@@ -48,11 +48,11 @@ export default function ResearcherCalendar({compact=false,events=[],dateFilter}:
  const move=(date:number)=>{setSelected(date);choose(null)};
  const offset=['Sat','Sun','Mon','Tue','Wed','Thu','Fri'].indexOf(weekday.format(first));
  const dates=Array.from({length:31},(_,index)=>first+index*dayMs).filter((date,index)=>day(date)===index+1);
- return <section className={styles.researcherCalendar} aria-label="تقویم شمسی">
+ return <section className={styles.researcherCalendar} data-case-calendar={dateFilter?true:undefined} aria-label="تقویم شمسی">
   <header>
    <button type="button" aria-label="سال قبل" onClick={()=>move(first-351*dayMs)}>«</button>
    <button type="button" aria-label="ماه قبل" onClick={()=>move(first-dayMs)}><ChevronRight size={17}/></button>
-   <strong>{label.format(first)}</strong>
+   <strong aria-live="polite">{label.format(first)}</strong>
    <button type="button" aria-label="ماه بعد" onClick={()=>move(first+dates.length*dayMs)}><ChevronLeft size={17}/></button>
    <button type="button" aria-label="سال بعد" onClick={()=>move(first+379*dayMs)}>»</button>
   </header>
