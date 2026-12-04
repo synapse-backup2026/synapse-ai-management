@@ -1,3 +1,4 @@
+import ResearcherRecords from './researcher-records';
 import ResearcherCasesView from './researcher-cases-view';
 import {readResearcherCases,readResearcherSampleRegistrations} from '../../../../lib/researcher-cases';
 import ResearcherCalendar from './researcher-calendar';
@@ -6,7 +7,7 @@ import dashboardStyles from './dashboard-home.module.css';
 import type {researcherContact} from '../../../../lib/researcher-access';
 import {AccountMenuActions,AccountSettings,ResearcherPasswordSettings} from './account-settings';
 import Link from 'next/link';
-import {Bell, ChevronDown, Headset, House, Layers, ShoppingCart, TestTubes, Mail, Search, SlidersHorizontal, Sparkles} from 'lucide-react';
+import {Archive, Bell, ChevronDown, Headset, House, Layers, ShoppingCart, TestTubes, Mail, Search, SlidersHorizontal, Sparkles} from 'lucide-react';
 import {aiSelection} from './synapse-ai-catalog';
 import {AiCenter} from './synapse-ai-center';
 import {WorkspacePreview} from './workspace-preview';
@@ -21,15 +22,16 @@ const sections=[
  {id:'samples',Icon:TestTubes,title:'ثبت نمونه‌ها و اقلام تحویلی پروژه',keywords:'نمونه تحویل اقلام'},
  {id:'support',Icon:Headset,title:'ثبت تیکت و مرکز پشتیبانی علمی',keywords:'تیکت پشتیبانی مشاوره'},
  {id:'orders',Icon:Layers,title:'مدیریت پروژه‌ها و سفارش‌ها',keywords:'پروژه سفارش وضعیت'},
+ {id:'records',Icon:Archive,title:'سوابق اجرایی من',keywords:'سوابق اجرایی مالی فاکتور مکاتبات'},
 ] as const;
 const serviceLabels={
  home:'داشبورد اصلی',
  order:'ثبت خدمات پژوهشی',
  samples:'ثبت نمونه و اقلام تحویلی',
  support:'تیکت و پشتیبانی',
- orders:'مدیریت پروژه و سفارش‌ها',
+ orders:'مدیریت پروژه و سفارش‌ها',records:'سوابق اجرایی من',
 } as const;
-const compactServiceLabels={home:serviceLabels.home,order:'ثبت خدمات پژوهشی',samples:'ثبت نمونه و اقلام',support:'تیکت و پشتیبانی',orders:'پروژه‌ها و سفارش‌ها'} as const;
+const compactServiceLabels={home:serviceLabels.home,order:'ثبت خدمات پژوهشی',samples:'ثبت نمونه و اقلام',support:'تیکت و پشتیبانی',orders:'پروژه‌ها و سفارش‌ها',records:'سوابق اجرایی من'} as const;
 export const plusCards=[
  ['SYNAPSE PAY','تأمین اعتبار هزینه خدمات پژوهشی با اقساط یک‌ساله'],
  ['SYNAPSE CLUB','دسترسی به سطوح بالاتر عضویت با مزایای همکاری مستمر'],
@@ -39,7 +41,7 @@ export const plusCards=[
 const panel='/researcher/account';
 const href=(id:string)=>panel+'?section='+id;
 
-export default async function ResearcherPanel({accountId,name,email,section,query,contact}:{accountId:string;name:string;email:string;section?:string;query?:string;contact:ReturnType<typeof researcherContact>}){
+export default async function ResearcherPanel({accountId,name,email,section,record,query,contact}:{accountId:string;name:string;email:string;section?:string;record?:string;query?:string;contact:ReturnType<typeof researcherContact>}){
  const selectedWorkspace=section==='ideas-session'?'ideas':section;
  const workspace=isWorkspaceId(selectedWorkspace)?selectedWorkspace:undefined;
  const ai=aiSelection(section);
@@ -91,7 +93,7 @@ export default async function ResearcherPanel({accountId,name,email,section,quer
      active.id==='order'?<><h1>{active.title}</h1><iframe data-researcher-form className={styles.sampleFrame} src="/researcher-scientific-order.html?v=2" title={active.title}/><ResearcherSubmissionSync/><ResearcherHistory accountId={accountId} kind="order"/></>:
      active.id==='samples'?<><h1>برگهٔ تحویل و اطلاعات نمونه‌های محقق</h1><iframe data-researcher-form className={styles.sampleFrame} src="/synapse-sample-form.html?researcher=1" title="برگهٔ تحویل و اطلاعات نمونه‌های محقق"/><ResearcherSubmissionSync/><ResearcherHistory accountId={accountId} kind="sample"/></>:
      active.id==='support'?<><h1>{active.title}</h1><iframe data-researcher-form className={styles.sampleFrame} src="/researcher-ticket-form.html?view=researcher" title="تیکت و مرکز پشتیبانی علمی"/><ResearcherSubmissionSync/><ResearcherHistory accountId={accountId} kind="ticket"/></>:
-     active.id==='orders'?(cases?<ResearcherCasesView cases={cases} sampleRegistrations={sampleRegistrations}/>:<p role="alert">بارگذاری پرونده‌ها انجام نشد.</p>):null}
+     active.id==='records'?<ResearcherRecords accountId={accountId} category={record}/>:active.id==='orders'?(cases?<ResearcherCasesView cases={cases} sampleRegistrations={sampleRegistrations}/>:<p role="alert">بارگذاری پرونده‌ها انجام نشد.</p>):null}
    </main>
   </div>
  </section>;

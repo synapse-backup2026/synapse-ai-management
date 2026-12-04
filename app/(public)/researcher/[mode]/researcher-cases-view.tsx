@@ -3,7 +3,7 @@
 import {useState,type ReactNode} from 'react';
 import Link from 'next/link';
 import ResearcherCalendar from './researcher-calendar';
-import {Archive,CheckCircle2,Clock,FolderOpen,PauseCircle,PlayCircle} from 'lucide-react';
+import {Archive,ArrowDownToLine,ArrowUpFromLine,CheckCircle2,ClipboardList,Clock,CreditCard,FileText,FlaskConical,FolderOpen,PauseCircle,PlayCircle,ShieldCheck,Wallet} from 'lucide-react';
 import {ResearcherOrderReport} from '../../../../components/researcher-order-report';
 import type {readResearcherCases,readResearcherSampleRegistrations} from '../../../../lib/researcher-cases';
 import dashboard from './dashboard-home.module.css';
@@ -19,7 +19,10 @@ const categories:Record<string,string>={raw:'داده‌های خام',images:'�
 const summaries=[
  ['همه پرونده‌ها',FolderOpen],['آماده اجرا',PlayCircle],['در حال اجرا',Clock],['متوقف‌شده',PauseCircle],['در آستانه اتمام',CheckCircle2],['اتمام‌یافته',Archive],
 ] as const;
-const tabs=['خلاصه پرونده','خدمات سفارش و آزمایشگاهی','مدیریت نمونه‌ها','پرداخت‌ها و هزینه‌ها','داده‌ها و نتایج'];
+const tabs=[
+ ['خلاصه پرونده',FolderOpen,'blue'],['خدمات سفارش و آزمایشگاهی',FlaskConical,'teal'],
+ ['مدیریت نمونه‌ها',ClipboardList,'amber'],['پرداخت‌ها و هزینه‌ها',Wallet,'blue'],['داده‌ها و نتایج',FileText,'green'],
+] as const;
 const fa=new Intl.NumberFormat('fa-IR');
 const persian=new Intl.DateTimeFormat('fa-IR-u-ca-persian',{dateStyle:'short',timeZone:'Asia/Tehran'});
 const gregorian=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tehran'});
@@ -57,19 +60,28 @@ function Fields({items}:{items:[string,ReactNode][]}){
 }
 
 function PaymentPreview({invoice,balance,onBack}:{invoice:string;balance:number|null;onBack:()=>void}){
+ const [confirmed,setConfirmed]=useState(false);
+ const [checked,setChecked]=useState(false);
+ const status=!invoice?'برای این پرونده هنوز فاکتوری صادر نشده است.':balance===0?'این فاکتور تسویه شده است.':balance==null?'ماندهٔ قابل پرداخت هنوز تعیین نشده است.':'درگاه بانکی هنوز به این پرونده متصل نیست.';
  return <section className={dashboard.panel} aria-labelledby="case-payment-title">
-  <button type="button" onClick={onBack}>بازگشت به پرداخت‌ها و هزینه‌ها</button>
-  <h2 id="case-payment-title">پیش‌نمایش پرداخت آنلاین</h2>
-  <Fields items={[[ 'شماره فاکتور',invoice||'صادر نشده'],['ماندهٔ قابل پرداخت',money(balance)],['وضعیت درگاه','در انتظار اتصال بانکی']]}/>
-  <fieldset className={dashboard.checkoutPreview} disabled>
-   <legend>اطلاعاتی که در درگاه بانک وارد می‌شود</legend>
-   <label>شماره کارت<input readOnly placeholder="•••• •••• •••• ••••" dir="ltr"/></label>
-   <label>تاریخ انقضا<input readOnly placeholder="•• / ••" dir="ltr"/></label>
-   <label>CVV2<input readOnly placeholder="•••" dir="ltr"/></label>
-   <label>رمز پویا<input readOnly placeholder="••••••" dir="ltr"/></label>
-   <button type="button">ادامه در درگاه بانکی</button>
-  </fieldset>
-  <p>پس از فعال‌سازی، اطلاعات کارت در درگاه بانک وارد می‌شود و مبلغ پس از تأیید تراکنش در همین پرونده ثبت خواهد شد.</p>
+  <h2 id="case-payment-title">پرداخت آنلاین پرونده</h2>
+  <div className={dashboard.checkoutGrid}>
+   <section className={dashboard.checkoutCard}>
+    <h3><CreditCard aria-hidden="true"/> ادامهٔ پرداخت</h3>
+    <div><p>مشخصات فاکتور را بررسی کنید. پس از اتصال بانک، شمارهٔ کارت، CVV2 و رمز پویا را در درگاه بانک وارد می‌کنید.</p>
+     <label className={dashboard.checkoutConfirm}><input type="checkbox" checked={confirmed} onChange={event=>{setConfirmed(event.target.checked);setChecked(false)}}/> شمارهٔ فاکتور و مانده را بررسی کردم</label>
+     <div className={dashboard.checkoutActions}>
+      <button type="button" disabled={!confirmed} onClick={()=>setChecked(true)}>بررسی امکان پرداخت</button>
+      <button type="button" onClick={onBack}>انصراف و بازگشت به پرونده</button>
+     </div>
+     {checked&&<p role="status">{status}</p>}
+    </div>
+   </section>
+   <section className={dashboard.checkoutCard}>
+    <h3><ShieldCheck aria-hidden="true"/> اطلاعات پذیرنده و فاکتور</h3>
+    <div><Fields items={[[ 'پذیرنده','پژوهشکده سلول و بافت هوشمند'],['شماره فاکتور',invoice||'صادر نشده'],['ماندهٔ قابل پرداخت',money(balance)],['وضعیت درگاه','در انتظار اتصال بانکی']]}/></div>
+   </section>
+  </div>
  </section>;
 }
 export default function ResearcherCasesView({cases,sampleRegistrations}:{cases:Case[];sampleRegistrations:SampleRegistration[]|null}){
@@ -92,8 +104,11 @@ export default function ResearcherCasesView({cases,sampleRegistrations}:{cases:C
   &&included([item.name,item.title,item.reference,item.id,...item.projects.flatMap((p:any)=>[p.title,p.finance.number])],filters.query)
   &&included([item.name],filters.name)&&included([item.reference,item.id],filters.reference)
   &&included([item.title,...item.projects.map((p:any)=>p.title)],filters.title));
+ const serviceGroups=[...new Set<string>((project?.services||[]).map((service:any)=>String(service.lab)))];
+ const sampleNames=[...new Set((project?.samples||[]).map((sample:any)=>String(sample.name||'')).filter(Boolean))] as string[];
+ const [selectedSample,setSelectedSample]=useState('');
  function open(item:Case,section:number){
-  setActive(item);setTab(section);setCheckout(false);setProjectIndex(0);setCategory('');
+  setActive(item);setTab(section);setCheckout(false);setProjectIndex(0);setCategory('');setSelectedSample('');
  }
  return <div className={dashboard.caseWorkspace}>
   <h1>مدیریت یکپارچه پرونده‌ها و پروژه‌ها</h1>
@@ -131,30 +146,48 @@ export default function ResearcherCasesView({cases,sampleRegistrations}:{cases:C
   </section>}</>:checkout?<PaymentPreview invoice={finance?.number||''} balance={finance?.balance??null} onBack={()=>setCheckout(false)}/>:<>
    <section className={dashboard.panel}><button type="button" onClick={()=>{setActive(null);setTab(0)}}>بازگشت به فهرست</button>
     <h2>{active.title}</h2><p>پروندهٔ <bdi>{active.reference||active.id}</bdi></p>
-    {!!active.projects.length&&<label>پروژه و فاکتور<select value={projectIndex} onChange={event=>{setProjectIndex(Number(event.target.value));setCategory('')}}>{active.projects.map((p:any,index:number)=><option value={index} key={p.id}>{p.title} · {p.finance.number||'بدون فاکتور'}</option>)}</select></label>}
+    {!!active.projects.length&&<label>پروژه و فاکتور<select value={projectIndex} onChange={event=>{setProjectIndex(Number(event.target.value));setCategory('');setSelectedSample('')}}>{active.projects.map((p:any,index:number)=><option value={index} key={p.id}>{p.title} · {p.finance.number||'بدون فاکتور'}</option>)}</select></label>}
    </section>
-   <nav className={dashboard.caseControls} aria-label="جزئیات پرونده">{tabs.map((name,index)=><button type="button" key={name} aria-pressed={tab===index} onClick={()=>setTab(index)}>{name}</button>)}</nav>
+   <dl className={dashboard.caseBrief}>
+    {([['شماره پرونده',active.reference],['شماره فاکتور',finance?.number],['پژوهشگر',active.name],['عنوان پروژه',project?.title||active.title],['آزمایشگاه‌ها',project?.labs.join('، ')],['مسئول پرونده',project?.responsible],['وضعیت اجرا',runState(active)],['تاریخ ثبت',day(active.created||'')]] as [string,string|undefined][]).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value||'—'}</dd></div>)}
+   </dl>
+   <nav className={dashboard.caseTabs} aria-label="جزئیات پرونده">{tabs.map(([name,Icon,tone],index)=><button type="button" key={name} data-tone={tone} aria-pressed={tab===index} onClick={()=>setTab(index)}><Icon size={16} aria-hidden="true"/>{name}</button>)}</nav>
    <section className={dashboard.panel}>
     {tab===0?<><Fields items={[[ 'پژوهشگر',active.name],['ایمیل',active.email],['موبایل',active.phone],['نشانی',project?.address],['پذیرشگر',project?.receptionist||'تعیین نشده'],['ثبت‌کنندهٔ پرونده',project?.registeredBy],['مسئول پرونده',project?.responsible||'تعیین نشده'],['مسئول پیگیری درخواست',active.intakeAssignee],['شماره فاکتور',finance?.number||'صادر نشده'],['وضعیت اجرا',runState(active)]]}/><h3>PDF فاکتور</h3>
      {project?.invoices?.length?<ul>{project.invoices.map((file:{id:string;name:string;date:string})=><li key={file.id}>
       <a href={'/api/researcher/results?'+new URLSearchParams({project:project.id,file:file.id,kind:'invoice'})}>{file.name}</a> · {day(file.date||'')}
      </li>)}</ul>:<p>PDF فاکتور هنوز در پرونده منتشر نشده است.</p>}{active.description&&<p className={styles.researcherDescription}>{active.description}</p>}</>:
      tab===1?<>{active.orderReport.length>0&&<ResearcherOrderReport rows={active.orderReport}/>}
-      {!!project?.services.length&&<><h3>خدمات ارجاع‌شده به آزمایشگاه</h3><Table heads={['خدمت سفارش‌شده','آزمایشگاه','تعداد','واحد']} rows={project.services.map((service:any)=>[service.name,service.lab,fa.format(service.quantity),service.unit])}/></>}
+      {serviceGroups.map(lab=>{
+       const rows=project.services.filter((service:any)=>service.lab===lab);
+       const due=[...new Set(rows.map((service:any)=>service.due).filter(Boolean))].map(value=>day(String(value))).join('، ');
+       return <section key={lab} className={dashboard.labServices}><h3>{lab}</h3>{due&&<p>موعد اعلام‌شده {due}</p>}
+        <Table heads={['خدمت سفارش‌شده','تعداد','واحد','کد سفارش']} rows={rows.map((service:any)=>[service.name,fa.format(service.quantity),service.unit,service.code||'—'])}/>
+       </section>;
+      })}
       {!active.orderReport.length&&!project?.services.length&&<p>خدمتی برای این پرونده ثبت نشده است.</p>}
      </>:
-     tab===2?<><h2>مدیریت نمونه‌ها</h2>{custodyGroups.map(([key,label])=><section className={dashboard.caseModule} key={key}><h3>{label}</h3>
-      <Table heads={['عملیات','نمونه','تحویل‌دهنده','تحویل‌گیرنده','تاریخ','ساعت تهران','مقدار','وضعیت تحویل']} rows={(project?.samples||[]).filter((item:any)=>item.group===key)
-       .map((item:any)=>[item.kind,item.name,item.from||'—',item.to||'—',day(item.at||''),hour(item.at||''),item.quantity==null?'—':fa.format(item.quantity)+' '+(item.unit||''),item.condition||'—'])}
-       empty="تحویلی در این مرحله ثبت نشده است."/>
-     </section>)}<Link href="/researcher/account?section=samples">رفتن به ثبت نمونه‌ها</Link></>:
+     tab===2?<><h2>گردش نمونه‌های من</h2>
+      <div className={dashboard.caseControls}>{sampleNames.length>0&&<label>نمونه<select value={selectedSample} onChange={event=>setSelectedSample(event.target.value)}>
+       <option value="">همهٔ نمونه‌ها</option>{sampleNames.map(name=><option key={name}>{name}</option>)}
+      </select></label>}<Link href="/researcher/account?section=records&record=samples">برگه‌های نمونهٔ من</Link></div>
+      {([['تحویل نمونه به پژوهشکده',ArrowUpFromLine,'amber',custodyGroups.slice(0,2)],['دریافت نمونه از پژوهشکده',ArrowDownToLine,'green',custodyGroups.slice(2)]] as const).map(([title,Icon,tone,groups])=>
+       <section key={title} className={dashboard.custodyModule} data-tone={tone}><h3><Icon aria-hidden="true"/>{title}</h3>
+        {groups.map(([key,label])=><div key={key} className={dashboard.caseModule}><h4>{label}</h4>
+         <Table heads={['عملیات','نمونه','تحویل‌دهنده','تحویل‌گیرنده','تاریخ و ساعت تهران','مقدار و واحد','وضعیت تحویل']}
+          rows={(project?.samples||[]).filter((item:any)=>item.group===key&&(!selectedSample||item.name===selectedSample))
+           .map((item:any)=>[item.kind,item.name,item.from||'—',item.to||'—',day(item.at||'')+' · '+hour(item.at||''),item.quantity==null?'—':fa.format(item.quantity)+' '+(item.unit||''),item.condition||'—'])}
+          empty="تحویلی در این مرحله ثبت نشده است."/>
+        </div>)}
+       </section>)}
+     </>:
      tab===3?<><h2>خلاصهٔ مالی و سوابق پرداخت</h2><Fields items={[[ 'شماره فاکتور',finance?.number||'صادر نشده'],['مبلغ کل فاکتور',money(finance?.total)],['مالیات و عوارض ثبت‌شده',money(finance?.tax)],['مجموع وصول‌شده',money(finance?.paid)],['مانده',money(finance?.balance)],['درصد مانده',finance?.total&&finance.balance!=null?fa.format(Math.round(finance.balance/finance.total*100))+'٪':'—'],['وضعیت',payState({...active,projects:project?[project]:[]})],['تعداد پرداخت‌ها',fa.format((finance?.receipts||[]).filter((r:any)=>r.kind==='receipt').length)]]}/>
       <h3>سوابق پرداخت و اسناد مالی</h3>
       <Table heads={['پژوهشگر','شماره فاکتور','شرح پرداخت','تاریخ واریز','مبلغ','وضعیت','شماره پیگیری']} rows={(finance?.receipts||[]).map((r:any)=>[active.name,finance.number,r.description||(r.kind==='refund'?'استرداد':'دریافت'),day(r.paid_at),money(Number(r.amount_rial)),'تأییدشده',r.reference||'—'])}/>
       <div className={dashboard.caseControls}><button type="button" onClick={()=>setCheckout(true)}>پرداخت آنلاین</button><Link href="/researcher/account?section=support">پیگیری پرداخت از پشتیبانی</Link></div>
      </>:<>
       <h2>داده‌ها و نتایج · فاکتور {finance?.number||'—'}</h2>
-      <div className={dashboard.caseFields}><button type="button" aria-pressed={category===''} onClick={()=>setCategory('')}>همهٔ پیوست‌ها <small>{fa.format(project?.files.length||0)} فایل</small></button>
+      <div className={dashboard.resultCards}><button type="button" aria-pressed={category===''} onClick={()=>setCategory('')}>همهٔ پیوست‌ها <small>{fa.format(project?.files.length||0)} فایل</small></button>
        {Object.entries(categories).map(([key,label])=><button key={key} type="button" aria-pressed={category===key} onClick={()=>setCategory(key)}>{label}<small>{fa.format((project?.files||[]).filter((file:any)=>file.section===key).length)} فایل</small></button>)}</div>
       <Table heads={['نام پیوست','دسته','تاریخ انتشار','دریافت']} rows={(project?.files||[]).filter((f:any)=>!category||f.section===category).map((f:any)=>[f.name,categories[f.section],day(f.date),
        <a key={f.id} href={'/api/researcher/results?'+new URLSearchParams({project:project.id,file:f.id})}>دانلود پیوست</a>])} empty="پیوست منتشرشده‌ای در این دسته وجود ندارد."/>
