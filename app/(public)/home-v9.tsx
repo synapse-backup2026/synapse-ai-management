@@ -1,4 +1,5 @@
 import type {CSSProperties} from 'react';
+import {AcademicServices} from './academic-services';
 import {HomeV9Interactions} from './home-v9-interactions';
 import './home-v9.css';
 
@@ -330,5 +331,6 @@ export function HomeV9(){
 </a>
 </section><aside className={"histo-banner"}>
 <img src={"/home/v9/0c964557c85f.webp"} alt={"از شواهد علمی تا تصمیم‌های سرنوشت‌ساز در توسعه دارو. ما علم را مصرف نمی‌کنیم؛ آن را به راهکار تبدیل می‌کنیم."} loading={"lazy"} decoding={"async"}/></aside>
+ <AcademicServices/>
  </HomeV9Interactions>;
 }
