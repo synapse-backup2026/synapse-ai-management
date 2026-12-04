@@ -6,6 +6,7 @@ import {db,json,mutationAllowed} from '../../../../lib/staff-server';
 import {validTicketEntry} from '../../../../lib/ticket-support-policy';
 import {submitSupportTicket} from '../../../../lib/ticket-support-submit';
 
+import {histologyStepError} from '../../../../public/researcher-order-report.js';
 import {storedResearcherOrderReport} from '../../../../lib/researcher-order-report';
 
 export async function POST(req:Request){
@@ -37,6 +38,24 @@ export async function POST(req:Request){
    };
    if(!validCount(form.animal?.groupCount,1)||!validCount(form.animal?.perGroup,3)){
     return json({detail:'تعداد گروه‌ها باید حداقل ۱ و تعداد حیوان در هر گروه حداقل ۳ باشد. هر دو مقدار باید عدد صحیح باشند.'},400);
+   }
+  }
+  if(form.services.includes('hist')){
+   if(!Array.isArray(form.hist?.jobs)||!form.hist.jobs.length){
+    return json({detail:'حداقل یک بافت برای سفارش بافت‌شناسی ثبت کنید.'},400);
+   }
+   for(const job of form.hist.jobs){
+    const sample=form.samples.find((item:{id?:unknown}|null)=>item?.id===job?.sample);
+    const qty=typeof job?.qty==='string'||typeof job?.qty==='number'?Number(job.qty):0;
+    if(!sample||!Number.isFinite(qty)||qty<=0){
+     return json({detail:'نمونه و تعداد هر سفارش بافت‌شناسی را بررسی کنید.'},400);
+    }
+    const source=sample.source==='animal'?'animal':'external';
+    if(job.sampleSource&&job.sampleSource!==source){
+     return json({detail:'منشأ نمونه با انتخاب سفارش بافت‌شناسی هم‌خوانی ندارد.'},400);
+    }
+    const error=histologyStepError(job,'stain')||histologyStepError(job,'imaging');
+    if(error)return json({detail:error},400);
    }
   }
   let parentTrackingCode='';
