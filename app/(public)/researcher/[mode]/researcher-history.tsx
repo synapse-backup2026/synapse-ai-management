@@ -23,7 +23,7 @@ function orderSubject(row:IntakeRow){
  }catch{return row.title;}
 }
 
-export async function ResearcherHistory({accountId,kind}:{accountId:string;kind:'order'|'sample'|'ticket'}){
+export async function ResearcherHistory({accountId,kind,archive=false}:{accountId:string;kind:'order'|'sample'|'ticket';archive?:boolean}){
  let rows:IntakeRow[];
  try{
   const result=await db().prepare(`
@@ -47,7 +47,8 @@ export async function ResearcherHistory({accountId,kind}:{accountId:string;kind:
       AND json_extract(o.source_labels,'$.researcher_sample_sheet_id')=s.id
     )
    ) AS history WHERE kind=?
-   ORDER BY created_at DESC LIMIT 100
+   ORDER BY created_at DESC,id
+   ${archive?'':'LIMIT 100'}
   `).bind(accountId,'researcher:'+accountId,accountId,kind).all<IntakeRow>();
   rows=result.results;
  }catch(error){

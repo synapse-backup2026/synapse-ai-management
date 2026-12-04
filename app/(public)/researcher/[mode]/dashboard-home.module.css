@@ -119,5 +119,33 @@
 .caseModule{padding:10px 12px;border:1px solid #d5e0ed;border-radius:10px;margin-block:8px}
 .caseModule h3{margin:0 0 6px}
 .caseFields button small{display:block;margin-top:3px}
-.checkoutPreview{margin-top:12px;border:1px solid #cbd9ee;border-radius:10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;padding:12px}
-.checkoutPreview :disabled{cursor:not-allowed}
+.recordTitle,.checkoutCard h3,.custodyModule h3{display:flex;align-items:center;gap:8px}
+.recordCards,.caseTabs,.resultCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:7px}
+.recordCards a,.caseTabs button,.resultCards button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;background:white;border:1px solid #d0dbe8;border-block-end:3px solid var(--tone,#6083ae);border-radius:8px;color:#213b55;padding:7px;text-align:center;cursor:pointer}
+.recordCards a{flex-direction:column;min-height:82px;text-decoration:none}
+.recordCards a svg,.caseTabs button svg,.custodyModule svg{color:var(--tone)}
+.recordCards [aria-current=page],.caseTabs [aria-pressed=true],.resultCards [aria-pressed=true]{background:var(--tone-bg,#eaf1f8);border-color:var(--tone,#6083ae)}
+.caseWorkspace [data-tone=blue]{--tone:#406997;--tone-bg:#edf4fc}
+.caseWorkspace [data-tone=teal]{--tone:#397f87;--tone-bg:#edf6f6}
+.caseWorkspace [data-tone=green]{--tone:#477a63;--tone-bg:#ecf5f0}
+.caseWorkspace [data-tone=amber]{--tone:#92723d;--tone-bg:#faf4e9}
+.caseWorkspace [data-tone=violet]{--tone:#775c91;--tone-bg:#f3eef9}
+.caseBrief{margin:0;display:flex;flex-wrap:wrap;gap:6px 15px;padding:10px;background:#fff;border:1px solid #dfe7ef;border-radius:8px}
+.caseBrief div{display:flex;flex-wrap:wrap;gap:4px;font-size:.88rem}
+.caseBrief dt{color:#53677b}.caseBrief dd{margin:0;font-weight:700}
+.labServices{border:1px solid #dfdbea;border-inline-start:3px solid #775c91;border-radius:10px;padding:10px;margin-block:12px}
+.labServices h3{color:#654a84}
+.custodyModule{background:var(--tone-bg);border:1px solid #dbe5ed;border-inline-start:3px solid var(--tone);border-radius:11px;padding:10px;margin-block:10px}
+.custodyModule .caseModule{background:white}
+.resultCards{margin-block:12px}
+.resultCards button{flex-direction:column;--tone:#477a63;--tone-bg:#ecf5f0;background:#f3f8f5}
+.checkoutGrid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px}
+.checkoutCard{border:1px solid #bed3ea;border-radius:10px;overflow:hidden;background:#fff}
+.checkoutCard h3{background:#245d93;color:white;margin:0;padding:10px 14px}
+.checkoutCard>div{padding:10px 14px}
+.checkoutCard .checkoutConfirm{display:flex;align-items:center;gap:7px}
+.checkoutActions{display:flex;flex-wrap:wrap;gap:7px;margin-block:12px}
+.checkoutActions button{background:#245d93;color:white;border:0;border-radius:8px;padding:8px 13px;cursor:pointer}
+.checkoutActions button:last-child{background:#eff3f8;color:#284764}
+.checkoutActions button:disabled{opacity:.5;cursor:not-allowed}
+@container(max-width:600px){.checkoutGrid{grid-template-columns:1fr}.checkoutGrid>section:last-child{grid-row:1}.checkoutActions button{width:100%}}

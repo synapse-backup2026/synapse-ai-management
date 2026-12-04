@@ -157,7 +157,7 @@ export async function readResearcherCases(accountId:string){
      })).sort((a:any,b:any)=>String(b.at||'').localeCompare(String(a.at||'')));
    item.projects.push({id:row.project_id,title:row.project_title,state:row.project_status,
     labs:[...new Set(jobs.map(j=>String(j.laboratory_name)))],
-    services:jobs.flatMap(j=>(JSON.parse(j.notes).services||[]).map((service:any)=>({name:service.description,quantity:service.quantity,unit:service.unit,lab:j.laboratory_name}))),
+    services:jobs.flatMap(j=>(JSON.parse(j.notes).services||[]).map((service:any)=>({name:service.description,quantity:service.quantity,unit:service.unit,lab:j.laboratory_name,due:j.due||'',code:j.work_code||''}))),
     samples,
     address:String(m.customer?.address||''),receptionist:nameOf(m.receptionist)||samples.find((item:any)=>item.group==='intake'&&item.to)?.to||'',registeredBy:nameOf(row.registered_by),
     responsible:nameOf(m.research_project?.responsibility_person||m.responsibility_person||row.project_assignee),

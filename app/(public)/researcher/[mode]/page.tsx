@@ -10,7 +10,7 @@ export const dynamic='force-dynamic';
 const modes=['login','register','recover','password','account'] as const;
 type Mode=typeof modes[number];
 
-export default async function ResearcherAccess({params,searchParams}:{params:Promise<{mode:string}>;searchParams:Promise<{activation?:string;loggedOut?:string;passwordChanged?:string;section?:string;q?:string;promotion?:string}>}){
+export default async function ResearcherAccess({params,searchParams}:{params:Promise<{mode:string}>;searchParams:Promise<{activation?:string;loggedOut?:string;passwordChanged?:string;section?:string;record?:string;q?:string;promotion?:string}>}){
  const {mode}=await params;
  if(!modes.includes(mode as Mode))notFound();
  const selected=mode as Mode;
@@ -20,7 +20,7 @@ export default async function ResearcherAccess({params,searchParams}:{params:Pro
   const user=await researcherIdentity();
   if(!user)redirect('/researcher/login');
   const contact=researcherContact(user);
-  return <div className={styles.researcherPage}><ResearcherPanel accountId={user.id} name={contact.displayName||user.first_name} email={user.email} section={query.section} query={query.q} contact={contact}/></div>;
+  return <div className={styles.researcherPage}><ResearcherPanel accountId={user.id} name={contact.displayName||user.first_name} email={user.email} section={query.section} record={query.record} query={query.q} contact={contact}/></div>;
  }
  if((selected==='login'||selected==='register'&&query.promotion!=='1')&&query.loggedOut!=='1'&&await researcherIdentity())redirect('/researcher/account');
  const showPlus=selected==='login'||selected==='register';

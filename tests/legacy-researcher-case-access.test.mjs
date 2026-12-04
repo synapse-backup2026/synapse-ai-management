@@ -43,6 +43,7 @@ test('a staff reservation grants access after activation, without copying the ca
   };
   const outfile=join(directory,'handlers.mjs');
   await build({stdin:{contents:`
+   export {readResearcherCorrespondence} from './lib/researcher-correspondence';
    export {writeMother,motherFile} from './lib/laboratory-mother';
    export {readResearcherCases,readResearcherSampleRegistrations,researcherResultFile,resultResearcherAccount} from './lib/researcher-cases';
   `,resolveDir:root,loader:'ts'},bundle:true,platform:'node',format:'esm',packages:'external',outfile,logLevel:'silent',plugins:[{
@@ -105,6 +106,18 @@ test('a staff reservation grants access after activation, without copying the ca
    VALUES('online','online','scientific','fixture','Online order','fixture','',$1,$2,'fixture',$1,$1,$3)`,
    [now,JSON.stringify({website_form:'research_order',researcher_account_id:'other',scientific_order:JSON.stringify({kind:'lab',services:['hist'],client:{name:'Fixture'},hist:{jobs:[{sampleName:'Tissue X',stains:['H&E']}]}})}),JSON.stringify({laboratoryProjectId:'legacy'})]);
   assert.deepEqual(await api.readResearcherCases('recipient'),[]);
+  for(const [id,direction,channel,sender,recipient,status,messageId] of [
+   ['user-message','inbound','website','other@fixture.test','','received',''],
+   ['sent-reply','outbound','gmail','staff@fixture.test','other@fixture.test','sent','message-id'],
+   ['wrong-recipient','outbound','gmail','staff@fixture.test','recipient@fixture.test','sent','other-id'],
+   ['saved-draft','outbound','gmail','staff@fixture.test','other@fixture.test','draft',''],
+   ['internal-note','internal','website','other@fixture.test','','received',''],
+  ]){
+   await sql.query(`INSERT INTO ops_communications(id,request_id,source_key,direction,channel,sender,recipient,body,delivery_status,message_id,created_by,created_at)
+    VALUES($1,'online',$1,$2,$3,$4,$5,$1,$6,$7,'fixture',$8)`,[id,direction,channel,sender,recipient,status,messageId,now]);
+  }
+  assert.deepEqual((await api.readResearcherCorrespondence('other')).map(item=>item.id),['sent-reply','user-message']);
+  assert.deepEqual(await api.readResearcherCorrespondence('recipient'),[]);
   const online=(await api.readResearcherCases('other'))[0];
   assert.equal(online.projects[0].id,'legacy');
   assert.ok(online.orderReport.some(([_label,value])=>value.includes('H&E')));
