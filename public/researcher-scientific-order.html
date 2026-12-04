@@ -93,8 +93,23 @@ body.order-embedded:has(.sn-first) > :is(.order-top,.notice){display:none}
 @media(max-width:420px){.synapse-order-root .sn-first .sn-opts{grid-template-columns:1fr}}
 @media(max-width:620px){.synapse-order-root .sn-grid,.synapse-order-root .sn-grid3,.synapse-order-root .sn-opts{grid-template-columns:1fr}.synapse-order-root .sn-brand{font-size:21px}.synapse-order-root .sn-shell{padding:14px}.synapse-order-root h2{font-size:18px}}
 </style>
+<script>
+(() => {
+ const loading=document.querySelector('.synapse-loading');
+ window.setTimeout(() => {
+  if(!loading?.isConnected)return;
+  loading.setAttribute('role','alert');
+  loading.textContent='فرم بارگذاری نشد. دوباره تلاش کنید. ';
+  const retry=document.createElement('button');
+  retry.type='button';
+  retry.textContent='بارگذاری دوباره';
+  retry.addEventListener('click',()=>window.location.reload());
+  loading.append(retry);
+ },8000);
+})();
+</script>
 <script type="module">
-import {researcherOrderReport} from './researcher-order-report.mjs';
+import {researcherOrderReport} from './researcher-order-report.js';
 const root=document.getElementById("synapse-synapse-order-24");
 const embedded=window.parent!==window;
 document.body.classList.toggle('order-embedded',embedded);

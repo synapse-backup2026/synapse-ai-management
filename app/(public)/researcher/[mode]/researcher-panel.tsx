@@ -85,7 +85,7 @@ export default async function ResearcherPanel({accountId,name,email,section,quer
      section==='profile'?<AccountSettings contact={contact} email={email}/>:section==='password'?<ResearcherPasswordSettings/>:
      ai?<AiCenter selection={ai}/>:workspace?<WorkspacePreview workspace={workspace} session={section==='ideas-session'}/>:
      active.id==='home'?<DashboardHome accountId={accountId} plusCards={plusCards}/>:
-     active.id==='order'?<><h1>{active.title}</h1><iframe data-researcher-form className={styles.sampleFrame} src="/researcher-scientific-order.html" title={active.title}/><ResearcherSubmissionSync/><ResearcherHistory accountId={accountId} kind="order"/></>:
+     active.id==='order'?<><h1>{active.title}</h1><iframe data-researcher-form className={styles.sampleFrame} src="/researcher-scientific-order.html?v=2" title={active.title}/><ResearcherSubmissionSync/><ResearcherHistory accountId={accountId} kind="order"/></>:
      active.id==='samples'?<><h1>برگهٔ تحویل و اطلاعات نمونه‌های محقق</h1><iframe data-researcher-form className={styles.sampleFrame} src="/synapse-sample-form.html?researcher=1" title="برگهٔ تحویل و اطلاعات نمونه‌های محقق"/><ResearcherSubmissionSync/><ResearcherHistory accountId={accountId} kind="sample"/></>:
      active.id==='support'?<><h1>{active.title}</h1><iframe data-researcher-form className={styles.sampleFrame} src="/researcher-ticket-form.html?view=researcher" title="تیکت و مرکز پشتیبانی علمی"/><ResearcherSubmissionSync/><ResearcherHistory accountId={accountId} kind="ticket"/></>:
      active.id==='orders'?(cases?<ResearcherCasesView cases={cases}/>:<p role="alert">بارگذاری پرونده‌ها انجام نشد.</p>):null}
