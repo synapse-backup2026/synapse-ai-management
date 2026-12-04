@@ -71,9 +71,16 @@ export function researcherOrderReport(value) {
   row(join(['نمونه',sample.id],' '),join([translate(sample.type),sample.name,sample.region,plain(sample.count)&&`${plain(sample.count)} نمونه`,translate(sample.storage),sample.storageNote,plain(sample.purpose)&&`آزمون: ${plain(sample.purpose)}`,sample.notes],' · '));
  }
  if(selected.has('hist')){
+  const surfaces={flat:'سطح صاف',margin:'حاشیه / لبه',marked:'سطح علامت‌گذاری‌شده',cross:'مقطع عرضی',longitudinal:'مقطع طولی'};
   for(const entry of items(record(form.hist).jobs)){
    const job=record(entry);
-   row('بافت‌شناسی و پاتولوژی',join([job.sampleName||job.sample,plain(job.qty)&&`${plain(job.qty)} نمونه`,list(job.preps),list(job.stains),job.otherStain,list(job.advanced),job.ihc?'IHC':'',job.tunel?'TUNEL':'',job.markers,list(job.imaging),list(job.analysis)],' · '));
+   row('بافت‌شناسی و پاتولوژی',join([job.sampleName||job.sample,plain(job.qty)&&`${plain(job.qty)} نمونه`,list(job.preps),
+    job.orientation!=='review'&&job.orientation&&`جهت برش: ${plain(job.orientation==='سایر'?job.otherOrientation:job.orientation)}`,
+    plain(job.thickness)&&`ضخامت: ${plain(job.thickness)} µm`,
+    plain(job.sections)&&`برش در هر لام: ${plain(job.sections)}`,
+    plain(job.slides)&&`لام در هر بلوک: ${plain(job.slides)}`,
+    Object.hasOwn(surfaces,plain(job.surface))&&surfaces[plain(job.surface)],
+    list(job.stains),job.otherStain,list(job.advanced),job.ihc?'IHC':'',job.tunel?'TUNEL':'',job.markers,list(job.imaging),list(job.analysis)],' · '));
   }
  }
  if(selected.has('mol')){
