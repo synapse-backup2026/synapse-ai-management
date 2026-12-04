@@ -59,7 +59,8 @@ body.order-embedded:has(.sn-first) > :is(.order-top,.notice){display:none}
 .synapse-order-root .sn-first details[data-behavior-group]{margin:4px 0;padding:7px 9px;background:#fff}
 .synapse-order-root .sn-first details[data-behavior-group] .sn-opts{grid-template-columns:repeat(2,minmax(0,1fr))}
 .synapse-order-root .sn-sample-editor .sn-actions{justify-content:flex-start}
-.synapse-order-root .sn-sample-extra{margin:8px 0;padding:5px 8px}
+.synapse-order-root .sn-sample-extra{min-width:0;margin:8px 0;padding:5px 8px;border:1px solid var(--line);border-radius:12px}
+.synapse-order-root .sn-sample-extra legend{padding-inline:4px;font-size:13px;font-weight:600}
 .synapse-order-root .sn-grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px 12px}
 .synapse-order-root .sn-exercise-row{display:flex;align-items:stretch;gap:8px;overflow-x:auto;margin:8px 0;padding-bottom:4px}
 .synapse-order-root .sn-exercise-group{flex:1 0 auto;min-width:0;margin:0;padding:3px 6px;border:1px solid #c5ddeb;border-radius:8px}
@@ -104,7 +105,7 @@ const types=[['tissue','بافت'],['serum','سرم'],['plasma','پلاسما'],
 const units=[['frozen','فریز‌شده'],['fresh','تازه'],['fixed','فیکس‌شده'],['processed','فرآوری / استخراج‌شده'],['review','نیازمند بررسی']];
 const sampleTypeName=id=>types.find(([type])=>type===id)?.[1];
 const animalSampleTypes=[['','انتخاب نوع نمونه'],['soft_tissue','بافت نرم'],['hard_tissue','بافت سخت'],...types.filter(([id])=>id!=='tissue')];
-const animalSampleDraft=origin=>({type:'',name:'',region:'',purpose:'',otherName:'',otherRegion:'',otherPurpose:'',count:'',origin,storage:'review',storageNote:'',notes:''});
+const animalSampleDraft=origin=>({type:'',name:'',region:'',purpose:'',otherName:'',count:'',origin,storage:'review',storageNote:'',notes:''});
 const S={
  client:{name:'',phone:'',email:'',role:'پژوهشگر',roleOther:'',org:'',title:'',description:''},kind:'lab',
  animal:{species:'rat',otherSpecies:'',strain:'Wistar',otherStrain:'',sex:'review',age:'',weight:'',groupCount:'',perGroup:'',groupDetails:'',diseaseCat:'neuro',disease:'آلزایمر',otherDisease:'',induction:'review',inductionMethods:['review'],otherInduction:'',protocol:'',interventionMode:'manual',exercise:[],material:'',dose:'',doseUnit:'',otherDoseUnit:'',route:'review',otherRoute:'',duration:'',observations:'',behaviorMode:'manual',behaviors:[],behaviorOther:'',samplingDetails:''},
@@ -151,45 +152,31 @@ function sampleSelect(label,path){return select(label,path,sampleOpts());}
 function basicSpecies(){return [['rat','رت'],['mouse','موش'],['rabbit','خرگوش'],['human','انسان'],['cell','کشت سلولی'],['other','سایر']];}
 const softTissueNames=['مغز','قلب','کبد','کلیه','ریه','طحال','عضله','پوست','روده','نخاع'];
 const hardTissueNames=['استخوان','دندان'];
-const sampleRegions={
- 'مغز':['هیپوکامپ','قشر مغز','مخچه','هیپوتالاموس','جسم مخطط'],
- 'قلب':['بطن چپ','بطن راست','دهلیز چپ','دهلیز راست'],
- 'کلیه':['قشر کلیه','مدولای کلیه'],
- 'استخوان':['استخوان ران','استخوان درشت‌نی','مهره'],
-};
 const sampleOther='سایر';
-const animalSampleTests=()=>uniq([
- 'پاتولوژی','بافت‌شناسی','ELISA','بررسی بیان ژن','Western Blot',
- ...S.animal.behaviors,...laboratoryServices.filter(([id])=>S.services.includes(id)).map(([,label])=>label),
- ...S.hist.jobs.flatMap(job=>job.stains||[]),...Object.values(S.mol.sub).flatMap(path=>path.methods),
- ...S.cell.tests,...S.bio.tests,...S.micro.tests,
-]).filter(test=>test!==sampleOther);
 function animalSampleEditor(){
  const d='animalSampleDraft', sample=S.animalSampleDraft;
  const typeName=sampleTypeName(sample.type);
  const names=sample.type==='soft_tissue'?softTissueNames:sample.type==='hard_tissue'?hardTissueNames:typeName&&typeName!==sampleOther?[typeName]:[];
- const regions=sampleRegions[sample.name]||[];
+ const tests=laboratoryServices.map(([id,label])=>id==='bio'?'الایزا و بیوشیمی':id==='misc'?'سایر خدمات':label);
  return `<div class="sn-sample-editor" id="sn-animal-samples">
   <div class="sn-grid4">
    ${select('نوع نمونه *',d+'.type',animalSampleTypes)}
    ${select('نام نمونه / بافت *',d+'.name',[['','انتخاب نام نمونه'],...arrOpts([...names,sampleOther])])}
-   ${select('ناحیهٔ مورد مطالعه',d+'.region',[['','انتخاب ناحیه'],...arrOpts([...regions,'ناحیهٔ مشخص ندارد',sampleOther])])}
-   ${select('آزمون موردنظر *',d+'.purpose',[['','انتخاب آزمون'],...arrOpts([...animalSampleTests(),sampleOther])])}
+   ${field('ناحیهٔ مورد مطالعه',d+'.region','مثلاً هیپوکامپ، ناحیهٔ CA1')}
+   ${select('آزمون موردنظر *',d+'.purpose',[['','انتخاب آزمون'],...arrOpts(tests)])}
   </div>
   <div class="sn-grid">
    ${sample.name===sampleOther?field('نام نمونه *',d+'.otherName'):''}
-   ${sample.region===sampleOther?field('نام ناحیه *',d+'.otherRegion'):''}
-   ${sample.purpose===sampleOther?field('نام آزمون *',d+'.otherPurpose'):''}
   </div>
-  <details class="sn-sample-extra">
-   <summary>تعداد و شرایط نگهداری (اختیاری)</summary>
+  <fieldset class="sn-sample-extra">
+   <legend>تعداد و شرایط نگهداری (اختیاری)</legend>
    <div class="sn-grid4">
     ${field('تعداد نمونه فیزیکی',d+'.count','','number')}
     ${select('وضعیت نگهداری',d+'.storage',units)}
     ${field('دمای نگهداری یا شرایط خاص',d+'.storageNote')}
     ${field('توضیحات نمونه',d+'.notes')}
    </div>
-  </details>
+  </fieldset>
   <div class="sn-actions">
    <button type="button" class="sn-btn sn-secondary" data-act="addSample">+ افزودن نمونه</button>
    ${hasAnimalSampleDraft()?`<button type="button" class="sn-btn sn-secondary" data-act="cancelSample">پاک کردن انتخاب‌های این ردیف</button>`:''}
@@ -338,7 +325,7 @@ function renderAnimalWorkflow(){
  </section>
  <section class="sn-card" aria-labelledby="sn-sampling-title">
   <h3 id="sn-sampling-title">نمونه‌های قابل برداشت پس از کشتار</h3>
-  <p class="sn-note">برای هر ترکیب نمونه و آزمون یک ردیف اضافه کنید. اگر از یک بافت برای چند آزمون نمونه می‌خواهید، همان بافت را دوباره انتخاب کنید.</p>
+  <p class="sn-note">برای نگهداری درست نمونه، آزمون موردنظر را مشخص کنید و «افزودن نمونه» را بزنید. برای آزمون بعدی می‌توانید همان بافت یا بافت دیگری را انتخاب کنید.</p>
   ${animalSampleEditor()}
   ${S.samples.length?samplesView():''}
   ${field('توضیحات برداشت یا زمان نمونه‌برداری (اختیاری)',a+'.samplingDetails')}
@@ -529,13 +516,11 @@ if(t.dataset.select){
  if(path==='animal.diseaseCat'){put('animal.disease',list.disease[t.value][0]);put('animal.otherDisease','');}
  const isAnimalSample=path.startsWith('animalSampleDraft.');
  if(path==='animalSampleDraft.type'){
-  Object.assign(S.animalSampleDraft,{name:sampleTypeName(t.value)||'',region:'',otherName:'',otherRegion:''});
+  Object.assign(S.animalSampleDraft,{name:sampleTypeName(t.value)||'',region:'',otherName:''});
  }
- if(path==='animalSampleDraft.name')Object.assign(S.animalSampleDraft,{region:'',otherRegion:''});
- const keepExtra=isAnimalSample&&!!t.closest('.sn-sample-extra[open]');
+ if(path==='animalSampleDraft.name')S.animalSampleDraft.region='';
  error='';show();
  if(isAnimalSample){
-  if(keepExtra)root.querySelector('.sn-sample-extra').open=true;
   root.querySelector(`[data-select="${path}"]`)?.focus({preventScroll:true});
  }
  return;
@@ -550,19 +535,16 @@ if(a==='prev'){pos=Math.max(0,pos-1);error='';show();return;}if(a==='next'){cons
 if(a==='addSample'){
  const animal=s==='intervention';
  const draft=animal?S.animalSampleDraft:S.sampleDraft;
- const {otherName,otherRegion,otherPurpose,...sample}=draft;
+ const {otherName,...sample}=draft;
  if(animal){
-  for(const [key,value] of [['name',otherName],['region',otherRegion],['purpose',otherPurpose]]){
-   if(sample[key]===sampleOther)sample[key]=value.trim();
-  }
-  if(sample.region==='ناحیهٔ مشخص ندارد')sample.region='';
-  if(!sample.type||!sample.name||!sample.purpose||(draft.region===sampleOther&&!sample.region)){
-   error='نوع و نام نمونه، آزمون و در صورت انتخاب «سایر»، نام ناحیه را تکمیل کنید.';show();return;
+  if(sample.name===sampleOther)sample.name=otherName.trim();
+  sample.region=sample.region.trim();
+  if(!sample.type||!sample.name||!sample.purpose){
+   error='نوع و نام نمونه و آزمون موردنظر را تکمیل کنید.';show();return;
   }
  }
  if((!animal||sample.count)&&(!Number(sample.count)||Number(sample.count)<=0)){
   error='تعداد نمونه را وارد کنید.';show();
-  if(animal)root.querySelector('.sn-sample-extra').open=true;
   return;
  }
  if(!animal&&S.kind==='animal'&&!sample.purpose.trim()){
