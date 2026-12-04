@@ -1,3 +1,5 @@
+import {ResearcherOrderReport} from '../researcher-order-report';
+import {storedResearcherOrderReport} from '../../lib/researcher-order-report';
 import {OperationHistory} from './operation-history';
 import Link from 'next/link';
 import {Phone} from 'lucide-react';
@@ -23,6 +25,7 @@ export default function OperationsConversation({item,ready,sourceVisible,communi
  if(!ready)return <p role={feedback?'alert':'status'}>{feedback||'در حال دریافت پیام…'}</p>;
  if(!sourceVisible)return <p>متن این پیام فقط برای واحد مجاز قابل مشاهده است.</p>;
 
+ const report=storedResearcherOrderReport(item.sourceLabels?.scientific_order);
  const original=item.sourceBody?.trim();
  const channel=communicationChannels.find(c=>c.id===item.channel)?.name;
  const contact=item.email||item.phone;
@@ -45,6 +48,7 @@ export default function OperationsConversation({item,ready,sourceVisible,communi
    <strong dir="auto">{item.clientName||'مخاطب'}</strong>
    {phone?<a href={phone} dir="ltr"><Phone size={13}/>{item.phone}</a>:item.phone&&<bdi>{item.phone}</bdi>}
    {item.email&&<bdi>{item.email}</bdi>}
+   {report.length>0&&item.tracking_code&&<span>کد پیگیری <bdi>{item.tracking_code}</bdi></span>}
    {item.reference&&<span>شماره سفارش <bdi>{item.reference}</bdi></span>}
    <span className="ops-conversation-role">{[...new Set([responsibility,assignedTo].filter(Boolean))].join(' · ')}</span>
   </div>
@@ -52,7 +56,7 @@ export default function OperationsConversation({item,ready,sourceVisible,communi
   <div className="ops-thread" aria-label="گفتگوی پیام">
    <article className="ops-message" data-kind="original">
     <header><strong>{item.direction==='outbound'?'پیام ارسالی':'پیام اصلی'}</strong><small>{[channel,receiptDateLabel(item)].filter(Boolean).join(' · ')}</small></header>
-    <p dir="auto">{original||'متن پیام ثبت نشده است.'}</p>
+    {report.length>0?<ResearcherOrderReport rows={report}/>:<p dir="auto">{original||'متن پیام ثبت نشده است.'}</p>}
     {item.attachments?.length>0&&<ul className="ops-message-files">{item.attachments.map((a:any,i:number)=><li key={i}>{a.id&&[1,2].includes(Number(item.sourceLabels?.ticket_v))?
      <a href={'/api/ticket-support/files?ticket_id='+encodeURIComponent(item.id)+'&file_id='+encodeURIComponent(a.id)}>{a.filename||'پیوست خصوصی'}</a>:
      a.filename||a.name||'پیوست'}</li>)}</ul>}

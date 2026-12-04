@@ -114,7 +114,7 @@ export async function dispatchCreate(u:any,b:any,trusted=false,existingId='',tic
  if(existingId&&id!==existingId)q.push(db().prepare("UPDATE ops_items SET routing=?,request_state='',status='closed',assignee=?,resolution=?,updated_at=? WHERE id=?").bind(JSON.stringify({aliasOf:id}),main.member,'این ارتباط در درخواست '+id+' پیگیری می‌شود؛ پرونده یا وظیفه موازی ساخته نشد.',stamp,existingId));
  const websiteForm=trusted&&channel==='website'&&isWebsiteFormId(b.websiteForm)?b.websiteForm:undefined;
  if(!old&&(unified||websiteForm||ticket))q.push(db().prepare('UPDATE ops_items SET source_labels=? WHERE id=?').bind(JSON.stringify({...unified?{intake_v:2,intake_group:unified.group,intake_category:unified.category,intake_topic:unified.topic,intake_role:unified.role}:{},...websiteForm?{website_form:websiteForm}:{},...ticket?.labels}),id));
- if(ticket?.labels.ticket_researcher_form===1&&!old){
+ if(!old&&(ticket?.labels.ticket_researcher_form===1||typeof ticket?.labels.scientific_order==='string')){
   q.push(db().prepare('UPDATE researcher_ticket_counter SET number=number+1 WHERE singleton=1'));
   q.push(db().prepare('INSERT INTO researcher_ticket_receipts(ticket_id,number) VALUES(?,(SELECT number FROM researcher_ticket_counter WHERE singleton=1))').bind(id));
  }

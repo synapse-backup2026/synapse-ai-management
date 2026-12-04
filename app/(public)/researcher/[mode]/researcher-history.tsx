@@ -1,3 +1,5 @@
+import {ResearcherOrderReport} from '../../../../components/researcher-order-report';
+import {storedResearcherOrderReport} from '../../../../lib/researcher-order-report';
 import {db} from '../../../../lib/staff-server';
 import {responsibilityLabel} from '../../../../lib/unified-intake-taxonomy';
 import styles from '../../public.module.css';
@@ -56,10 +58,10 @@ export async function ResearcherHistory({accountId,kind}:{accountId:string;kind:
   <h2>سوابق {kinds[kind]}</h2>
   {!rows.length?<p>هنوز سابقه‌ای برای این بخش ثبت نشده است.</p>:kind==='order'?<ul className={styles.researcherOrderList}>{rows.map(row=>
    <li key={row.id} id={'record-'+row.id}><details>
-    <summary><bdi>{row.reference||row.id}</bdi><span>{orderSubject(row)}</span><strong>مشاهدهٔ جزئیات</strong></summary>
-    <div><h3>{row.title}</h3><p>شناسهٔ پیگیری <bdi>{row.id}</bdi></p>
+    <summary><bdi>{row.receipt||row.reference||row.id}</bdi><span>{orderSubject(row)}</span><strong>مشاهدهٔ جزئیات</strong></summary>
+    <div><h3>{row.title}</h3><p>شناسهٔ پیگیری <bdi>{row.receipt||row.reference||row.id}</bdi></p>
      <p>تاریخ ثبت {date.format(new Date(row.created_at))}</p>
-     {row.description&&<p className={styles.researcherDescription}>{row.description}</p>}
+     {row.order_data?<ResearcherOrderReport rows={storedResearcherOrderReport(row.order_data)}/>:row.description&&<p className={styles.researcherDescription}>{row.description}</p>}
     </div>
    </details></li>)}</ul>:<div className={styles.researcherTable}>
   <table>
