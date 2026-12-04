@@ -3,6 +3,7 @@
 import {useState,type ReactNode} from 'react';
 import Link from 'next/link';
 import ResearcherCalendar from './researcher-calendar';
+import ResearcherHandovers from './researcher-handovers';
 import {Archive,ArrowDownToLine,ArrowUpFromLine,CheckCircle2,ClipboardList,Clock,CreditCard,FileText,FlaskConical,FolderOpen,PauseCircle,PlayCircle,ShieldCheck,Wallet} from 'lucide-react';
 import {ResearcherOrderReport} from '../../../../components/researcher-order-report';
 import type {readResearcherCases,readResearcherSampleRegistrations} from '../../../../lib/researcher-cases';
@@ -33,6 +34,18 @@ const hour=(value:string)=>value.includes('T')&&Number.isFinite(+stamp(value))?c
 const money=(value:number|null|undefined)=>value==null?'—':fa.format(value)+' ریال';
 const normalize=(value:string)=>value.replace(/[۰-۹٠-٩]/g,d=>String('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩'.indexOf(d)%10)).trim().toLowerCase();
 const included=(values:string[],search:string)=>normalize(values.join(' ')).includes(normalize(search));
+function sampleState(samples:{sampleId:string;group:string;kind:string}[]){
+ const latest=new Map<string,string>();
+ for(const sample of samples){
+  if(latest.has(sample.sampleId))continue;
+  const label=sample.group==='researcher'?'عودت‌شده به پژوهشگر':
+   sample.group==='return'?'در مسیر عودت':
+   sample.kind==='دریافت در آزمایشگاه'?'دریافت‌شده در آزمایشگاه':
+   sample.group==='lab'?'ارسال‌شده به آزمایشگاه':'تحویل‌شده به پذیرش';
+  latest.set(sample.sampleId,label);
+ }
+ return [...new Set(latest.values())].join('، ')||'ثبت نشده';
+}
 const payState=(item:Case)=>{
  const finances=item.projects.map((project:any)=>project.finance);
  if(!finances.length||finances.some((f:any)=>f.balance==null))return 'تعیین نشده';
@@ -149,22 +162,23 @@ export default function ResearcherCasesView({cases,sampleRegistrations}:{cases:C
     {!!active.projects.length&&<label>پروژه و فاکتور<select value={projectIndex} onChange={event=>{setProjectIndex(Number(event.target.value));setCategory('');setSelectedSample('')}}>{active.projects.map((p:any,index:number)=><option value={index} key={p.id}>{p.title} · {p.finance.number||'بدون فاکتور'}</option>)}</select></label>}
    </section>
    <dl className={dashboard.caseBrief}>
-    {([['شماره پرونده',active.reference],['شماره فاکتور',finance?.number],['پژوهشگر',active.name],['عنوان پروژه',project?.title||active.title],['آزمایشگاه‌ها',project?.labs.join('، ')],['مسئول پرونده',project?.responsible],['وضعیت اجرا',runState(active)],['تاریخ ثبت',day(active.created||'')]] as [string,string|undefined][]).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value||'—'}</dd></div>)}
+    {([['شماره پرونده',active.reference],['شماره فاکتور',finance?.number],['نام پژوهشگر',active.name],['عنوان پروژه',project?.title||active.title],['آزمایشگاه‌های مرتبط',project?.labs.join('، ')],['وضعیت نمونه',sampleState(project?.samples||[])],['مسئول پرونده',project?.responsible],['وضعیت اجرا',runState(active)],['تاریخ ثبت',day(active.created||'')]] as [string,string|undefined][]).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value||'—'}</dd></div>)}
    </dl>
    <nav className={dashboard.caseTabs} aria-label="جزئیات پرونده">{tabs.map(([name,Icon,tone],index)=><button type="button" key={name} data-tone={tone} aria-pressed={tab===index} onClick={()=>setTab(index)}><Icon size={16} aria-hidden="true"/>{name}</button>)}</nav>
    <section className={dashboard.panel}>
-    {tab===0?<><Fields items={[[ 'پژوهشگر',active.name],['ایمیل',active.email],['موبایل',active.phone],['نشانی',project?.address],['پذیرشگر',project?.receptionist||'تعیین نشده'],['ثبت‌کنندهٔ پرونده',project?.registeredBy],['مسئول پرونده',project?.responsible||'تعیین نشده'],['مسئول پیگیری درخواست',active.intakeAssignee],['شماره فاکتور',finance?.number||'صادر نشده'],['وضعیت اجرا',runState(active)]]}/><h3>PDF فاکتور</h3>
+    {tab===0?<><div className={dashboard.caseContacts}><Fields items={[['ایمیل',active.email],['موبایل',active.phone],['نشانی',project?.address],['پذیرشگر',project?.receptionist||'تعیین نشده'],['ثبت‌کنندهٔ پرونده',project?.registeredBy],['مسئول پیگیری درخواست',active.intakeAssignee]]}/></div><h3>PDF فاکتور</h3>
      {project?.invoices?.length?<ul>{project.invoices.map((file:{id:string;name:string;date:string})=><li key={file.id}>
       <a href={'/api/researcher/results?'+new URLSearchParams({project:project.id,file:file.id,kind:'invoice'})}>{file.name}</a> · {day(file.date||'')}
      </li>)}</ul>:<p>PDF فاکتور هنوز در پرونده منتشر نشده است.</p>}{active.description&&<p className={styles.researcherDescription}>{active.description}</p>}</>:
-     tab===1?<>{active.orderReport.length>0&&<ResearcherOrderReport rows={active.orderReport}/>}
+     tab===1?<>
       {serviceGroups.map(lab=>{
        const rows=project.services.filter((service:any)=>service.lab===lab);
        const due=[...new Set(rows.map((service:any)=>service.due).filter(Boolean))].map(value=>day(String(value))).join('، ');
        return <section key={lab} className={dashboard.labServices}><h3>{lab}</h3>{due&&<p>موعد اعلام‌شده {due}</p>}
-        <Table heads={['خدمت سفارش‌شده','تعداد','واحد','کد سفارش']} rows={rows.map((service:any)=>[service.name,fa.format(service.quantity),service.unit,service.code||'—'])}/>
+        <Table heads={['شرح خدمات','تعداد','واحد','توضیحات']} rows={rows.map((service:any)=>[service.name,fa.format(service.quantity),service.unit,service.notes||'—'])}/>
        </section>;
       })}
+      {active.orderReport.length>0&&<ResearcherOrderReport rows={active.orderReport}/>}
       {!active.orderReport.length&&!project?.services.length&&<p>خدمتی برای این پرونده ثبت نشده است.</p>}
      </>:
      tab===2?<><h2>گردش نمونه‌های من</h2>
@@ -180,6 +194,7 @@ export default function ResearcherCasesView({cases,sampleRegistrations}:{cases:C
           empty="تحویلی در این مرحله ثبت نشده است."/>
         </div>)}
        </section>)}
+      <ResearcherHandovers key={active.id+':'+(project?.id||'')} caseId={active.id} projectId={project?.id||''} labs={project?.labs||[]}/>
      </>:
      tab===3?<><h2>خلاصهٔ مالی و سوابق پرداخت</h2><Fields items={[[ 'شماره فاکتور',finance?.number||'صادر نشده'],['مبلغ کل فاکتور',money(finance?.total)],['مالیات و عوارض ثبت‌شده',money(finance?.tax)],['مجموع وصول‌شده',money(finance?.paid)],['مانده',money(finance?.balance)],['درصد مانده',finance?.total&&finance.balance!=null?fa.format(Math.round(finance.balance/finance.total*100))+'٪':'—'],['وضعیت',payState({...active,projects:project?[project]:[]})],['تعداد پرداخت‌ها',fa.format((finance?.receipts||[]).filter((r:any)=>r.kind==='receipt').length)]]}/>
       <h3>سوابق پرداخت و اسناد مالی</h3>

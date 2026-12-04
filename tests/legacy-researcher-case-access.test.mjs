@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
+import {createHash,randomBytes,randomUUID} from 'node:crypto';
 import {mkdir,mkdtemp,readFile,readdir,rm} from 'node:fs/promises';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -43,6 +44,7 @@ test('a staff reservation grants access after activation, without copying the ca
   };
   const outfile=join(directory,'handlers.mjs');
   await build({stdin:{contents:`
+   export {GET as getHandovers,POST as postHandover} from './app/api/researcher/handovers/route';
    export {readResearcherCorrespondence} from './lib/researcher-correspondence';
    export {writeMother,motherFile} from './lib/laboratory-mother';
    export {readResearcherCases,readResearcherSampleRegistrations,researcherResultFile,resultResearcherAccount} from './lib/researcher-cases';
@@ -51,7 +53,7 @@ test('a staff reservation grants access after activation, without copying the ca
     builder.onResolve({filter:/^cloudflare:workers$|^next\/(headers|navigation)$/},({path})=>({path,namespace:'test-binding'}));
     builder.onLoad({filter:/.*/,namespace:'test-binding'},({path})=>({contents:path==='cloudflare:workers'?
      'export const env={DB:globalThis.__legacyResearcherTestDb,BUCKET:globalThis.__legacyResearcherTestBucket};':
-     'export function redirect(){throw Error("Unexpected redirect")} export async function headers(){return new Headers()} export async function cookies(){return {get(){return undefined}}}'}));
+     'export function redirect(){throw Error("Unexpected redirect")} export async function headers(){return new Headers()} export async function cookies(){return {get(){return {value:globalThis.__legacyResearcherTestSession}}}}'}));
    },
   }]});
   const api=await import(pathToFileURL(outfile).href);
@@ -125,7 +127,37 @@ test('a staff reservation grants access after activation, without copying the ca
   const unlinked=(await api.readResearcherCases('other'))[0];
   assert.equal(unlinked.projects.length,0);
   assert.deepEqual(unlinked.orderReport,online.orderReport);
+  const tokens={};
+  for(const account of ['recipient','other']){
+   const token=randomBytes(32).toString('base64url');
+   tokens[account]=token;
+   await sql.query('INSERT INTO researcher_sessions(token_hash,account_id,session_version,expires_at) VALUES($1,$2,0,$3)',
+    [createHash('sha256').update(token).digest('hex'),account,Date.now()+60_000]);
+  }
+  const handover={stage:'delivery',sampleCode:'Fixture-1',storageMode:'۴ درجه سانتی‌گراد',location:'پذیرش پژوهشکده',
+   storageDetails:'قفسه ۲',temperature:'',from:'Fixture',to:'Reception',date:'2026-12-03',clock:'10:15',quantity:'2.5',unit:'میلی‌گرم',condition:'سالم'};
+  const key=randomUUID();
+  const handoverRequest=(project='',body,keyOverride=key)=>new Request('https://fixture.test/api/researcher/handovers?case=online&project='+project,body?{
+   method:'POST',headers:{origin:'https://fixture.test','content-type':'application/json','idempotency-key':keyOverride},body:JSON.stringify(body),
+  }:undefined);
+  assert.equal((await api.getHandovers(handoverRequest())).status,401);
+  globalThis.__legacyResearcherTestSession=tokens.recipient;
+  assert.equal((await api.postHandover(handoverRequest('',handover))).status,404);
+  globalThis.__legacyResearcherTestSession=tokens.other;
+  assert.equal((await api.postHandover(handoverRequest('',{...handover,date:'2026-02-31'}))).status,400);
+  const added=await api.postHandover(handoverRequest('',handover));
+  assert.equal(added.status,200);
+  assert.equal((await added.json()).quantity,2.5);
+  assert.equal((await api.postHandover(handoverRequest('',handover))).status,200);
+  assert.equal((await api.postHandover(handoverRequest('',{...handover,condition:'changed'}))).status,409);
+  assert.equal((await api.postHandover(handoverRequest('',{...handover,stage:'return'},randomUUID()))).status,200);
+  assert.equal((await (await api.getHandovers(handoverRequest())).json()).rows.length,2);
+
   await sql.query("UPDATE ops_items SET routing=$1 WHERE id='online'",[JSON.stringify({laboratoryProjectId:'legacy'})]);
+  assert.equal((await (await api.getHandovers(handoverRequest('legacy'))).json()).rows.length,2);
+  globalThis.__legacyResearcherTestSession=tokens.recipient;
+  assert.equal((await api.getHandovers(handoverRequest('legacy'))).status,404);
+  delete globalThis.__legacyResearcherTestSession;
   assert.equal(await api.resultResearcherAccount('legacy'),'other');
   assert.equal(await api.researcherResultFile('recipient','legacy','shared'),null);
   assert.equal(await api.researcherResultFile('other','legacy','shared'),null);
