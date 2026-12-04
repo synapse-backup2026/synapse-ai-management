@@ -18,7 +18,7 @@ export const opsStatuses:Record<string,string>={open:'جدید',doing:'در حا
 export function categoryFor(subtype:string){return operationCategories.find(c=>c.items.includes(subtype))}
 export const administrativeSubtypes=['استخدام و همکاری علمی','امور داخلی و مدیریت'];
 export const technicalSubtypes=['مشکلات سایت و فرم سفارش','امنیت حساب و دسترسی سامانه'];
-export function canUseOps(user:any){return !!user&&!user.laboratory&&(user.manager||['operations','calls','billing_ops','results_ops','administration_ops','security_ops'].some(s=>hasDataAccess(user,s)))}
+export function canUseOps(user:any){return !!user&&!user.laboratory&&(user.manager||['operations','calls','billing_ops','results_ops','administration_ops','security_ops'].some(s=>hasDataAccess(user,s))||organizationalCode(user.username||user.organizationalUsername||'')==='executive_director'&&hasDataAccess(user,'projects'))}
 function departmentAccess(user:any,item:any){const scope=item.access_scope||item.accessScope;return scope==='administration'&&item.category==='internal'&&administrativeSubtypes.includes(item.subtype)&&hasDataAccess(user,'administration_ops')||scope==='security'&&item.category==='system'&&technicalSubtypes.includes(item.subtype)&&hasDataAccess(user,'security_ops')}
 export function canUseOpsCategory(user:any,item:any){if(!canUseOps(user))return false;if(user.manager)return true;
  const unified=requestRouting(item)?.unifiedIntake;

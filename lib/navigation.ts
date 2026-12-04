@@ -1,3 +1,4 @@
+import {canOpenScientificCenter} from './science-policy.ts';
 import {laboratoryDomains} from './laboratory-center-policy.ts';
 import {hasAccess,hasDataAccess} from './auth-policy.ts';
 export type NavItem={label:string,href:string,enabled:boolean,category?:string};
@@ -5,7 +6,7 @@ export type NavGroup={id:string,label:string,items:NavItem[]};
 function navigationDefinitions(user:any):NavGroup[]{const can=(scope:string)=>hasAccess(user,scope);const item=(label:string,href:string,enabled=true,category?:string)=>({label,href,enabled,...(category?{category}:{})});if(user.laboratory)return [{id:'management',label:'مدیریت و راهبری پژوهشکده',items:[item('مدیریت و پیگیری درخواست‌ها','/operations?view=dispatch')]},{id:'operations',label:'پذیرش و ارتباطات',items:[item('پذیرش، ارتباط و پشتیبانی','/operations'),item('تیکت و پشتیبانی','/operations?view=tickets')]},{id:'laboratory-cases',label:'مدیریت پرونده پژوهشگران',items:[item('اطلاعات جامع پرونده پروژه‌ها','/laboratories')]},{id:'laboratories',label:'آزمایشگاه‌های پژوهشکده',items:laboratoryDomains.map(d=>item(d.title,'/laboratories?domain='+d.id))}];return [
 {id:'operations',label:'پذیرش و ارتباطات',items:[item('پذیرش، ارتباط و پشتیبانی','/operations',user.manager||['operations','calls','billing_ops','results_ops'].some(can)),item('تیکت و پشتیبانی','/operations?view=tickets',user.manager||['operations','billing_ops','results_ops'].some(can))]},
 {id:'work',label:'کارتابل و برنامه‌ریزی',items:[item('کارتابل و برنامه‌ریزی','/staff?view=dashboard')]},
-{id:'research',label:'مرکز مشاوره علمی',items:[item('مشاوره‌های علمی و پژوهشی','/work/science',can('science'))]},
+{id:'research',label:'مدیریت امور علمی',items:[item('مدیریت امور علمی','/work/science',canOpenScientificCenter(user))]},
  {id:'laboratory-cases',label:'مدیریت پرونده پژوهشگران',items:[
  item('اطلاعات جامع پرونده پروژه‌ها','/laboratories',can('lab')||can('lab_operations')||can('sample_intake')||can('research_supervision')||can('finance_ops')||can('customer_ops')),
  item('پرونده‌های مالی پروژه‌ها','/finance/invoices',can('finance_ops')),
