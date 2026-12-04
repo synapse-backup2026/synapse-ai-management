@@ -6,12 +6,14 @@
 .contactBar{min-height:43px;display:flex;align-items:center;justify-content:space-between;gap:.65rem}
 .contactDetails{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem 1rem;margin:0;font:inherit;color:#c6d9eb;font-size:.73rem}
 .contactDetails :is(a,span),.staff{display:inline-flex;align-items:center;gap:.30rem;color:inherit;text-decoration:none}
+.contactLinks{display:flex;align-items:center;gap:inherit}
 .contactDetails svg{color:#81d6ed;flex:none}
 .staff{white-space:nowrap;border:1px solid #7ec9e97d;border-radius:.45rem;background:#153b5c;padding:.27rem .66rem;font-size:.78rem}
 .navigation{display:flex;align-items:center;gap:clamp(1rem,3vw,3rem);min-height:61px;border-top:1px solid #8cc4e526}
 .brand{display:block;width:clamp(115px,16vw,245px);line-height:0;flex:none;margin-inline-start:auto;mix-blend-mode:screen}
 .brand img{width:100%;height:auto;filter:contrast(1.34) brightness(1.08)}
 .navigation nav{display:flex;flex-wrap:wrap;align-items:center;gap:.1rem clamp(.8rem,2.1vw,2.2rem)}
+.mobileMenu{display:none}
 .navigation nav a{padding:.45rem .12rem;border-bottom:1px solid transparent;color:#eef6ff;text-decoration:none;font-size:.9rem;font-weight:650;transition:color .18s,border-color .18s}
 .navigation nav a:hover,.navigation nav a:focus-visible{color:#78ecff;border-color:#78ecff}
 .contactDetails a:hover,.staff:hover{color:#78ecff}
@@ -35,24 +37,52 @@
 .actions svg{flex:none;color:#b5effc}
 .landing a:focus-visible{outline:2px solid #a6f5ea;outline-offset:3px}
 @media(max-width:850px){
+ .landing{min-height:0}
  .contactBar,.navigation{width:calc(100% - 1.5rem);padding-block:.45rem}
- .contactBar{align-items:flex-start}
+ .contactBar{position:relative;display:block}
+ .contactDetails{display:grid;min-height:44px;gap:.45rem}
+ .contactDetails > span{min-height:44px;padding-inline-end:7.25rem}
+ .contactLinks{flex-wrap:nowrap;white-space:nowrap;gap:clamp(.4rem,2.4vw,1rem)}
+ .contactLinks a{font-size:clamp(.64rem,2.95vw,.78rem)}
+ .contactBar .staff{position:absolute;inset-block-start:.45rem;inset-inline-end:0}
  .navigation{gap:.65rem}
- .navigation nav{gap:0 .65rem}
- .navigation nav a{font-size:.77rem}
- .hero{display:flex;flex-direction:column-reverse}
- .heroCopy{position:static;width:auto;padding:1.2rem 1rem .85rem;background:linear-gradient(130deg,#11477e,#081e54)}
- .neon{margin:.75rem 0}
- .actions{margin-top:.8rem}
+ .navigation .desktopMenu{display:none}
+ .mobileMenu{display:block;position:relative}
+ .mobileMenu summary{
+  display:flex;align-items:center;gap:.45rem;min-height:44px;padding-inline:.65rem;
+  color:#eef6ff;border:1px solid #7ec9e97d;border-radius:.55rem;list-style:none;cursor:pointer
+ }
+ .mobileMenu summary::-webkit-details-marker{display:none}
+ .mobileMenu summary:focus-visible{outline:2px solid #a6f5ea;outline-offset:3px}
+ .mobileMenu[open]{z-index:2}
+ .mobileMenu[open] nav{
+  position:absolute;inset-block-start:calc(100% + .4rem);inset-inline-start:0;
+  display:grid;width:min(17rem,calc(100vw - 1.5rem));padding:.35rem .65rem;
+  background:#0b2548;border:1px solid #467698;border-radius:.65rem;box-shadow:0 10px 24px #020e1a66
+ }
+ .mobileMenu nav a{display:flex;align-items:center;min-height:44px;padding:.3rem .4rem}
+ .staff{flex:none;min-height:44px}
+ .hero{display:flex;flex-direction:column}
+ .heroCopy{display:contents}
+ .heroIntro,.heroAccess{padding:1rem;background:linear-gradient(130deg,#11477e,#081e54)}
+ .heroIntro{order:-1}
+ .heroIntro h1{white-space:nowrap;font-size:clamp(1rem,5.25cqw,2rem)}
+ .heroAccess{text-align:center}
+ .heroAccess .neon{display:none}
+ .actions{margin-top:.8rem;margin-inline:auto;gap:.5rem}
+ .contactBar .staff,.actions a,.actions a:first-child{
+  color:#2c1605;background:linear-gradient(135deg,#ffd094,#ff9e43);border-color:#ffbf79;box-shadow:none
+ }
+ .contactBar .staff:hover,.actions a:hover{color:#2c1605;background:#ffd5a1}
+ .actions a{gap:.35rem;padding-inline:.45rem}
+ .actions small,.actions svg{color:#502b0d}
+ .actions small{white-space:normal}
 }
-@media(max-width:360px){.actions{grid-template-columns:1fr}}
 @media(max-width:410px){
- .contactBar{flex-wrap:wrap}
- .navigation{align-items:flex-start}
- .brand{width:74px}
- .actions{gap:.4rem}
+ .brand{width:110px}
  .actions svg{width:15px}
 }
+@media(max-width:360px){.actions{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.actions a,.navigation nav a{transition:none}}
 
 .access{display:grid;max-width:none;margin:0;align-content:center;justify-items:center;gap:1rem;padding:2rem 1rem;background:#0b2144}
