@@ -80,7 +80,10 @@ export function researcherOrderReport(value) {
     plain(job.sections)&&`برش در هر لام: ${plain(job.sections)}`,
     plain(job.slides)&&`لام در هر بلوک: ${plain(job.slides)}`,
     Object.hasOwn(surfaces,plain(job.surface))&&surfaces[plain(job.surface)],
-    list(job.stains),job.otherStain,list(job.advanced),job.ihc?'IHC':'',job.tunel?'TUNEL':'',job.markers,list(job.imaging),list(job.analysis)],' · '));
+    list(job.stains),job.otherStain,list(job.advanced),job.ihc?'IHC':'',job.tunel?'TUNEL':'',
+    job.detection==='dab'?'رنگ‌زا DAB':job.detection==='if'?join(['فلورسنت IF',job.ifCount],' · '):'',
+    job.markers,job.markerSource==='client'?'تأمین آنتی‌بادی توسط کارفرما':job.markerSource==='center'?'تأمین آنتی‌بادی توسط پژوهشکده':'',
+    list(job.imaging),list(job.analysis),job.notes],' · '));
   }
  }
  if(selected.has('mol')){
