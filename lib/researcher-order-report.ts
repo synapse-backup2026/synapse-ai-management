@@ -8,7 +8,7 @@ const labels: Record<string, string> = {
  animal:'مطالعهٔ حیوانی', lab:'خدمات آزمایشگاهی', consult:'مشاوره و طراحی مطالعه',
  rat:'رت', mouse:'موش', rabbit:'خرگوش', other:'سایر',
  male:'نر', female:'ماده', both:'هر دو جنس', review:'تعیین با مشاورهٔ تیم علمی',
- none:'ندارد', tissue:'بافت', serum:'سرم', plasma:'پلاسما', blood:'خون کامل',
+ none:'ندارد', tissue:'بافت', soft_tissue:'بافت نرم', hard_tissue:'بافت سخت', serum:'سرم', plasma:'پلاسما', blood:'خون کامل',
  cell:'سلول / لیزات', rna:'RNA / DNA', protein:'پروتئین', medium:'محیط کشت', urine:'ادرار',
  frozen:'فریزشده', fresh:'تازه', fixed:'فیکس‌شده', processed:'فرآوری‌شده',
  treadmill:'تردمیل', aerobic:'هوازی', endurance:'استقامتی', ladder:'نردبان مقاومتی',
@@ -67,7 +67,7 @@ export function researcherOrderReport(value: unknown): OrderReportRow[] {
  }
  for(const entry of items(form.samples)){
   const sample=record(entry);
-  row(join(['نمونه',sample.id],' '),join([translate(sample.type),sample.name,plain(sample.count)&&`${plain(sample.count)} نمونه`,translate(sample.storage),sample.storageNote,plain(sample.purpose)&&`آزمون: ${plain(sample.purpose)}`,sample.notes],' · '));
+  row(join(['نمونه',sample.id],' '),join([translate(sample.type),sample.name,sample.region,plain(sample.count)&&`${plain(sample.count)} نمونه`,translate(sample.storage),sample.storageNote,plain(sample.purpose)&&`آزمون: ${plain(sample.purpose)}`,sample.notes],' · '));
  }
  if(selected.has('hist')){
   for(const entry of items(record(form.hist).jobs)){
