@@ -5,6 +5,7 @@ body{margin:0;background:#fff;font-family:Vazirmatn,Tahoma,Arial,sans-serif}
 .order-top,.notice{margin:8px clamp(4px,1vw,12px);padding:7px 10px;font-size:13px}
 .order-top{display:flex;align-items:center;gap:12px}
 .notice{border-radius:8px;background:#fff3df;color:#794a0d}
+body.order-embedded:has(.sn-first) > :is(.order-top,.notice){display:none}
 </style></head><body><div class="order-top"><a href="/researcher/account" target="_top">بازگشت به کارتابل</a><span id="save-feedback" role="status"></span></div><div class="notice">درخواست در حساب پژوهشگری شما ثبت می‌شود. ثبت درخواست به معنی پذیرش علمی یا مالی نیست.</div>    <div id="synapse-synapse-order-24" class="synapse-order-root" dir="rtl">
       <div class="synapse-loading">در حال آماده‌سازی فرم SYNAPSE…</div>
     </div>
@@ -20,10 +21,17 @@ body{margin:0;background:#fff;font-family:Vazirmatn,Tahoma,Arial,sans-serif}
 .synapse-order-root .sn-btn{background:var(--sn);color:white;border:1px solid var(--sn);border-radius:11px;padding:11px 20px;cursor:pointer;font:inherit;font-weight:600}.synapse-order-root .sn-btn:disabled{opacity:.45;cursor:not-allowed}.synapse-order-root .sn-btn.sn-secondary{background:white;color:var(--sn);border-color:#c6d3df}.synapse-order-root .sn-btn.sn-danger{background:#fff;color:#a52c36;border-color:#e3b6b8}.synapse-order-root .sn-actions{border-top:1px solid var(--line);margin-top:22px;padding-top:18px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .synapse-order-root .sn-pill{display:inline-block;padding:2px 9px;border-radius:100px;background:#eff5fa;color:#234866;font-size:12px;margin:2px}.synapse-order-root .sn-listrow{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:10px;padding:10px;margin:7px 0}.synapse-order-root .sn-caption{font-size:12px;color:var(--muted)}.synapse-order-root .sn-alert{border:1px solid #dfb58a;background:#fff8ee;padding:12px;border-radius:10px;font-size:13px}.synapse-order-root .sn-error{background:#fff1f1;color:#9a2231;border:1px solid #edc1c1;border-radius:10px;padding:12px;margin-top:12px}.synapse-order-root .sn-success{background:#eefaf2;color:#175e38;padding:20px;border-radius:12px}
 .synapse-order-root details{border:1px solid var(--line);border-radius:12px;margin:9px 0;padding:11px 13px}.synapse-order-root summary{cursor:pointer;font-weight:700}.synapse-order-root table{border-collapse:collapse;width:100%;font-size:13px;table-layout:fixed;overflow-wrap:anywhere}.synapse-order-root th,.synapse-order-root td{border-bottom:1px solid #e0e8ef;padding:8px;text-align:right;vertical-align:top}.synapse-order-root .sn-detail-list{max-height:200px;overflow:auto}.synapse-order-root .sn-nav select{max-width:280px}.synapse-order-root .sn-required:after{content:' *';color:#b63038}
-.synapse-order-root .sn-first{padding:clamp(10px,1.5vw,18px);border-radius:14px}
-.synapse-order-root .sn-first .sn-brand{font-size:20px}
-.synapse-order-root .sn-first .sn-progress{margin:8px 0 11px;height:4px}
-.synapse-order-root .sn-first h2{margin-bottom:6px;font-size:17px}
+.synapse-order-root .sn-first{padding:clamp(10px,1.5vw,18px);border-radius:14px;border-color:#c1d9e9}
+.synapse-order-root .sn-first-head{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;margin-bottom:8px;padding:5px 8px;border:1px solid #c5ddeb;border-radius:9px;background:#f0f7fc}
+.synapse-order-root .sn-first-head h2{margin:0;font-size:16px}
+.synapse-order-root .sn-first-head .sn-nav{display:flex;align-items:center;gap:6px;max-width:100%}
+.synapse-order-root .sn-first-head .sn-small{white-space:nowrap}
+.synapse-order-root .sn-first-head select{min-width:0;padding:4px 7px;border-radius:7px;border-color:#a9c8dc;font-size:12px}
+.synapse-order-root .sn-first .sn-field :is(input,textarea,select){border-color:#b9d1e2;background:#fbfdff}
+.synapse-order-root .sn-first .sn-card{border-color:#cadce9;background:#f8fbfe}
+.synapse-order-root .sn-first .sn-opt{border-color:#c3d8e8;background:#fff}
+.synapse-order-root .sn-first .sn-opt:has(input:checked){border-color:#55a0cc;background:#e6f4ff}
+.synapse-order-root .sn-first .sn-caption{color:#516579}
 .synapse-order-root .sn-first .sn-grid{gap:7px 12px}
 .synapse-order-root .sn-first .sn-field{margin:0;gap:3px;font-size:13px;min-width:0}
 .synapse-order-root .sn-first .sn-field :is(input,textarea,select){min-height:38px;padding:6px 9px;border-radius:8px}
@@ -43,6 +51,9 @@ body{margin:0;background:#fff;font-family:Vazirmatn,Tahoma,Arial,sans-serif}
 <script>(function(){
 'use strict';
 const root=document.getElementById("synapse-synapse-order-24");
+const embedded=window.parent!==window;
+document.body.classList.toggle('order-embedded',embedded);
+const orderNotice=document.querySelector('.notice').textContent;
 const esc=x=>String(x==null?'':x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uniq=a=>[...new Set(a)];
 const list={
@@ -198,7 +209,12 @@ if(s==='client')body=renderClient();
 else if(['animal','disease','intervention','behavior'].includes(s))body=renderAnimal(s);
 else if(s==='samples')body=`${S.kind==='animal'?textarea('جزئیات برداشت، کشتار، آماده‌سازی یا زمان نمونه‌برداری','animal.samplingDetails'):''}${samplesView()}${sampleDraft()}`;
 else if(s.startsWith('hist.'))body=renderHist(s);else if(s.startsWith('mol.'))body=renderMol(s);else if(s.startsWith('cell.'))body=renderCell(s);else if(s.startsWith('bio.'))body=renderBio(s);else if(s.startsWith('micro.'))body=renderMicro(s);else if(s==='misc.detail')body=renderMisc();else if(s==='review')body=review();
-let total=st.length,ind=pos+1;root.innerHTML=`<div class="sn-shell${s==='client'?' sn-first':''}"><div class="sn-head"><div><div class="sn-brand">SYNAPSE</div><div class="sn-small">Integrated Research Services Request</div></div><div class="sn-nav"><div class="sn-small">مرحله ${ind} از ${total}</div><select aria-label="رفتن به بخش دیگر" data-jump>${st.map((p,i)=>`<option value="${i}" ${i===pos?'selected':''}>${esc(paths[p])}</option>`).join('')}</select></div></div><div class="sn-progress"><div class="sn-bar" style="width:${Math.round(ind/total*100)}%"></div></div><h2>${esc(paths[s])}</h2>${body}${error?`<div class="sn-error" role="alert">${esc(error)}</div>`:''}<div class="sn-actions"><button type="button" class="sn-btn sn-secondary" data-act="prev" ${pos===0?'disabled':''}>مرحله قبل</button><button type="button" class="sn-btn" data-act="${s==='review'?'submit':'next'}" ${sending?'disabled':''}>${s==='review'?(sending?'در حال ثبت...':'ثبت و ارسال درخواست'):'ادامه ←'}</button></div><p class="sn-caption">این فرم درخواست اولیه پژوهشی است. پذیرش علمی، حجم نمونه، پروتکل، هزینه و زمان پس از بررسی توسط پژوهشکده تأیید می‌شود.</p></div>`;
+const total=st.length,ind=pos+1;
+const navigation=`<div class="sn-nav"><div class="sn-small">مرحله ${ind} از ${total}</div><select aria-label="رفتن به بخش دیگر" data-jump>${st.map((p,i)=>`<option value="${i}" ${i===pos?'selected':''}>${esc(paths[p])}</option>`).join('')}</select></div>`;
+const heading=s==='client'
+ ? `<div class="sn-first-head"><h2>${esc(paths[s])}</h2>${navigation}</div>`
+ : `<div class="sn-head"><div><div class="sn-brand">SYNAPSE</div><div class="sn-small">Integrated Research Services Request</div></div>${navigation}</div><div class="sn-progress"><div class="sn-bar" style="width:${Math.round(ind/total*100)}%"></div></div><h2>${esc(paths[s])}</h2>`;
+root.innerHTML=`<div class="sn-shell${s==='client'?' sn-first':''}">${heading}${body}${error?`<div class="sn-error" role="alert">${esc(error)}</div>`:''}<div class="sn-actions"><button type="button" class="sn-btn sn-secondary" data-act="prev" ${pos===0?'disabled':''}>مرحله قبل</button><button type="button" class="sn-btn" data-act="${s==='review'?'submit':'next'}" ${sending?'disabled':''}>${s==='review'?(sending?'در حال ثبت...':'ثبت و ارسال درخواست'):'ادامه ←'}</button></div><p class="sn-caption">این فرم درخواست اولیه پژوهشی است. پذیرش علمی، حجم نمونه، پروتکل، هزینه و زمان پس از بررسی توسط پژوهشکده تأیید می‌شود.</p>${s==='client'&&embedded?`<p class="sn-caption">${esc(orderNotice)}</p>`:''}</div>`;
 }
 function scrub(){let copy=JSON.parse(JSON.stringify(S));delete copy.sampleDraft;delete copy.hist.draft;for(const m of Object.values(copy.mol.sub))delete m.draft;delete copy.bio.extraDraft;delete copy.bio.elisaDraft;return copy;}
 function checkAll(){if(!S.client.name.trim()||!S.client.phone.trim()||!S.client.email.trim())return 'مشخصات کارفرما کامل نیست.';if(!S.consent)return 'تأیید ثبت اطلاعات الزامی است.';if(S.kind==='lab'&&!S.services.length)return 'خدمات آزمایشگاهی را انتخاب کنید.';if(S.services.includes('hist')&&!S.hist.jobs.length)return 'سفارش بافت‌شناسی ثبت نشده است.';if(S.services.includes('mol')&&!S.mol.paths.length)return 'یک روش مولکولی انتخاب کنید.';if(S.services.includes('cell')&&!S.cell.tests.length&&!S.cell.otherTest.trim())return 'هیچ آزمون سلولی انتخاب نشده است.';if(S.services.includes('bio')&&!S.bio.tests.length&&!S.bio.elisaTargets.length)return 'هیچ آزمون بیوشیمیایی انتخاب نشده است.';if(S.services.includes('micro')&&!S.micro.tests.length&&!S.micro.otherTest.trim())return 'آزمون میکروب‌شناسی مشخص نشده است.';if(S.services.includes('misc')&&(!S.misc.title.trim()||!S.misc.description.trim()))return 'شرح سایر خدمات ناقص است.';return ''}
