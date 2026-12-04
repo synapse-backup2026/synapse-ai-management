@@ -1,10 +1,11 @@
 'use client';
 
-import {useState,type ReactNode} from 'react';
+import {useEffect,useRef,useState,type ReactNode} from 'react';
 import Link from 'next/link';
 import ResearcherCalendar from './researcher-calendar';
 import ResearcherHandovers from './researcher-handovers';
-import {Archive,ArrowDownToLine,ArrowUpFromLine,CheckCircle2,ClipboardList,Clock,CreditCard,FileText,FlaskConical,FolderOpen,PauseCircle,PlayCircle,ShieldCheck,Wallet} from 'lucide-react';
+import {portalBackEvent} from '../../../../components/workspace/portal-navigation';
+import {Archive,CheckCircle2,ClipboardList,Clock,CreditCard,FileText,FlaskConical,FolderOpen,PauseCircle,PlayCircle,ShieldCheck,Wallet} from 'lucide-react';
 import {ResearcherOrderReport} from '../../../../components/researcher-order-report';
 import type {readResearcherCases,readResearcherSampleRegistrations} from '../../../../lib/researcher-cases';
 import dashboard from './dashboard-home.module.css';
@@ -12,10 +13,6 @@ import styles from '../../public.module.css';
 
 type Case=Awaited<ReturnType<typeof readResearcherCases>>[number];
 type SampleRegistration=Awaited<ReturnType<typeof readResearcherSampleRegistrations>>[number];
-const custodyGroups=[
- ['intake','تحویل محقق به پذیرش'],['lab','تحویل پذیرش به آزمایشگاه'],
- ['return','عودت آزمایشگاه به پذیرش'],['researcher','تحویل نهایی به محقق'],
-] as const;
 const serviceColumns=['شرح خدمات','تعداد','واحد','توضیحات'];
 const categories:Record<string,string>={raw:'داده‌های خام',images:'تصاویر و میکروگراف‌ها',spreadsheet:'Excel / CSV',graphpad:'GraphPad Prism',analysis:'تحلیل آماری و نمودارها',report:'گزارش نهایی PDF / Word',other:'سایر مستندات'};
 const summaries=[
@@ -32,7 +29,6 @@ const clock=new Intl.DateTimeFormat('fa-IR',{hour:'2-digit',minute:'2-digit',tim
 const stamp=(value:string)=>/^\d{4}-\d{2}-\d{2}$/.test(value)?new Date(value+'T12:00:00Z'):new Date(value);
 const day=(value:string)=>Number.isFinite(+stamp(value))?persian.format(stamp(value)):'—';
 const hour=(value:string)=>value.includes('T')&&Number.isFinite(+stamp(value))?clock.format(stamp(value)):'—';
-const money=(value:number|null|undefined)=>value==null?'—':fa.format(value)+' ریال';
 const normalize=(value:string)=>value.replace(/[۰-۹٠-٩]/g,d=>String('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩'.indexOf(d)%10)).trim().toLowerCase();
 const included=(values:string[],search:string)=>normalize(values.join(' ')).includes(normalize(search));
 function sampleState(samples:{sampleId:string;group:string;kind:string}[]){
@@ -74,37 +70,117 @@ function Fields({items}:{items:[string,ReactNode][]}){
 }
 
 function PaymentPreview({invoice,balance,onBack}:{invoice:string;balance:number|null;onBack:()=>void}){
- const [confirmed,setConfirmed]=useState(false);
+ const [entered,setEntered]=useState('');
  const [checked,setChecked]=useState(false);
- const status=!invoice?'برای این پرونده هنوز فاکتوری صادر نشده است.':balance===0?'این فاکتور تسویه شده است.':balance==null?'ماندهٔ قابل پرداخت هنوز تعیین نشده است.':'درگاه بانکی هنوز به این پرونده متصل نیست.';
+ const amount=normalize(entered).replace(/[٬,\s]/g,'');
+ const amountRial=/^\d+$/.test(amount)?Number(amount)*10:0;
+ const valid=Number.isSafeInteger(amountRial)&&amountRial>0&&balance!=null&&amountRial<=balance;
  return <section className={dashboard.panel} aria-labelledby="case-payment-title">
   <h2 id="case-payment-title">پرداخت آنلاین پرونده</h2>
   <div className={dashboard.checkoutGrid}>
    <section className={dashboard.checkoutCard}>
-    <h3><CreditCard aria-hidden="true"/> ادامهٔ پرداخت</h3>
-    <div><p>مشخصات فاکتور را بررسی کنید. پس از اتصال بانک، شمارهٔ کارت، CVV2 و رمز پویا را در درگاه بانک وارد می‌کنید.</p>
-     <label className={dashboard.checkoutConfirm}><input type="checkbox" checked={confirmed} onChange={event=>{setConfirmed(event.target.checked);setChecked(false)}}/> شمارهٔ فاکتور و مانده را بررسی کردم</label>
+    <h3><CreditCard aria-hidden="true"/> مبلغ پرداختی</h3>
+    <div><form onSubmit={event=>{event.preventDefault();if(valid)setChecked(true)}}>
+     <label className={dashboard.paymentAmount}>مبلغ این پرداخت (تومان)
+      <input inputMode="numeric" name="paymentAmount" value={entered} maxLength={24} required
+       onChange={event=>{setEntered(event.target.value);setChecked(false)}} aria-describedby="payment-amount-hint"/>
+     </label>
+     <p id="payment-amount-hint">{entered&&!valid?'مبلغ باید عددی صحیح، بزرگ‌تر از صفر و حداکثر برابر مانده باشد.':'می‌توانید بخشی از ماندهٔ فاکتور را انتخاب کنید.'}</p>
+     {valid&&<p>مانده پس از تأیید این پرداخت {toman(balance!-amountRial)}</p>}
      <div className={dashboard.checkoutActions}>
-      <button type="button" disabled={!confirmed} onClick={()=>setChecked(true)}>بررسی امکان پرداخت</button>
-      <button type="button" onClick={onBack}>انصراف و بازگشت به پرونده</button>
+      <button type="submit" disabled={!valid}>بررسی پرداخت</button>
+      <button type="button" onClick={onBack}>بازگشت به پرونده</button>
      </div>
-     {checked&&<p role="status">{status}</p>}
-    </div>
+     {checked&&<p role="status">درگاه بانکی هنوز متصل نیست. پرداختی ثبت نشد.</p>}
+    </form></div>
    </section>
    <section className={dashboard.checkoutCard}>
     <h3><ShieldCheck aria-hidden="true"/> اطلاعات پذیرنده و فاکتور</h3>
-    <div><Fields items={[[ 'پذیرنده','پژوهشکده سلول و بافت هوشمند'],['شماره فاکتور',invoice||'صادر نشده'],['ماندهٔ قابل پرداخت',money(balance)],['وضعیت درگاه','در انتظار اتصال بانکی']]}/></div>
+    <div><Fields items={[[ 'پذیرنده','پژوهشکده سلول و بافت هوشمند'],['شماره فاکتور',invoice],['ماندهٔ قابل پرداخت',toman(balance)],['وضعیت درگاه','در انتظار اتصال بانکی']]}/></div>
    </section>
   </div>
  </section>;
 }
+
+type CaseFinance={
+ number:string;net:number|null;tax:number|null;taxBps:number|null;total:number|null;paid:number|null;balance:number|null;issued:boolean;
+ receipts:{id:string;kind:string;amount_rial:string|number;reference:string;paid_at:string;status:string}[];
+};
+const toman=(value:number|null|undefined)=>value==null?'—':fa.format(value/10)+' تومان';
+const percent=(value:number)=>fa.format(Math.round(value*100)/100)+'٪';
+const receiptStatus:Record<string,string>={verified:'تأییدشده',reported:'در انتظار تأیید',needs_correction:'نیازمند اصلاح',rejected:'رد شده'};
+
+function InvoicePayments({finance,openCheckout}:{finance?:CaseFinance;openCheckout:()=>void}){
+ const total=finance?.total,paid=finance?.paid,balance=finance?.balance;
+ const paidPercent=total&&paid!=null?percent(paid/total*100):'—';
+ let running=0,receiptNumber=0,refundNumber=0;
+ const rows=(finance?.receipts||[]).map(receipt=>{
+  const amount=Number(receipt.amount_rial);
+  const refund=receipt.kind==='refund';
+  if(receipt.status==='verified')running+=refund?-amount:amount;
+  return [
+   refund?'استرداد '+fa.format(++refundNumber):'پرداخت '+fa.format(++receiptNumber),
+   day(receipt.paid_at),toman(amount),receiptStatus[receipt.status]||'تأیید نشده',
+   total!=null?toman(Math.max(total-Math.max(running,0),0)):'—',receipt.reference||'—',
+  ];
+ });
+ if(paid!=null&&total!=null&&paid!==Math.max(running,0)){
+  const difference=paid-running;
+  rows.push(['تعدیل ثبت‌شدهٔ دفتر مالی','—',toman(difference),'تأییدشده',toman(balance),'—']);
+ }
+ return <>
+  <h2>خلاصهٔ مالی و سوابق پرداخت</h2>
+  <div className={dashboard.invoiceSummary}>
+   <Table heads={['مبلغ فاکتور پیش از مالیات',finance?.taxBps!=null?'مالیات و عوارض ('+percent(finance.taxBps/100)+')':'مالیات و عوارض','مبلغ کل قابل پرداخت','وضعیت پرداخت']}
+    rows={[[toman(finance?.net),toman(finance?.tax),toman(total),balance===0?'تسویه‌شده':paid==null?'تعیین نشده':paid>0?'پرداخت بخشی':'در انتظار پرداخت']]} keepHead/>
+   <Table heads={['پرداخت تأییدشده','ماندهٔ قابل پرداخت','درصد پرداخت‌شده','تعداد پرداخت‌ها']}
+    rows={[[toman(paid),toman(balance),paidPercent,fa.format(receiptNumber)]]} keepHead/>
+  </div>
+  <h3>سوابق پرداخت و اسناد مالی</h3>
+  <Table heads={['پرداخت','تاریخ واریز','مبلغ','وضعیت تأیید','مانده پس از پرداخت‌های تأییدشده','شماره پیگیری']} rows={rows} keepHead/>
+  <div className={dashboard.caseControls}>
+   <button type="button" onClick={openCheckout} disabled={!finance?.issued||balance==null||balance<=0}>پرداخت آنلاین</button>
+   <Link href="/researcher/account?section=support">پیگیری پرداخت از پشتیبانی</Link>
+  </div>
+  {!finance?.issued&&<p>پرداخت آنلاین پس از صدور فاکتور قابل انتخاب است.</p>}
+ </>;
+}
+
+type PublishedResult={id:string;name:string;section:string;date:string};
+function CaseResults({invoice,projectId,files}:{invoice:string;projectId:string;files:PublishedResult[]}){
+ const [category,setCategory]=useState('');
+ const url=(file:PublishedResult)=>'/api/researcher/results?'+new URLSearchParams({project:projectId,file:file.id});
+ const report=files.filter(file=>file.section==='report');
+ return <>
+  <h2>داده‌ها و نتایج {invoice?'· فاکتور '+invoice:''}</h2>
+  <div className={dashboard.resultLibrary}>
+   {Object.entries(categories).map(([key,label])=>{
+    const group=files.filter(file=>file.section===key);
+    return <section key={key} className={dashboard.resultCategory}>
+     <h3>{label}</h3>
+     {group.slice(0,2).map(file=><a key={file.id} href={url(file)} title={file.name}>{file.name}</a>)}
+     {!group.length&&<p>پیوستی منتشر نشده است.</p>}
+     {group.length>0&&<button type="button" aria-pressed={category===key} onClick={()=>setCategory(category===key?'':key)}>پیوست‌ها ({fa.format(group.length)})</button>}
+    </section>;
+   })}
+  </div>
+  <h3>{category?categories[category]:'پیوست‌های منتشرشده'}</h3>
+  {category&&<button className={dashboard.resultReset} type="button" onClick={()=>setCategory('')}>نمایش همهٔ پیوست‌ها</button>}
+  <Table heads={['عنوان','دستهٔ سند','وضعیت','زمان انتشار','مشاهده']} keepHead
+   rows={files.filter(file=>!category||file.section===category).map(file=>[file.name,categories[file.section],'منتشرشده',day(file.date),<a key={file.id} href={url(file)}>دانلود فایل</a>])}
+   empty="پیوستی در این بخش منتشر نشده است."/>
+  {report.length>0&&<details className={dashboard.caseModule}><summary>گزارش نهایی پژوهشکده</summary>
+   <ul>{report.map(file=><li key={file.id}><a href={url(file)}>{file.name}</a></li>)}</ul>
+  </details>}
+ </>;
+}
 export default function ResearcherCasesView({cases,sampleRegistrations}:{cases:Case[];sampleRegistrations:SampleRegistration[]|null}){
  const [active,setActive]=useState<Case|null>(null);
  const [tab,setTab]=useState(0);
+ const previousTabs=useRef<number[]>([]);
  const [list,setList]=useState<'orders'|'samples'>('orders');
  const [checkout,setCheckout]=useState(false);
  const [projectIndex,setProjectIndex]=useState(0);
- const [category,setCategory]=useState('');
  const [status,setStatus]=useState('همه پرونده‌ها');
  const [date,setDate]=useState('');
  const [filters,setFilters]=useState({query:'',name:'',reference:'',title:''});
@@ -119,10 +195,23 @@ export default function ResearcherCasesView({cases,sampleRegistrations}:{cases:C
   &&included([item.name],filters.name)&&included([item.reference,item.id],filters.reference)
   &&included([item.title,...item.projects.map((p:any)=>p.title)],filters.title));
  const serviceGroups=[...new Set<string>((project?.services||[]).map((service:any)=>String(service.lab)))];
- const sampleNames=[...new Set((project?.samples||[]).map((sample:any)=>String(sample.name||'')).filter(Boolean))] as string[];
- const [selectedSample,setSelectedSample]=useState('');
+ useEffect(()=>{
+  function goBack(event:Event){
+   if(!active)return;
+   event.preventDefault();
+   if(checkout)setCheckout(false);
+   else {
+    const previous=previousTabs.current.pop();
+    if(previous===undefined)setActive(null);
+    else setTab(previous);
+   }
+  }
+  window.addEventListener(portalBackEvent,goBack);
+  return ()=>window.removeEventListener(portalBackEvent,goBack);
+ },[active,checkout]);
  function open(item:Case,section:number){
-  setActive(item);setTab(section);setCheckout(false);setProjectIndex(0);setCategory('');setSelectedSample('');
+  previousTabs.current=[];
+  setActive(item);setTab(section);setCheckout(false);setProjectIndex(0);
  }
  return <div className={dashboard.caseWorkspace}>
   <h1>مدیریت یکپارچه پرونده‌ها و پروژه‌ها</h1>
@@ -160,12 +249,12 @@ export default function ResearcherCasesView({cases,sampleRegistrations}:{cases:C
   </section>}</>:checkout?<PaymentPreview invoice={finance?.number||''} balance={finance?.balance??null} onBack={()=>setCheckout(false)}/>:<>
    <section className={dashboard.panel}><button type="button" onClick={()=>{setActive(null);setTab(0)}}>بازگشت به فهرست</button>
     <h2>{active.title}</h2><p>پروندهٔ <bdi>{active.reference||active.id}</bdi></p>
-    {!!active.projects.length&&<label>پروژه و فاکتور<select value={projectIndex} onChange={event=>{setProjectIndex(Number(event.target.value));setCategory('');setSelectedSample('')}}>{active.projects.map((p:any,index:number)=><option value={index} key={p.id}>{p.title} · {p.finance.number||'بدون فاکتور'}</option>)}</select></label>}
+    {!!active.projects.length&&<label>پروژه و فاکتور<select value={projectIndex} onChange={event=>{setProjectIndex(Number(event.target.value))}}>{active.projects.map((p:any,index:number)=><option value={index} key={p.id}>{p.title} · {p.finance.number||'بدون فاکتور'}</option>)}</select></label>}
    </section>
    <dl className={dashboard.caseBrief}>
     {([['شماره پرونده',active.reference],['شماره فاکتور',finance?.number],['نام پژوهشگر',active.name],['عنوان پروژه',project?.title||active.title],['آزمایشگاه‌های مرتبط',project?.labs.join('، ')],['وضعیت نمونه',sampleState(project?.samples||[])],['مسئول پرونده',project?.responsible],['وضعیت اجرا',runState(active)],['تاریخ ثبت',day(active.created||'')]] as [string,string|undefined][]).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value||'—'}</dd></div>)}
    </dl>
-   <nav className={dashboard.caseTabs} aria-label="جزئیات پرونده">{tabs.map(([name,Icon,tone],index)=><button type="button" key={name} data-tone={tone} aria-pressed={tab===index} onClick={()=>setTab(index)}><Icon size={16} aria-hidden="true"/>{name}</button>)}</nav>
+   <nav className={dashboard.caseTabs} aria-label="جزئیات پرونده">{tabs.map(([name,Icon,tone],index)=><button type="button" key={name} data-tone={tone} aria-pressed={tab===index} onClick={()=>{if(index!==tab){previousTabs.current.push(tab);setTab(index)}}}><Icon size={16} aria-hidden="true"/>{name}</button>)}</nav>
    <section className={dashboard.panel}>
     {tab===0?<><div className={dashboard.caseContacts}><Fields items={[['ایمیل',active.email],['موبایل',active.phone],['نشانی',project?.address],['پذیرشگر',project?.receptionist||'تعیین نشده'],['ثبت‌کنندهٔ پرونده',project?.registeredBy],['مسئول پیگیری درخواست',active.intakeAssignee]]}/></div><h3>PDF فاکتور</h3>
      {project?.invoices?.length?<ul>{project.invoices.map((file:{id:string;name:string;date:string})=><li key={file.id}>
@@ -187,31 +276,14 @@ export default function ResearcherCasesView({cases,sampleRegistrations}:{cases:C
      </>:
      tab===2?<><h2>مدیریت نمونه‌ها</h2>
       <ResearcherHandovers key={active.id+':'+(project?.id||'')} caseId={active.id} projectId={project?.id||''} labs={project?.labs||[]}/>
-      <h3>گردش ثبت‌شدهٔ نمونه‌ها</h3>
-      <div className={dashboard.caseControls}>{sampleNames.length>0&&<label>نمونه<select value={selectedSample} onChange={event=>setSelectedSample(event.target.value)}>
-       <option value="">همهٔ نمونه‌ها</option>{sampleNames.map(name=><option key={name}>{name}</option>)}
-      </select></label>}<Link href="/researcher/account?section=records&record=samples">برگه‌های نمونهٔ من</Link></div>
-      {([['تحویل نمونه به پژوهشکده',ArrowUpFromLine,'amber',custodyGroups.slice(0,2)],['دریافت نمونه از پژوهشکده',ArrowDownToLine,'green',custodyGroups.slice(2)]] as const).map(([title,Icon,tone,groups])=>
-       <section key={title} className={dashboard.custodyModule} data-tone={tone}><h3><Icon aria-hidden="true"/>{title}</h3>
-        {groups.map(([key,label])=><div key={key} className={dashboard.caseModule}><h4>{label}</h4>
-         <Table heads={['عملیات','نمونه','تحویل‌دهنده','تحویل‌گیرنده','تاریخ و ساعت تهران','مقدار و واحد','وضعیت تحویل']}
-          rows={(project?.samples||[]).filter((item:any)=>item.group===key&&(!selectedSample||item.name===selectedSample))
-           .map((item:any)=>[item.kind,item.name,item.from||'—',item.to||'—',day(item.at||'')+' · '+hour(item.at||''),item.quantity==null?'—':fa.format(item.quantity)+' '+(item.unit||''),item.condition||'—'])}
-          empty="تحویلی در این مرحله ثبت نشده است."/>
-        </div>)}
-       </section>)}
+      <Link href="/researcher/account?section=records&record=samples">برگه‌های نمونهٔ من</Link>
+      {project?.samples.length>0&&<details className={dashboard.caseModule}><summary>سوابق رسمی گردش نمونه‌ها</summary>
+       <Table heads={['عملیات','نمونه','تحویل‌دهنده','تحویل‌گیرنده','تاریخ و ساعت تهران','مقدار و واحد','وضعیت تحویل']}
+        rows={project.samples.map((item:any)=>[item.kind,item.name,item.from||'—',item.to||'—',day(item.at||'')+' · '+hour(item.at||''),item.quantity==null?'—':fa.format(item.quantity)+' '+(item.unit||''),item.condition||'—'])}/>
+      </details>}
      </>:
-     tab===3?<><h2>خلاصهٔ مالی و سوابق پرداخت</h2><Fields items={[[ 'شماره فاکتور',finance?.number||'صادر نشده'],['مبلغ کل فاکتور',money(finance?.total)],['مالیات و عوارض ثبت‌شده',money(finance?.tax)],['مجموع وصول‌شده',money(finance?.paid)],['مانده',money(finance?.balance)],['درصد مانده',finance?.total&&finance.balance!=null?fa.format(Math.round(finance.balance/finance.total*100))+'٪':'—'],['وضعیت',payState({...active,projects:project?[project]:[]})],['تعداد پرداخت‌ها',fa.format((finance?.receipts||[]).filter((r:any)=>r.kind==='receipt').length)]]}/>
-      <h3>سوابق پرداخت و اسناد مالی</h3>
-      <Table heads={['پژوهشگر','شماره فاکتور','شرح پرداخت','تاریخ واریز','مبلغ','وضعیت','شماره پیگیری']} rows={(finance?.receipts||[]).map((r:any)=>[active.name,finance.number,r.description||(r.kind==='refund'?'استرداد':'دریافت'),day(r.paid_at),money(Number(r.amount_rial)),'تأییدشده',r.reference||'—'])}/>
-      <div className={dashboard.caseControls}><button type="button" onClick={()=>setCheckout(true)}>پرداخت آنلاین</button><Link href="/researcher/account?section=support">پیگیری پرداخت از پشتیبانی</Link></div>
-     </>:<>
-      <h2>داده‌ها و نتایج · فاکتور {finance?.number||'—'}</h2>
-      <div className={dashboard.resultCards}><button type="button" aria-pressed={category===''} onClick={()=>setCategory('')}>همهٔ پیوست‌ها <small>{fa.format(project?.files.length||0)} فایل</small></button>
-       {Object.entries(categories).map(([key,label])=><button key={key} type="button" aria-pressed={category===key} onClick={()=>setCategory(key)}>{label}<small>{fa.format((project?.files||[]).filter((file:any)=>file.section===key).length)} فایل</small></button>)}</div>
-      <Table heads={['نام پیوست','دسته','تاریخ انتشار','دریافت']} rows={(project?.files||[]).filter((f:any)=>!category||f.section===category).map((f:any)=>[f.name,categories[f.section],day(f.date),
-       <a key={f.id} href={'/api/researcher/results?'+new URLSearchParams({project:project.id,file:f.id})}>دانلود پیوست</a>])} empty="پیوست منتشرشده‌ای در این دسته وجود ندارد."/>
-     </>}
+     tab===3?<InvoicePayments finance={finance} openCheckout={()=>setCheckout(true)}/>:
+     <CaseResults key={project?.id||active.id} invoice={finance?.number||''} projectId={project?.id||''} files={project?.files||[]}/>}
    </section>
   </>}
  </div>;

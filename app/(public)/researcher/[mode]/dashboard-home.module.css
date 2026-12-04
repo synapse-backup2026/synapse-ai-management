@@ -120,25 +120,22 @@
 .caseModule h3{margin:0 0 6px}
 .caseFields button small{display:block;margin-top:3px}
 .recordTitle,.checkoutCard h3,.custodyModule h3{display:flex;align-items:center;gap:8px}
-.recordCards,.caseTabs,.resultCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:7px}
-.recordCards a,.caseTabs button,.resultCards button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;background:white;border:1px solid #d0dbe8;border-block-end:3px solid var(--tone,#6083ae);border-radius:8px;color:#213b55;padding:7px;text-align:center;cursor:pointer}
+.recordCards,.caseTabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:7px}
+.recordCards a,.caseTabs button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;background:white;border:1px solid #d0dbe8;border-block-end:3px solid var(--tone,#6083ae);border-radius:8px;color:#213b55;padding:7px;text-align:center;cursor:pointer}
 .recordCards a{flex-direction:column;min-height:82px;text-decoration:none}
 .recordCards a svg,.caseTabs button svg,.custodyModule svg{color:var(--tone)}
-.recordCards [aria-current=page],.caseTabs [aria-pressed=true],.resultCards [aria-pressed=true]{background:var(--tone-bg,#eaf1f8);border-color:var(--tone,#6083ae)}
+.recordCards [aria-current=page],.caseTabs [aria-pressed=true]{background:var(--tone-bg,#eaf1f8);border-color:var(--tone,#6083ae)}
 .caseWorkspace [data-tone=blue]{--tone:#406997;--tone-bg:#edf4fc}
 .caseWorkspace [data-tone=teal]{--tone:#397f87;--tone-bg:#edf6f6}
 .caseWorkspace [data-tone=green]{--tone:#477a63;--tone-bg:#ecf5f0}
 .caseWorkspace [data-tone=amber]{--tone:#92723d;--tone-bg:#faf4e9}
 .caseWorkspace [data-tone=violet]{--tone:#775c91;--tone-bg:#f3eef9}
-.caseBrief{margin:0;display:flex;flex-wrap:wrap;gap:6px 15px;padding:10px;background:#fff;border:1px solid #dfe7ef;border-radius:8px}
-.caseBrief div{display:flex;flex-wrap:wrap;gap:4px;font-size:.88rem}
+.caseBrief{margin:0;padding:10px;background:#fff;border:1px solid #dfe7ef;border-radius:8px}
 .caseBrief dt{color:#53677b}.caseBrief dd{margin:0;font-weight:700}
 .labServices{border:1px solid #dfdbea;border-inline-start:3px solid #775c91;border-radius:10px;padding:10px;margin-block:12px}
 .labServices h3{color:#654a84}
 .custodyModule{background:var(--tone-bg);border:1px solid #dbe5ed;border-inline-start:3px solid var(--tone);border-radius:11px;padding:10px;margin-block:10px}
 .custodyModule .caseModule{background:white}
-.resultCards{margin-block:12px}
-.resultCards button{flex-direction:column;--tone:#477a63;--tone-bg:#ecf5f0;background:#f3f8f5}
 .checkoutGrid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px}
 .checkoutCard{border:1px solid #bed3ea;border-radius:10px;overflow:hidden;background:#fff}
 .checkoutCard h3{background:#245d93;color:white;margin:0;padding:10px 14px}
@@ -150,9 +147,7 @@
 .checkoutActions button:disabled{opacity:.5;cursor:not-allowed}
 @container(max-width:600px){.checkoutGrid{grid-template-columns:1fr}.checkoutGrid>section:last-child{grid-row:1}.checkoutActions button{width:100%}}
 
-.caseBrief{flex-wrap:nowrap;overflow-x:auto;max-width:100%;gap:12px}
-.caseBrief div{flex:none;flex-wrap:nowrap;white-space:nowrap;font-size:.81rem}
-.caseBrief div+div{border-inline-start:1px solid #dfe7ef;padding-inline-start:10px}
+.caseBrief div+div{border-inline-start:1px solid #dfe7ef}
 .caseContacts{overflow-x:auto}
 .caseContacts .caseFields{display:flex;flex-wrap:nowrap;gap:12px}
 .caseContacts .caseFields>div{background:transparent;padding:4px;flex:none}
@@ -167,3 +162,24 @@
 .handoverLog th{background:#edf4fc;white-space:nowrap}
 .handoverEntry :global(.persian-date-row){display:flex;gap:4px}
 .handoverEntry :global(.persian-date-row)>button{flex:none}
+
+.caseBrief{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));align-items:start;gap:7px;overflow:visible}
+.caseBrief div{display:grid;align-content:start;min-width:0;white-space:normal;gap:4px;padding-inline:5px;font-size:.81rem}
+.caseBrief div+div{padding-inline-start:5px}
+.caseBrief dd{overflow-wrap:anywhere}
+.invoiceSummary{display:grid;gap:6px;margin-block:12px}
+.invoiceSummary table{table-layout:fixed;width:100%;min-width:440px}
+.invoiceSummary :is(th,td){text-align:start}
+.paymentAmount{display:grid;gap:5px}
+.paymentAmount input{width:100%;max-width:22rem;padding:8px;border:1px solid #cbd9ee;border-radius:7px}
+.resultLibrary{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px;margin-block:12px}
+.resultCategory{min-width:0;padding:7px;border:1px solid #bedccc;border-radius:8px;background:#eff7f3;color:#214b3f}
+.resultCategory h3{margin:0 0 6px;font-size:.86rem}
+.resultCategory p{margin:8px 0;font-size:.79rem}
+.resultCategory a{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-block:4px;padding:4px 5px;text-align:center;border:1px solid #d5e0dc;border-radius:6px;background:#fff;color:#19455d}
+.resultCategory button,.resultReset{border:0;border-radius:5px;padding:4px 7px;background:#e1f1e8;color:#214b3f;cursor:pointer}
+.resultCategory button[aria-pressed=true]{background:#24644d;color:white}
+.handoverEntry :is(input,select),.handoverEntry :global(.persian-date-row)>button{min-height:40px}
+.handoverEntry :global(.persian-date-row){align-items:stretch}
+.handoverEntry :global(.persian-date-row)>button{padding:4px 6px;margin:0}
+@container(max-width:950px){.caseBrief{grid-template-columns:repeat(9,minmax(78px,1fr));overflow-x:auto}.resultLibrary{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}}
