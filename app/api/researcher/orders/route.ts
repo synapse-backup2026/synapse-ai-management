@@ -20,6 +20,11 @@ export async function POST(req:Request){
   if(form?.consent!==true||!['animal','consult','lab'].includes(form.kind)||!Array.isArray(form.services)||!Array.isArray(form.samples)||!client||
      (form.kind==='lab'&&!form.services.length))return json({detail:'نوع درخواست، خدمات و تأیید نهایی را بررسی کنید.'},400);
   if(form.kind==='animal'){
+   const intervention=form.animal?.interventionMode??'manual';
+   if(!['manual','review','none'].includes(intervention)||
+      (intervention==='manual'&&(!text(form.animal?.material,2000)||!text(form.animal?.dose,500)))){
+    return json({detail:'نام و دوز یا میزان مداخله را وارد کنید یا یکی از گزینه‌های تعیین توسط تیم علمی و بدون مداخله را انتخاب کنید.'},400);
+   }
    const validCount=(value:unknown,min:number)=>{
     if(typeof value!=='string'&&typeof value!=='number')return false;
     return /^[0-9]+$/.test(String(value))&&Number.isSafeInteger(Number(value))&&Number(value)>=min;
