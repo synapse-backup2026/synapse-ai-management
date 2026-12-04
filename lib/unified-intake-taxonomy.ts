@@ -45,15 +45,30 @@ export const unifiedIntakeCategories:UnifiedIntakeCategory[] = [
   ...topics('it_specialist',['ایراد فنی سایت','مشکلات فرم سامانه','مشکل حساب کاربری']),
   ...topics('administrative',['اطلاع‌رسانی و تبلیغات','ساختمان و تأسیسات','سایر درخواست‌ها']),
  ]},
- {id:'consult_before',group:'consultation',title:'مشاوره پیش از سفارش',topics:topics('technical_project',['بررسی ایده پژوهشی','بررسی پروپوزال','امکان‌سنجی پروژه','انتخاب مدل آزمایشگاهی','انتخاب روش و آزمون','طراحی گروه‌ها و نمونه‌ها','بررسی پروتکل'])},
- {id:'consult_change',group:'consultation',title:'مشاوره اصلاح سفارش',topics:topics('scientific_project',['توضیح خدمات پیش‌فاکتور','اصلاح روش آزمایش','تغییر تعداد نمونه‌ها','افزودن یا حذف آزمون','تغییر محدوده پروژه','مغایرت علمی فاکتور'])},
+ {id:'consult_before',group:'consultation',title:'مشاوره پیش از سفارش',topics:[
+  ...topics('scientific_project',['بررسی ایده پژوهشی','بررسی پروپوزال']),
+  ...topics('technical_project',['امکان‌سنجی پروژه','انتخاب مدل آزمایشگاهی']),
+  ...topics('scientific_project',['انتخاب روش و آزمون','طراحی گروه‌ها و نمونه‌ها']),
+  ...topics('technical_project',['بررسی پروتکل']),
+ ]},
+ {id:'consult_change',group:'consultation',title:'مشاوره اصلاح سفارش',topics:[
+  ...topics('scientific_project',['توضیح خدمات پیش‌فاکتور']),
+  ...topics('technical_project',['اصلاح روش آزمایش']),
+  ...topics('scientific_project',['تغییر تعداد نمونه‌ها','افزودن یا حذف آزمون']),
+  ...topics('senior_research',['تغییر محدوده پروژه']),
+  ...topics('scientific_project',['مغایرت علمی فاکتور']),
+ ]},
  {id:'consult_execution',group:'consultation',title:'مشاوره حین اجرا',topics:[
-  ...topics('scientific_reception',['مشاوره پذیرش نمونه']),
-  ...topics('technical_project',['هماهنگی تخصصی آزمایشگاه','رفع اشکال پروتکل','تغییر روش اجرا','مشکلات کیفیت نمونه','زمان‌بندی علمی پروژه','بررسی داده‌های اولیه']),
+  ...topics('technical_project',['مشاوره پذیرش نمونه','هماهنگی تخصصی آزمایشگاه','رفع اشکال پروتکل','تغییر روش اجرا','مشکلات کیفیت نمونه']),
+  ...topics('senior_research',['زمان‌بندی علمی پروژه']),
+  ...topics('scientific_project',['بررسی داده‌های اولیه']),
  ]},
  {id:'consult_results',group:'consultation',title:'مشاوره نتایج و گزارش',topics:[
-  ...topics('scientific_project',['پیگیری آماده‌شدن نتایج']),
-  ...topics('technical_project',['بررسی داده‌های خام','بررسی تصاویر آزمایشگاهی','بررسی نمودارها','تفسیر نتایج','اصلاح گزارش علمی','بررسی مستندات و پروتکل','درخواست بازبینی نهایی']),
+  ...topics('scientific_reception',['پیگیری آماده‌شدن نتایج']),
+  ...topics('technical_project',['بررسی داده‌های خام']),
+  ...topics('scientific_project',['بررسی تصاویر آزمایشگاهی','بررسی نمودارها','تفسیر نتایج','اصلاح گزارش علمی']),
+  ...topics('technical_project',['بررسی مستندات و پروتکل']),
+  ...topics('senior_research',['درخواست بازبینی نهایی']),
  ]},
 ];
 export function intakeCategory(id:string){return unifiedIntakeCategories.find(c=>c.id===id);}
