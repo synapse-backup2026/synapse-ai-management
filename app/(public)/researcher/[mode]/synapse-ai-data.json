@@ -1,0 +1,932 @@
+[
+  {
+    "id": "life-sciences",
+    "title": "علوم سلولی و مولکولی",
+    "categories": [
+      {
+        "id": "pathology",
+        "title": "پاتولوژی دیجیتال",
+        "english": "Digital Pathology",
+        "legacy": "vision",
+        "tools": [
+          [
+            "H&E Analysis",
+            "بررسی برش رنگ‌آمیزی هماتوکسیلین و ائوزین"
+          ],
+          [
+            "IHC Analysis",
+            "بررسی الگوی رنگ‌آمیزی ایمونوهیستوشیمی"
+          ],
+          [
+            "Special Staining",
+            "ارزیابی رنگ‌آمیزی اختصاصی اجزای بافت"
+          ],
+          [
+            "Whole Slide Imaging",
+            "مرور تصاویر دیجیتال کامل لام"
+          ],
+          [
+            "H-Score",
+            "امتیازدهی شدت و فراوانی رنگ‌آمیزی"
+          ],
+          [
+            "Ki-67 Index",
+            "سنجش سهم هسته‌های مثبت Ki-67"
+          ],
+          [
+            "Fibrosis Quantification",
+            "اندازه‌گیری سطح فیبروز"
+          ],
+          [
+            "Tissue Segmentation",
+            "تفکیک نواحی بافت در تصویر"
+          ],
+          [
+            "Spatial Biology",
+            "بررسی ارتباط اجزا در فضای بافت"
+          ],
+          [
+            "Multiplex Imaging",
+            "مرور تصاویر چندنشانگری"
+          ]
+        ]
+      },
+      {
+        "id": "genetics",
+        "title": "مولکولی و ژنتیک",
+        "english": "Molecular & Genetics",
+        "legacy": "molecular",
+        "tools": [
+          [
+            "PCR Analysis",
+            "بررسی خروجی PCR"
+          ],
+          [
+            "qPCR Analysis",
+            "مرور منحنی تکثیر و مقادیر Ct"
+          ],
+          [
+            "ΔΔCt",
+            "محاسبه تغییر نسبی بیان با نرمال‌سازی Ct"
+          ],
+          [
+            "Fold Change",
+            "مقایسه نسبت تغییر میان شرایط"
+          ],
+          [
+            "Gene Expression",
+            "مرور تغییرات بیان ژن"
+          ],
+          [
+            "BLAST",
+            "جست‌وجوی شباهت توالی"
+          ],
+          [
+            "Sequence Alignment",
+            "هم‌ترازی و مقایسه توالی‌ها"
+          ],
+          [
+            "Primer Design",
+            "بخش طراحی پرایمر"
+          ],
+          [
+            "Variant Analysis",
+            "مرور واریانت‌های ژنتیکی"
+          ],
+          [
+            "RNA-Seq",
+            "تحلیل داده‌های توالی‌یابی RNA"
+          ],
+          [
+            "Single-cell Analysis",
+            "بررسی داده در سطح سلول منفرد"
+          ],
+          [
+            "Multi-omics Analysis",
+            "ترکیب یافته‌های چند نوع داده اُمیکس"
+          ]
+        ]
+      },
+      {
+        "id": "culture",
+        "title": "کشت سلول",
+        "english": "Cell Culture",
+        "legacy": "culture",
+        "tools": [
+          [
+            "Cell Counting",
+            "شمارش سلول‌ها"
+          ],
+          [
+            "Confluency",
+            "اندازه‌گیری درصد سطح پوشیده از سلول"
+          ],
+          [
+            "Cell Viability",
+            "محاسبه سهم سلول‌های زنده"
+          ],
+          [
+            "Growth Curve",
+            "نمایش تغییر جمعیت سلولی در زمان"
+          ],
+          [
+            "Doubling Time",
+            "برآورد زمان دو برابر شدن جمعیت"
+          ],
+          [
+            "MTT Analysis",
+            "بررسی داده جذب آزمون MTT"
+          ],
+          [
+            "IC50",
+            "برآورد غلظت دارای اثر مهاری ۵۰ درصد"
+          ],
+          [
+            "Cell Migration",
+            "سنجش جابه‌جایی سلول‌ها"
+          ],
+          [
+            "Wound Healing Assay",
+            "اندازه‌گیری بسته‌شدن شکاف سلولی"
+          ],
+          [
+            "Colony Counting",
+            "شمارش کلونی‌های قابل مشاهده"
+          ],
+          [
+            "Cell Tracking",
+            "دنبال‌کردن مسیر حرکت سلول"
+          ],
+          [
+            "Cell Morphology",
+            "سنجش ویژگی‌های ظاهری سلول"
+          ]
+        ]
+      },
+      {
+        "id": "structure",
+        "title": "ساختار پروتئین و مدل‌سازی",
+        "english": "Structural Biology",
+        "legacy": null,
+        "tools": [
+          [
+            "Protein 3D Viewer",
+            "نمایش سه‌بعدی ساختار پروتئین"
+          ],
+          [
+            "Protein Structure Search",
+            "پیدا کردن ساختارهای پروتئینی ثبت‌شده"
+          ],
+          [
+            "Protein–Protein Interaction",
+            "مرور برهم‌کنش‌های پروتئین‌ها"
+          ],
+          [
+            "Molecular Docking",
+            "بررسی جای‌گیری نسبی مولکول‌ها در مدل"
+          ],
+          [
+            "Molecular Visualization",
+            "نمایش ساختار مولکولی"
+          ],
+          [
+            "Pathway Analysis",
+            "مرور مسیرهای زیستی مرتبط"
+          ],
+          [
+            "Protein Database",
+            "مرور پایگاه‌های اطلاعات پروتئین"
+          ],
+          [
+            "Structure Comparison",
+            "مقایسه شکل و هم‌ترازی ساختارها"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "data",
+    "title": "تحلیل داده و نتایج",
+    "categories": [
+      {
+        "id": "biostatistics",
+        "title": "آمار زیستی",
+        "english": "Biostatistics",
+        "legacy": "studio",
+        "tools": [
+          [
+            "t-test",
+            "مقایسه میانگین دو گروه"
+          ],
+          [
+            "One-way ANOVA",
+            "مقایسه میانگین گروه‌ها بر پایه یک عامل"
+          ],
+          [
+            "Two-way ANOVA",
+            "بررسی اثر دو عامل و برهم‌کنش آن‌ها"
+          ],
+          [
+            "Linear Regression",
+            "برازش رابطه خطی بین متغیرها"
+          ],
+          [
+            "Logistic Regression",
+            "مدل‌سازی احتمال پیامد طبقه‌ای"
+          ],
+          [
+            "Correlation Analysis",
+            "سنجش جهت و شدت ارتباط متغیرها"
+          ],
+          [
+            "Survival Analysis",
+            "بررسی زمان تا وقوع رویداد"
+          ],
+          [
+            "ROC Curve",
+            "مقایسه حساسیت و نرخ مثبت کاذب"
+          ],
+          [
+            "Power Analysis",
+            "برآورد توان آزمون آماری"
+          ],
+          [
+            "Meta-analysis",
+            "ترکیب آماری نتایج چند مطالعه"
+          ],
+          [
+            "PCA",
+            "خلاصه‌سازی واریانس در مؤلفه‌های اصلی"
+          ],
+          [
+            "Effect Size",
+            "سنجش بزرگی اثر مشاهده‌شده"
+          ]
+        ]
+      },
+      {
+        "id": "imaging",
+        "title": "تحلیل تصاویر علمی",
+        "english": "Scientific Image Analysis",
+        "legacy": "vision",
+        "tools": [
+          [
+            "Image Segmentation",
+            "تفکیک نواحی تصویر"
+          ],
+          [
+            "Particle Analysis",
+            "شمارش و سنجش ذرات"
+          ],
+          [
+            "ImageJ Tools",
+            "دسترسی به دسته ابزارهای ImageJ"
+          ],
+          [
+            "Fluorescence Analysis",
+            "سنجش شدت و الگوی فلورسنس"
+          ],
+          [
+            "Color Deconvolution",
+            "جداکردن سهم رنگ‌ها در تصویر"
+          ],
+          [
+            "Thresholding",
+            "جداسازی پیکسل‌ها با آستانه شدت"
+          ],
+          [
+            "ROI Analysis",
+            "سنجش ناحیه انتخابی تصویر"
+          ],
+          [
+            "Morphometry",
+            "اندازه‌گیری ابعاد و شکل اجسام"
+          ],
+          [
+            "Batch Analysis",
+            "اعمال فرایند یکسان بر چند تصویر"
+          ],
+          [
+            "Image Annotation",
+            "نشانه‌گذاری اجزای تصویر"
+          ],
+          [
+            "Time-lapse Analysis",
+            "مرور تغییرات در توالی زمانی"
+          ]
+        ]
+      },
+      {
+        "id": "instruments",
+        "title": "تفسیر نتایج دستگاهی",
+        "english": "Instrument Analysis",
+        "legacy": "interpretation",
+        "tools": [
+          [
+            "FTIR",
+            "مرور طیف جذب مادون قرمز"
+          ],
+          [
+            "XRD",
+            "بررسی الگوی پراش پرتو ایکس"
+          ],
+          [
+            "SEM",
+            "مرور ریزساختار سطح نمونه"
+          ],
+          [
+            "TEM",
+            "مرور ساختار داخلی در تصویر عبوری"
+          ],
+          [
+            "EDS / EDX",
+            "مرور ترکیب عنصری نمونه"
+          ],
+          [
+            "AFM",
+            "بررسی نقشه ارتفاع سطح"
+          ],
+          [
+            "Raman",
+            "مرور باندهای طیف رامان"
+          ],
+          [
+            "UV-Vis",
+            "بررسی جذب در ناحیه فرابنفش و مرئی"
+          ],
+          [
+            "DLS",
+            "مرور توزیع اندازه هیدرودینامیکی ذرات"
+          ],
+          [
+            "Zeta Potential",
+            "مرور پتانسیل زتای ذرات"
+          ],
+          [
+            "TGA",
+            "مرور تغییر جرم با دما"
+          ],
+          [
+            "DSC",
+            "بررسی تغییر جریان گرما"
+          ],
+          [
+            "HPLC",
+            "مرور کروماتوگرام مایع"
+          ],
+          [
+            "GC-MS",
+            "مرور داده کروماتوگرافی گازی و طیف جرمی"
+          ],
+          [
+            "LC-MS",
+            "مرور داده کروماتوگرافی مایع و طیف جرمی"
+          ],
+          [
+            "Mechanical Testing",
+            "مرور داده تنش و کرنش"
+          ]
+        ]
+      },
+      {
+        "id": "cytometry",
+        "title": "فلوسایتومتری",
+        "english": "Flow Cytometry",
+        "legacy": null,
+        "tools": [
+          [
+            "FCS Viewer",
+            "مرور رویدادهای فایل فلوسایتومتری"
+          ],
+          [
+            "Gating",
+            "انتخاب و تفکیک جمعیت‌ها"
+          ],
+          [
+            "Compensation",
+            "مرور اصلاح هم‌پوشانی کانال‌های فلورسنت"
+          ],
+          [
+            "MFI Analysis",
+            "مقایسه شدت فلورسنس جمعیت‌ها"
+          ],
+          [
+            "Cell Population Analysis",
+            "بررسی فراوانی جمعیت‌های سلولی"
+          ],
+          [
+            "Apoptosis Analysis",
+            "مرور توزیع جمعیت‌های مرتبط با آپوپتوز"
+          ],
+          [
+            "Cell Cycle Analysis",
+            "بررسی توزیع سلول‌ها در مراحل چرخه"
+          ],
+          [
+            "Multicolor Analysis",
+            "مرور هم‌زمان چند کانال فلورسنت"
+          ],
+          [
+            "Population Comparison",
+            "مقایسه جمعیت‌ها میان نمونه‌ها"
+          ]
+        ]
+      },
+      {
+        "id": "visualization",
+        "title": "نمودار و بصری‌سازی علمی",
+        "english": "Scientific Visualization",
+        "legacy": null,
+        "tools": [
+          [
+            "Bar Chart",
+            "مقایسه کمیت‌ها با ستون"
+          ],
+          [
+            "Scatter Plot",
+            "نمایش رابطه دو متغیر با نقاط"
+          ],
+          [
+            "Box Plot",
+            "خلاصه‌سازی میانه و پراکندگی"
+          ],
+          [
+            "Violin Plot",
+            "نمایش شکل توزیع داده‌ها"
+          ],
+          [
+            "Heatmap",
+            "نمایش مقادیر ماتریس با رنگ"
+          ],
+          [
+            "Volcano Plot",
+            "نمایش معنی‌داری در برابر بزرگی تغییر"
+          ],
+          [
+            "3D Plot",
+            "نمایش داده در سه بعد"
+          ],
+          [
+            "Dose–Response Curve",
+            "نمایش پاسخ در برابر دوز"
+          ],
+          [
+            "Figure Layout",
+            "چیدمان چند پنل در یک شکل"
+          ],
+          [
+            "Publication-ready Export",
+            "آماده‌سازی خروجی شکل برای انتشار"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "research",
+    "title": "طراحی و اجرای پژوهش",
+    "categories": [
+      {
+        "id": "design",
+        "title": "طراحی آزمایش",
+        "english": "Experimental Design",
+        "legacy": "design",
+        "tools": [
+          [
+            "DoE",
+            "ساختاردهی طرح آزمایشی"
+          ],
+          [
+            "Sample Size",
+            "برآورد حجم نمونه لازم"
+          ],
+          [
+            "Power Analysis",
+            "برآورد توان طرح آماری"
+          ],
+          [
+            "Factorial Design",
+            "برنامه‌ریزی ترکیب سطوح عوامل"
+          ],
+          [
+            "RSM",
+            "بررسی سطح پاسخ در محدوده عوامل"
+          ],
+          [
+            "Randomization",
+            "تخصیص تصادفی واحدها"
+          ],
+          [
+            "Blinding",
+            "برنامه‌ریزی کورسازی"
+          ],
+          [
+            "Experimental Groups",
+            "تعریف گروه‌های آزمایشی"
+          ],
+          [
+            "Protocol Builder",
+            "سازمان‌دهی مراحل پروتکل"
+          ],
+          [
+            "Workflow Builder",
+            "ترسیم توالی فعالیت‌ها"
+          ]
+        ]
+      },
+      {
+        "id": "calculators",
+        "title": "محاسبات آزمایشگاهی",
+        "english": "Laboratory Calculators",
+        "legacy": "lab",
+        "tools": [
+          [
+            "Molarity",
+            "محاسبه مقدار ماده بر حجم محلول"
+          ],
+          [
+            "Molality",
+            "محاسبه مقدار ماده بر جرم حلال"
+          ],
+          [
+            "Normality",
+            "محاسبه غلظت معادل"
+          ],
+          [
+            "Dilution",
+            "محاسبه نسبت رقیق‌سازی"
+          ],
+          [
+            "Serial Dilution",
+            "محاسبه رقت‌های متوالی"
+          ],
+          [
+            "Cell Seeding",
+            "برآورد تعداد سلول برای کاشت"
+          ],
+          [
+            "Molecular Weight",
+            "محاسبه جرم مولکولی"
+          ],
+          [
+            "Unit Converter",
+            "تبدیل واحدهای اندازه‌گیری"
+          ],
+          [
+            "Buffer Calculations",
+            "محاسبات کمّی مربوط به بافر"
+          ],
+          [
+            "DNA Concentration",
+            "بیان غلظت DNA با واحد مناسب"
+          ],
+          [
+            "Cell Viability",
+            "محاسبه درصد سلول‌های زنده"
+          ],
+          [
+            "Scientific Calculator",
+            "انجام محاسبات عددی علمی"
+          ]
+        ]
+      },
+      {
+        "id": "virtual-lab",
+        "title": "پروتکل و آزمایشگاه مجازی",
+        "english": "Virtual Laboratory",
+        "legacy": null,
+        "tools": [
+          [
+            "Protocol Library",
+            "مرور پروتکل‌های موجود"
+          ],
+          [
+            "Protocol Builder",
+            "سازمان‌دهی مراحل پروتکل"
+          ],
+          [
+            "Virtual Lab",
+            "مرور محیط شبیه‌سازی آزمایشگاه"
+          ],
+          [
+            "Laboratory Troubleshooting",
+            "ثبت و بررسی خطاهای آزمایشگاهی"
+          ],
+          [
+            "SOP Manager",
+            "سازمان‌دهی دستورالعمل‌های استاندارد"
+          ],
+          [
+            "Lab Checklist",
+            "کنترل تکمیل مراحل آزمایش"
+          ],
+          [
+            "Experimental Simulation",
+            "مرور سناریوهای شبیه‌سازی"
+          ],
+          [
+            "Laboratory Equipment Guide",
+            "مرور کاربرد و مشخصات تجهیزات"
+          ]
+        ]
+      },
+      {
+        "id": "quality",
+        "title": "کنترل کیفیت پژوهش",
+        "english": "Research Integrity & QC",
+        "legacy": "quality",
+        "tools": [
+          [
+            "Data Integrity",
+            "بررسی کامل‌بودن و سازگاری داده"
+          ],
+          [
+            "Image Integrity",
+            "بررسی نشانه‌های دستکاری تصویر"
+          ],
+          [
+            "Outlier Detection",
+            "شناسایی مقادیر دورافتاده"
+          ],
+          [
+            "Missing Data",
+            "بررسی سلول‌ها و ردیف‌های ناقص"
+          ],
+          [
+            "Reproducibility",
+            "مرور امکان تکرار نتایج"
+          ],
+          [
+            "Research Bias",
+            "شناسایی منابع سوگیری"
+          ],
+          [
+            "Batch Effect",
+            "مرور تفاوت‌های میان سری‌ها"
+          ],
+          [
+            "Method Validation",
+            "مرور معیارهای اعتبارسنجی روش"
+          ],
+          [
+            "Reporting Guidelines",
+            "انتخاب الگوی گزارش‌دهی"
+          ],
+          [
+            "Quality Report",
+            "خلاصه‌سازی مشاهدات کنترل کیفیت"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "publications",
+    "title": "مقالات و مستندات علمی",
+    "categories": [
+      {
+        "id": "literature",
+        "title": "جست‌وجو و تحلیل مقالات",
+        "english": "Scientific Literature",
+        "legacy": "assistant",
+        "tools": [
+          [
+            "AI Literature Search",
+            "جست‌وجوی منابع مرتبط با پرسش"
+          ],
+          [
+            "Research Gap Finder",
+            "شناسایی موضوعات کم‌بررسی‌شده"
+          ],
+          [
+            "Evidence Map",
+            "نمایش پراکندگی و قوت شواهد"
+          ],
+          [
+            "Citation Analysis",
+            "مرور الگوهای استناد"
+          ],
+          [
+            "Literature Mapping",
+            "ترسیم ارتباط میان منابع"
+          ],
+          [
+            "Paper Comparison",
+            "مقایسه روش‌ها و یافته‌های مقاله‌ها"
+          ],
+          [
+            "PDF Chat",
+            "پرسش درباره محتوای سند PDF"
+          ],
+          [
+            "Scientific Summarizer",
+            "خلاصه‌کردن متن علمی"
+          ],
+          [
+            "Dataset Finder",
+            "جست‌وجوی مجموعه‌داده مرتبط"
+          ]
+        ]
+      },
+      {
+        "id": "reviewing",
+        "title": "داوری و نگارش علمی",
+        "english": "Scientific Reviewing",
+        "legacy": "reviewer",
+        "tools": [
+          [
+            "AI Peer Review",
+            "سازمان‌دهی نکات داوری"
+          ],
+          [
+            "Manuscript Review",
+            "مرور ساختار و شواهد مقاله"
+          ],
+          [
+            "Proposal Review",
+            "بررسی طرح و هدف پیشنهاده"
+          ],
+          [
+            "Thesis Review",
+            "مرور ساختار و نتایج پایان‌نامه"
+          ],
+          [
+            "Academic Writing",
+            "سامان‌دهی متن دانشگاهی"
+          ],
+          [
+            "Reference Checker",
+            "کنترل ارجاعات و مشخصات منابع"
+          ],
+          [
+            "Journal Finder",
+            "پیدا کردن نشریه متناسب"
+          ],
+          [
+            "Reviewer Response",
+            "سامان‌دهی پاسخ به داور"
+          ],
+          [
+            "Scientific Translation",
+            "ترجمه متن پژوهشی با حفظ اصطلاحات"
+          ]
+        ]
+      },
+      {
+        "id": "evidence",
+        "title": "مرور نظام‌مند و متاآنالیز",
+        "english": "Evidence Synthesis",
+        "legacy": null,
+        "tools": [
+          [
+            "Systematic Review",
+            "سامان‌دهی مراحل مرور نظام‌مند"
+          ],
+          [
+            "PRISMA Flowchart",
+            "ترسیم مسیر انتخاب مطالعات"
+          ],
+          [
+            "Article Screening",
+            "غربالگری طبق معیارهای ورود"
+          ],
+          [
+            "PICO Builder",
+            "تعریف پرسش با مؤلفه‌های PICO"
+          ],
+          [
+            "Data Extraction",
+            "ثبت متغیرهای مطالعات"
+          ],
+          [
+            "Risk of Bias",
+            "بررسی احتمال سوگیری مطالعات"
+          ],
+          [
+            "Meta-analysis",
+            "ترکیب آماری یافته‌ها"
+          ],
+          [
+            "Forest Plot",
+            "نمایش اندازه اثر و فاصله اطمینان"
+          ],
+          [
+            "Funnel Plot",
+            "نمایش رابطه اثر و دقت مطالعات"
+          ]
+        ]
+      },
+      {
+        "id": "illustration",
+        "title": "طراحی گرافیک علمی",
+        "english": "Scientific Illustration",
+        "legacy": null,
+        "tools": [
+          [
+            "Graphical Abstract",
+            "نمایش تصویری خلاصه مقاله"
+          ],
+          [
+            "Scientific Illustration",
+            "ترسیم مفهوم یا فرایند علمی"
+          ],
+          [
+            "Pathway Designer",
+            "رسم اجزا و روابط مسیر زیستی"
+          ],
+          [
+            "Cell Diagram",
+            "ترسیم اجزای سلول"
+          ],
+          [
+            "Scientific Poster",
+            "آرایش متن و تصویر پوستر"
+          ],
+          [
+            "Figure Builder",
+            "ساخت شکل علمی چندبخشی"
+          ],
+          [
+            "Workflow Diagram",
+            "ترسیم توالی و انشعاب مراحل"
+          ],
+          [
+            "Scientific Infographic",
+            "نمایش فشرده اطلاعات علمی"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "discovery",
+    "title": "کشف و نوآوری هوشمند",
+    "categories": [
+      {
+        "id": "assistant",
+        "title": "دستیار هوشمند پژوهشی",
+        "english": "AI Research Assistant",
+        "legacy": "assistant",
+        "tools": [
+          [
+            "Evidence Evaluation",
+            "مرور قوت و محدودیت شواهد"
+          ],
+          [
+            "Integrated Scientific Report",
+            "ساختاردهی یافته‌ها در یک گزارش علمی"
+          ]
+        ]
+      },
+      {
+        "id": "discovery",
+        "title": "ایده‌پردازی و کشف علمی",
+        "english": "Scientific Discovery",
+        "legacy": null,
+        "tools": [
+          [
+            "Hypothesis Generator",
+            "صورت‌بندی فرضیه آزمون‌پذیر"
+          ],
+          [
+            "Research Idea Generator",
+            "تدوین موضوع‌ها و پرسش‌های پژوهشی"
+          ],
+          [
+            "Innovation Finder",
+            "شناسایی فرصت نوآوری از شکاف‌های موجود"
+          ]
+        ]
+      },
+      {
+        "id": "think-tank",
+        "title": "اتاق هم‌اندیشی هوشمند",
+        "english": "AI Think Tank",
+        "legacy": "ideas",
+        "tools": [
+          [
+            "Scientific Debate",
+            "سازمان‌دهی دیدگاه‌ها و استدلال‌های علمی"
+          ],
+          [
+            "Multi-agent Research",
+            "تقسیم مسئله میان نقش‌های پژوهشی"
+          ]
+        ]
+      },
+      {
+        "id": "personal",
+        "title": "فضای شخصی پژوهشگر",
+        "english": "Personal Research Workspace",
+        "legacy": "personal",
+        "tools": [
+          [
+            "Research Roadmap",
+            "ترسیم مرحله‌ها و موعدهای مسیر پژوهش"
+          ]
+        ]
+      }
+    ]
+  }
+]

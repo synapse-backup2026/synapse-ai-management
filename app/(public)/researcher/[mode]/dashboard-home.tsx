@@ -1,25 +1,20 @@
 import Link from 'next/link';
-import {Atom, BookOpen, CalendarDays, ChartNoAxesColumn, FlaskConical, Settings, UserRound, ContactRound, Bot, Laptop, TestTubes, Microscope, BrainCircuit, IdCard} from 'lucide-react';
+import {Atom, BookOpen, CalendarDays, ChartNoAxesColumn, FlaskConical, Settings, UserRound, IdCard} from 'lucide-react';
 import {db} from '../../../../lib/staff-server';
-import {workspaceGroups,workspaces,workspaceHref,type WorkspaceId} from './workspace-catalog';
+import type {AiSelection} from './synapse-ai-catalog';
+import {AiNavigation} from './synapse-ai-center';
 import ResearcherCalendar from './researcher-calendar';
 import styles from './dashboard-home.module.css';
 
-const icons={personal:ContactRound,assistant:Bot,lab:TestTubes,reviewer:BookOpen,ideas:BrainCircuit,
- design:FlaskConical,quality:Settings,vision:Microscope,molecular:TestTubes,culture:FlaskConical,studio:ChartNoAxesColumn,interpretation:Laptop};
-export function DashboardNavigation({home,services,workspace}:{
- home:React.ReactNode;services:React.ReactNode;workspace?:WorkspaceId;
+export function DashboardNavigation({home,services,selection}:{
+ home:React.ReactNode;services:React.ReactNode;selection?:AiSelection;
 }){
  return <nav className={styles.navigation} aria-label="منوی پنل پژوهشگر">
   <strong className={styles.brand} dir="ltr"><Atom size={24} aria-hidden="true"/> SYNAPSE PLUS+</strong>
   {home}
   <h2><FlaskConical size={20} aria-hidden="true"/> خدمات پژوهشگر</h2>
   {services}
-  {workspaceGroups.map(group=><div key={group.title} className={styles.workspaceNavGroup}>
-   <h2><Settings size={20} aria-hidden="true"/> {group.title}</h2>
-   {group.ids.map(id=>{const Icon=icons[id];return <Link key={id} data-workspace href={workspaceHref(id)} title={workspaces[id].title}
-    aria-current={workspace===id?'page':undefined}><Icon size={20} aria-hidden="true"/><span>{workspaces[id].menuLabel}</span></Link>})}
-  </div>)}
+  <AiNavigation selection={selection}/>
   <h2><UserRound size={20} aria-hidden="true"/> حساب کاربری</h2>
   <button type="button" disabled><IdCard size={20} aria-hidden="true"/> پروفایل و رزومه علمی</button>
   <Link href="/researcher/account?section=profile"><Settings size={20} aria-hidden="true"/> تنظیمات حساب کاربری</Link>
