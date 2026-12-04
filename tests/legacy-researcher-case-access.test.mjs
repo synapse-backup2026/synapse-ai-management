@@ -36,21 +36,34 @@ test('a staff reservation grants access after activation, without copying the ca
     return {...result,command:text.trim().split(/\s/)[0].toUpperCase(),rowCount:result.affectedRows??result.rows.length};
    },
   }}});
+  const files=new Map();
+  globalThis.__legacyResearcherTestBucket={
+   put:async(key,bytes)=>files.set(key,bytes),
+   delete:async key=>files.delete(key),
+  };
   const outfile=join(directory,'handlers.mjs');
   await build({stdin:{contents:`
-   export {writeMother} from './lib/laboratory-mother';
-   export {readResearcherCases,researcherResultFile,resultResearcherAccount} from './lib/researcher-cases';
+   export {writeMother,motherFile} from './lib/laboratory-mother';
+   export {readResearcherCases,readResearcherSampleRegistrations,researcherResultFile,resultResearcherAccount} from './lib/researcher-cases';
   `,resolveDir:root,loader:'ts'},bundle:true,platform:'node',format:'esm',packages:'external',outfile,logLevel:'silent',plugins:[{
    name:'test-bindings',setup(builder){
     builder.onResolve({filter:/^cloudflare:workers$|^next\/(headers|navigation)$/},({path})=>({path,namespace:'test-binding'}));
     builder.onLoad({filter:/.*/,namespace:'test-binding'},({path})=>({contents:path==='cloudflare:workers'?
-     'export const env={DB:globalThis.__legacyResearcherTestDb};':
+     'export const env={DB:globalThis.__legacyResearcherTestDb,BUCKET:globalThis.__legacyResearcherTestBucket};':
      'export function redirect(){throw Error("Unexpected redirect")} export async function headers(){return new Headers()} export async function cookies(){return {get(){return undefined}}}'}));
    },
   }]});
   const api=await import(pathToFileURL(outfile).href);
   await sql.query("INSERT INTO staff_records(id,kind,title,body,assignee,reviewer,created_by,updated_at,ref) VALUES('legacy','project','Legacy case','internal body',$1,$1,$1,$2,'INVOICE-32')",[manager.email,now]);
-  const details={mother:{invoice_number:'INVOICE-32',customer:{name:'Fixture',phone:'',email:'old@fixture.test'},notes:'internal note',documents:[
+  const details={mother:{invoice_number:'INVOICE-32',customer:{name:'Fixture',phone:'',email:'old@fixture.test'},notes:'internal note',inventory:[
+   {id:'sample1',name:'Fixture specimen',unit:'tube',events:[
+    {stage:'intake',at:now,from:'Fixture',to:'Reception',quantity:2},
+    {stage:'receive',at:now,from:'Reception',to:'Laboratory',quantity:2},
+    {stage:'return_receive',at:now,from:'Laboratory',to:'Reception',quantity:1},
+    {stage:'return_to_researcher',at:now,from:'Reception',to:'Fixture',quantity:1},
+    {stage:'consume',at:now,quantity:1,notes:'internal consumption note'},
+   ]},
+  ],documents:[
    {id:'private',kind:'result_attachment',section:'report',file_name:'private.pdf'},
    {id:'shared',kind:'result_attachment',section:'report',file_name:'shared.pdf',researcher_shared:true,researcher_account:'recipient'},
   ]}};
@@ -77,15 +90,29 @@ test('a staff reservation grants access after activation, without copying the ca
   assert.equal(cases[0].description,'');
   assert.equal(cases[0].projects[0].finance.number,'INVOICE-32');
   assert.deepEqual(cases[0].projects[0].files.map(file=>file.id),['shared']);
+  assert.deepEqual(cases[0].projects[0].samples.map(item=>item.group),['intake','lab','return','researcher']);
+  assert.ok(!JSON.stringify(cases).includes('internal consumption note'));
+  await sql.query('INSERT INTO researcher_sample_sheets(id,created_by,sheet,updated_at) VALUES($1,$2,$3,$4)',
+   ['sample-sheet','researcher:recipient',JSON.stringify({invoice:'INVOICE-32',samples:[{name:'Registered specimen',count:'2'}]}),now]);
+  assert.equal((await api.readResearcherSampleRegistrations('recipient'))[0].invoice,'INVOICE-32');
+  assert.deepEqual(await api.readResearcherSampleRegistrations('other'),[]);
+  assert.equal((await api.readResearcherCases('recipient')).length,1);
   assert.equal(await api.resultResearcherAccount('legacy'),'recipient');
   assert.equal(await api.researcherResultFile('other','legacy','shared'),null);
   assert.equal(await api.researcherResultFile('recipient','legacy','private'),null);
   assert.equal((await api.researcherResultFile('recipient','legacy','shared')).file_name,'shared.pdf');
   await sql.query(`INSERT INTO ops_items(id,source_key,category,subtype,title,source_type,source_url,source_at,source_labels,created_by,created_at,updated_at,routing)
    VALUES('online','online','scientific','fixture','Online order','fixture','',$1,$2,'fixture',$1,$1,$3)`,
-   [now,JSON.stringify({website_form:'research_order',researcher_account_id:'other'}),JSON.stringify({laboratoryProjectId:'legacy'})]);
+   [now,JSON.stringify({website_form:'research_order',researcher_account_id:'other',scientific_order:JSON.stringify({kind:'lab',services:['hist'],client:{name:'Fixture'},hist:{jobs:[{sampleName:'Tissue X',stains:['H&E']}]}})}),JSON.stringify({laboratoryProjectId:'legacy'})]);
   assert.deepEqual(await api.readResearcherCases('recipient'),[]);
-  assert.equal((await api.readResearcherCases('other'))[0].projects[0].id,'legacy');
+  const online=(await api.readResearcherCases('other'))[0];
+  assert.equal(online.projects[0].id,'legacy');
+  assert.ok(online.orderReport.some(([_label,value])=>value.includes('H&E')));
+  await sql.query("UPDATE ops_items SET routing='{}' WHERE id='online'");
+  const unlinked=(await api.readResearcherCases('other'))[0];
+  assert.equal(unlinked.projects.length,0);
+  assert.deepEqual(unlinked.orderReport,online.orderReport);
+  await sql.query("UPDATE ops_items SET routing=$1 WHERE id='online'",[JSON.stringify({laboratoryProjectId:'legacy'})]);
   assert.equal(await api.resultResearcherAccount('legacy'),'other');
   assert.equal(await api.researcherResultFile('recipient','legacy','shared'),null);
   assert.equal(await api.researcherResultFile('other','legacy','shared'),null);
@@ -94,12 +121,31 @@ test('a staff reservation grants access after activation, without copying the ca
   assert.equal((await api.readResearcherCases('recipient')).length,1);
   await assert.rejects(write(manager,{email:'other@fixture.test',revision:2,key:'changed'}),{status:409});
   await assert.rejects(write(manager,{revision:1,key:'stale-revoke',action:'mother_researcher_access_clear'}),{status:409});
-  await write(manager,{revision:2,key:'revoke',action:'mother_researcher_access_clear'});
+  const uploadInvoice=(revision,share,contents='%PDF-1.4 fixture document')=>{
+   const form=new FormData();
+   form.set('id','legacy');form.set('revision',String(revision));form.set('kind','invoice');
+   form.set('file',new File([contents],'research-invoice.pdf',{type:'application/pdf'}));
+   if(share)form.set('share_researcher','on');
+   return api.motherFile(new Request('https://fixture.test/api/lab-operations?view=mother',{method:'POST',body:form}),manager);
+  };
+  await assert.rejects(uploadInvoice(2,true,'not a PDF'),{status:400});
+  const privateInvoice=await uploadInvoice(2,false);
+  assert.equal(await api.researcherResultFile('recipient','legacy',privateInvoice.id,true),null);
+  const sharedInvoice=await uploadInvoice(3,true);
+  assert.equal(sharedInvoice.id,privateInvoice.id);
+  assert.equal(files.size,1);
+  const invoiceCases=await api.readResearcherCases('recipient');
+  assert.deepEqual(invoiceCases[0].projects[0].invoices.map(file=>file.id),[sharedInvoice.id]);
+  assert.equal((await api.researcherResultFile('recipient','legacy',sharedInvoice.id,true)).file_name,'research-invoice.pdf');
+  assert.equal(await api.researcherResultFile('recipient','legacy',sharedInvoice.id),null);
+  assert.equal(await api.researcherResultFile('other','legacy',sharedInvoice.id,true),null);
+  await write(manager,{revision:4,key:'revoke',action:'mother_researcher_access_clear'});
   assert.deepEqual(await api.readResearcherCases('recipient'),[]);
   assert.equal(await api.researcherResultFile('recipient','legacy','shared'),null);
   assert.equal((await sql.query("SELECT COUNT(*)::int AS n FROM staff_records WHERE kind='project'")).rows[0].n,1);
  }finally{
   delete globalThis.__legacyResearcherTestDb;
+  delete globalThis.__legacyResearcherTestBucket;
   await sql.close();
   await rm(directory,{force:true,recursive:true});
  }

@@ -116,3 +116,8 @@
 }
 
 .main{container-type:inline-size}
+.caseModule{padding:10px 12px;border:1px solid #d5e0ed;border-radius:10px;margin-block:8px}
+.caseModule h3{margin:0 0 6px}
+.caseFields button small{display:block;margin-top:3px}
+.checkoutPreview{margin-top:12px;border:1px solid #cbd9ee;border-radius:10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;padding:12px}
+.checkoutPreview :disabled{cursor:not-allowed}
