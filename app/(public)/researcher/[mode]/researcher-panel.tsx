@@ -17,7 +17,7 @@ import styles from '../../public.module.css';
 
 const sections=[
  {id:'home',Icon:House,title:'داشبورد اصلی',keywords:'داشبورد خانه اصلی'},
- {id:'order',Icon:ShoppingCart,title:'سبد سفارش خدمات پذیرشی',keywords:'سفارش ثبت خدمات پژوهشی آزمایشگاه'},
+ {id:'order',Icon:ShoppingCart,title:'صفحه سفارش خدمات آزمایشگاهی',keywords:'سفارش ثبت خدمات پژوهشی آزمایشگاه'},
  {id:'samples',Icon:TestTubes,title:'ثبت نمونه‌ها و اقلام تحویلی پروژه',keywords:'نمونه تحویل اقلام'},
  {id:'support',Icon:Headset,title:'ثبت تیکت و مرکز پشتیبانی علمی',keywords:'تیکت پشتیبانی مشاوره'},
  {id:'orders',Icon:Layers,title:'مدیریت پروژه‌ها و سفارش‌ها',keywords:'پروژه سفارش وضعیت'},
