@@ -1,5 +1,6 @@
 import type {CSSProperties} from 'react';
 import {AcademicServices} from './academic-services';
+import {SynapseAiSection} from './synapse-ai-section';
 import {HomeV9Interactions} from './home-v9-interactions';
 import './home-v9.css';
 
@@ -101,6 +102,10 @@ export function HomeV9(){
 <a className={"study-cta"} href={"https://synaptome.ir/services/preclinical-testings-products-validation/"} target={"_blank"} rel={"noopener noreferrer"}>مشاهدهٔ خدمات کامل پیش‌بالینی <span aria-hidden={"true"}>←</span>
 </a>
 </section>
+ <AcademicServices/>
+ <SynapseAiSection/>
+<aside className={"histo-banner"}>
+<img src={"/home/v9/0c964557c85f.webp"} alt={"از شواهد علمی تا تصمیم‌های سرنوشت‌ساز در توسعه دارو. ما علم را مصرف نمی‌کنیم؛ آن را به راهکار تبدیل می‌کنیم."} loading={"lazy"} decoding={"async"}/></aside>
 <section id={"histopathology"} aria-labelledby={"histo-title"}>
 <header className={"histo-heading"}>
 <h2 id={"histo-title"}>پلتفرم پیشرفته و یکپارچه هیستوپاتولوژی و تحلیل بافت</h2>
@@ -329,8 +334,6 @@ export function HomeV9(){
 <p className={"histo-position"} aria-live={"polite"}>۱ از ۱۳</p>
 <a className={"histo-cta"} href={"https://synaptome.ir/tissue-data-sheet-for-sample-submission-form/"} target={"_blank"} rel={"noopener noreferrer"}>ثبت درخواست <span aria-hidden={"true"}>←</span>
 </a>
-</section><aside className={"histo-banner"}>
-<img src={"/home/v9/0c964557c85f.webp"} alt={"از شواهد علمی تا تصمیم‌های سرنوشت‌ساز در توسعه دارو. ما علم را مصرف نمی‌کنیم؛ آن را به راهکار تبدیل می‌کنیم."} loading={"lazy"} decoding={"async"}/></aside>
- <AcademicServices/>
+</section>
  </HomeV9Interactions>;
 }
