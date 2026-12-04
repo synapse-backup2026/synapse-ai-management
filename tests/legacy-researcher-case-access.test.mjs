@@ -104,6 +104,22 @@ test('a staff reservation grants access after activation, without copying the ca
   assert.equal(await api.researcherResultFile('other','legacy','shared'),null);
   assert.equal(await api.researcherResultFile('recipient','legacy','private'),null);
   assert.equal((await api.researcherResultFile('recipient','legacy','shared')).file_name,'shared.pdf');
+  const payload={client:'Fixture',tax_bps:1000,lines:[{id:'one',description:'Fixture service',quantity:1,repeats:1,unit_price:100_000_000}]};
+  await sql.query(`INSERT INTO finance_documents(id,number,kind,status,payload,created_by,created_at,updated_at)
+   VALUES('billing-fixture','INVOICE-32','invoice','issued',$1,$2,$3,$3)`,[JSON.stringify(payload),manager.email,now]);
+  await sql.query(`UPDATE staff_work_details SET details=jsonb_set(details::jsonb,'{mother,invoice_id}',to_jsonb($1::text))::text WHERE record_id='legacy'`,['billing-fixture']);
+  for(const [id,amount,status] of [['one',100_000_000,'verified'],['two',200_000_000,'verified'],['pending',50_000_000,'reported']]){
+   await sql.query(`INSERT INTO finance_transactions(id,kind,document_id,amount_rial,account,paid_at,status,created_by,created_at,updated_at)
+    VALUES($1,'receipt','billing-fixture',$2,'fixture',$3,$4,$5,$3,$3)`,[id,amount,now,status,manager.email]);
+  }
+  const invoice=(await api.readResearcherCases('recipient'))[0].projects[0].finance;
+  assert.equal(invoice.net,1_000_000_000);
+  assert.equal(invoice.tax,100_000_000);
+  assert.equal(invoice.total,1_100_000_000);
+  assert.equal(invoice.paid,300_000_000);
+  assert.equal(invoice.balance,800_000_000);
+  assert.deepEqual(invoice.receipts.map(row=>row.status),['verified','reported','verified']);
+
   await sql.query(`INSERT INTO ops_items(id,source_key,category,subtype,title,source_type,source_url,source_at,source_labels,created_by,created_at,updated_at,routing)
    VALUES('online','online','scientific','fixture','Online order','fixture','',$1,$2,'fixture',$1,$1,$3)`,
    [now,JSON.stringify({website_form:'research_order',researcher_account_id:'other',scientific_order:JSON.stringify({kind:'lab',services:['hist'],client:{name:'Fixture'},hist:{jobs:[{sampleName:'Tissue X',stains:['H&E']}]}})}),JSON.stringify({laboratoryProjectId:'legacy'})]);

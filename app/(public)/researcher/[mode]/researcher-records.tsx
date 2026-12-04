@@ -51,7 +51,7 @@ async function RecordDetails({accountId,kind}:{accountId:string;kind:'messages'|
     {kind==='invoices'?project.invoices.length?<ul>{project.invoices.map((file:{id:string;name:string})=>
      <li key={file.id}><a href={'/api/researcher/results?'+new URLSearchParams({project:project.id,file:file.id,kind:'invoice'})}>{file.name}</a></li>)}</ul>:<p>PDF فاکتور منتشر نشده است.</p>
     :<><p>ماندهٔ فاکتور {project.finance.balance==null?'تعیین نشده':money.format(project.finance.balance)+' ریال'}</p>
-     {project.finance.receipts.length?<ul>{project.finance.receipts.map((receipt:any)=><li key={receipt.id}>{receipt.kind==='refund'?'استرداد':'دریافت'} · {money.format(Number(receipt.amount_rial))} ریال · {date.format(new Date(receipt.paid_at))}{receipt.reference?' · '+receipt.reference:''}</li>)}</ul>:<p>تراکنش تأییدشده‌ای ثبت نشده است.</p>}</>}
+     {project.finance.receipts.length?<ul>{project.finance.receipts.map((receipt:any)=><li key={receipt.id}>{receipt.kind==='refund'?'استرداد':'دریافت'} · {money.format(Number(receipt.amount_rial))} ریال · {receipt.paid_at?date.format(new Date(receipt.paid_at)):'—'}{receipt.reference?' · '+receipt.reference:''} · {receipt.status==='verified'?'تأییدشده':receipt.status==='reported'?'در انتظار تأیید':'تأیید نشده'}</li>)}</ul>:<p>تراکنش تأییدشده‌ای ثبت نشده است.</p>}</>}
    </section>):<p>فاکتوری در پرونده‌های شما ثبت نشده است.</p>}</>;
  }catch(error){
   console.error('Unable to load researcher records',error);

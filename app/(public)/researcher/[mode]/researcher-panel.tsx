@@ -1,3 +1,4 @@
+import PortalNavigation from '../../../../components/workspace/portal-navigation';
 import ResearcherRecords from './researcher-records';
 import ResearcherCasesView from './researcher-cases-view';
 import {readResearcherCases,readResearcherSampleRegistrations} from '../../../../lib/researcher-cases';
@@ -78,6 +79,7 @@ export default async function ResearcherPanel({accountId,name,email,section,reco
     </div></details>
    </div>
   </header>
+  <PortalNavigation portal="researcher"/>
   <div className={dashboardStyles.layout}>
    <aside className={dashboardStyles.sidebar}>
     <DashboardNavigation selection={ai} home={<Link href={href('home')} data-section="home" aria-current={!search&&!workspace&&!ai&&!accountSettings&&active.id==='home'?'page':undefined}><House size={21} aria-hidden="true"/>داشبورد اصلی</Link>}

@@ -95,17 +95,24 @@ const sharedInvoices=(m:any,accountId:string)=>(m?.documents||[]).filter((file:a
  file.kind==='invoice'&&file.researcher_shared===true&&file.researcher_account===accountId&&/\.pdf$/i.test(file.file_name||''));
 const sharedResults=(m:any,accountId:string)=>(m?.documents||[]).filter((file:any)=>file.kind==='result_attachment'&&file.researcher_shared===true&&file.researcher_account===accountId&&Object.hasOwn(resultCategories,file.section));
 
+type ResearcherReceipt={
+ id:string;kind:string;amount_rial:string|number;reference:string;paid_at:string;status:string;
+};
 async function billing(m:any){
- if(!m?.invoice_id){
-  const total=Number(m?.case_invoice_rial||0);
-  return {total:total||null,tax:null,paid:null,balance:null,number:m?.invoice_number||'',due:'',receipts:[]};
- }
+ const legacyTotal=Number(m?.case_invoice_rial||0);
+ const empty={
+  total:legacyTotal||null,net:null,tax:null,taxBps:null,paid:null,balance:null,
+  number:m?.invoice_number||'',due:'',receipts:[] as ResearcherReceipt[],issued:false,
+ };
+ if(!m?.invoice_id)return empty;
  const doc=await db().prepare(`SELECT d.number,d.payload,${verifiedNetSQL('d.id')} verified FROM finance_documents d WHERE d.id=? AND d.kind='invoice' AND d.status='issued'`).bind(m.invoice_id).first<any>();
- if(!doc)return {total:null,tax:null,paid:null,balance:null,number:m.invoice_number||'',due:'',receipts:[]};
+ if(!doc)return empty;
  const payload=JSON.parse(doc.payload),amount=calculateDocument(payload), total=amount.total*10, paid=Math.max(0,Number(doc.verified));
- const receipts=(await db().prepare("SELECT id,kind,amount_rial,reference,paid_at,description FROM finance_transactions WHERE document_id=? AND status='verified' AND kind IN ('receipt','refund') ORDER BY paid_at,id").bind(m.invoice_id).all<any>()).results;
+ const receipts=(await db().prepare(`SELECT id,kind,amount_rial,reference,paid_at,status FROM finance_transactions
+  WHERE document_id=? AND kind IN ('receipt','refund') AND status IN ('verified','reported','needs_correction','rejected')
+  ORDER BY COALESCE(NULLIF(paid_at,''),created_at),created_at,id`).bind(m.invoice_id).all<ResearcherReceipt>()).results;
  const due=(payload.installments||[]).map((item:any)=>item.due).filter(Boolean).sort()[0]||'';
- return {total,tax:amount.tax*10,paid,balance:Math.max(0,total-paid),number:doc.number,due,receipts};
+ return {total,net:amount.net*10,tax:amount.tax*10,taxBps:Number(payload.tax_bps||0),paid,balance:Math.max(0,total-paid),number:doc.number,due,receipts,issued:true};
 }
 
 const handoverStages={
