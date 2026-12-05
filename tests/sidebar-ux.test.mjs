@@ -32,9 +32,10 @@ test('desktop and mobile retain one nav scroll area and keyboard access',()=>{
  assert.match(css,/scrollbar-width:thin/);
 });
 
-test('reception, tickets, work and science use direct primary links in group order',()=>{
+test('reception and work use direct links and ticket desks use the expandable menu',()=>{
  assert.match(shell,/groups\.flatMap\(g=>g\.id==='operations'\s*\?g\.items\.map\(item=><section className="nav-group" key=\{item\.href\}>\{renderPrimaryLink\(item\)\}<\/section>\)/);
- assert.match(shell,/\(g\.id==='work'\|\|g\.id==='research'\)\?renderPrimaryLink\(g\.items\[0\]\)/);
+ assert.match(shell,/g\.id==='work'\?renderPrimaryLink\(g\.items\[0\]\)/);
+ assert.match(shell,/aria-controls=\{'nav-'\+g\.id\}/);
  assert.match(shell,/<Link className="nav-group-title" href=\{item\.href\} onNavigate=/);
  assert.doesNotMatch(shell,/\.sort\(/);
 });

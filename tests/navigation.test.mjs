@@ -7,8 +7,12 @@ test('workspace uses the approved sidebar order and keeps all eight finance dest
  const groups=workspaceNavigation(owner);
  assert.deepEqual(groups.map(g=>g.id),['operations','work','research','laboratory-cases','finance','laboratories','management']);
  const research=groups.find(g=>g.id==='research');
- assert.equal(research.label,'مدیریت امور علمی');
- assert.deepEqual(research.items.map(i=>i.href),['/work/science']);
+ assert.equal(research.label,'تیکت‌ها و پشتیبانی');
+ assert.deepEqual(research.items.map(i=>[i.label,i.href]),[
+  ['مدیریت تیکت‌های علمی','/work/science'],
+  ['مدیریت تیکت‌های پشتیبانی','/work/ticket-support'],
+  ['مدیریت تیکت‌های مالی','/work/ticket-finance'],
+ ]);
  assert.deepEqual(groups.find(g=>g.id==='laboratory-cases').items.map(i=>i.href),['/laboratories','/finance/invoices','/operations?view=researcher-orders','/sample-intake?mode=researcher-submissions']);
  assert.deepEqual(groups.find(g=>g.id==='work').items.map(i=>i.href),['/staff?view=dashboard']);
  assert.equal(groups.find(g=>g.id==='work').label,'داشبورد برنامه‌ریزی من');
@@ -51,7 +55,7 @@ test('legacy new-case and project destinations remain implemented despite remove
  assert.ok(nav.find(g=>g.id==='work').items.some(i=>i.href==='/staff?view=dashboard'));
 });
 
-test('acceptance and communications sidebar keeps reception and ticket entries for all user types',()=>{
+test('reception stays separate from the staff ticket desks and lab navigation is preserved',()=>{
  const approved=[
   ['پذیرش، ارتباط و پشتیبانی','/operations'],
   ['تیکت و پشتیبانی','/operations?view=tickets'],
@@ -59,7 +63,7 @@ test('acceptance and communications sidebar keeps reception and ticket entries f
  for(const user of [owner,{laboratory:true,laboratoryType:'internal',permissions:[]},{email:'staff:test',permissions:['calls'],dataPermissions:[]}]){
   const group=workspaceNavigation(user).find(g=>g.id==='operations');
   assert.equal(group.label,'پذیرش و ارتباطات');
-  assert.deepEqual(group.items.map(i=>[i.label,i.href]),approved);
+  assert.deepEqual(group.items.map(i=>[i.label,i.href]),user.laboratory?approved:approved.slice(0,1));
   assert.ok(!group.items.some(i=>i.href.includes('direction=outbound')||i.href.includes('direction=visit')));
  }
 });

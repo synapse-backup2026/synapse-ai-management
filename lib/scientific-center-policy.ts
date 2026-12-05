@@ -1,6 +1,39 @@
 import {unifiedIntakeCategories} from './unified-intake-taxonomy.ts';
 
 export const scienceGroups = unifiedIntakeCategories.filter(category => category.group === 'consultation');
+export const ticketDesks = {
+ science:{title:'مدیریت تیکت‌های علمی',path:'/work/science'},
+ 'ticket-support':{title:'مدیریت تیکت‌های پشتیبانی',path:'/work/ticket-support'},
+ 'ticket-finance':{title:'مدیریت تیکت‌های مالی',path:'/work/ticket-finance'},
+} as const;
+export type TicketDesk = keyof typeof ticketDesks;
+
+function ticketGroup(title:string, ...categories:string[]) {
+ const entries=categories.map(id=>unifiedIntakeCategories.find(category=>category.id===id)!);
+ const topics=entries.flatMap(entry=>entry.topics);
+ return {id:categories[0],title,categories,topics:[...new Map(topics.map(topic=>[topic.title,topic])).values()],
+  roles:[...new Set(topics.map(topic=>topic.role))]};
+}
+export const ticketDeskGroups = {
+ science:[
+  ticketGroup('مشاوره پیش از سفارش','consult_before'),
+  ticketGroup('مشاوره اصلاح سفارش','consult_change'),
+  ticketGroup('پیگیری و مشاوره حین اجرا','consult_execution','service_projects'),
+  ticketGroup('مشاوره نتایج و گزارش','consult_results','service_results'),
+ ],
+ 'ticket-support':[
+  ticketGroup('ثبت سفارش و پذیرش نمونه','service_orders'),
+  ticketGroup('امور داخلی و اداری','service_admin'),
+  ticketGroup('پشتیبانی فنی و خدمات عمومی','service_it'),
+ ],
+ 'ticket-finance':[ticketGroup('امور مالی و قراردادها','service_finance')],
+};
+
+export function ticketDeskForCategory(category:string):TicketDesk {
+ if(ticketDeskGroups.science.some(group=>group.categories.includes(category)))return 'science';
+ return category==='service_finance'?'ticket-finance':'ticket-support';
+}
+
 export const scienceSources = [
  {id:'ticket', title:'تیکت و پشتیبانی'},
  {id:'request', title:'ثبت درخواست'},
@@ -15,6 +48,8 @@ export type ScientificRow = {
  id:string;
  title:string;
  client:string;
+ phone?:string;
+ email?:string;
  reference:string;
  category:string;
  topic:string;
@@ -24,6 +59,8 @@ export type ScientificRow = {
  priority:string;
  due:string;
  created:string;
+ received?:string;
+ awaitingAssignment?:boolean;
  updated:string;
  sources:ScienceSource[];
  ticketUrl?:string;
@@ -54,4 +91,16 @@ export function scienceCounters(rows:ScientificRow[], today:string) {
   waiting:rows.filter(r=>r.status==='waiting').length,
   review:rows.filter(r=>r.status==='review').length,
  };
+}
+
+export function matchesTicketOverview(row:ScientificRow,filter:string,today:string) {
+ const active=!['closed','approved'].includes(row.status);
+ switch(filter){
+  case 'new':return row.status==='open';
+  case 'today':return active&&row.due===today;
+  case 'waiting':return row.status==='waiting';
+  case 'overdue':return active&&(row.priority==='urgent'||Boolean(row.due&&row.due<today));
+  case 'unassigned':return active&&(row.status==='review'||(row.awaitingAssignment??!row.assignee));
+  default:return true;
+ }
 }

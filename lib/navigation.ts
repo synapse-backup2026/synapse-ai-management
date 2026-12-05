@@ -1,12 +1,13 @@
+import {ticketDesks} from './scientific-center-policy.ts';
 import {canOpenScientificCenter} from './science-policy.ts';
 import {laboratoryDomains} from './laboratory-center-policy.ts';
 import {hasAccess,hasDataAccess} from './auth-policy.ts';
 export type NavItem={label:string,href:string,enabled:boolean,category?:string};
 export type NavGroup={id:string,label:string,items:NavItem[]};
-function navigationDefinitions(user:any):NavGroup[]{const can=(scope:string)=>hasAccess(user,scope);const item=(label:string,href:string,enabled=true,category?:string)=>({label,href,enabled,...(category?{category}:{})});if(user.laboratory)return [{id:'management',label:'مدیریت و راهبری پژوهشکده',items:[item('مدیریت و پیگیری درخواست‌ها','/operations?view=dispatch')]},{id:'operations',label:'پذیرش و ارتباطات',items:[item('پذیرش، ارتباط و پشتیبانی','/operations'),item('تیکت و پشتیبانی','/operations?view=tickets')]},{id:'laboratory-cases',label:'مدیریت پرونده پژوهشگران',items:[item('اطلاعات جامع پرونده پروژه‌ها','/laboratories')]},{id:'laboratories',label:'آزمایشگاه‌های پژوهشکده',items:laboratoryDomains.map(d=>item(d.title,'/laboratories?domain='+d.id))}];return [
-{id:'operations',label:'پذیرش و ارتباطات',items:[item('پذیرش، ارتباط و پشتیبانی','/operations',user.manager||['operations','calls','billing_ops','results_ops'].some(can)),item('تیکت و پشتیبانی','/operations?view=tickets',user.manager||['operations','billing_ops','results_ops'].some(can))]},
+function navigationDefinitions(user:any):NavGroup[]{const can=(scope:string)=>hasAccess(user,scope);const ticketAccess=user.manager||['operations','calls','billing_ops','results_ops','administration_ops','security_ops'].some(scope=>hasDataAccess(user,scope));const item=(label:string,href:string,enabled=true,category?:string)=>({label,href,enabled,...(category?{category}:{})});if(user.laboratory)return [{id:'management',label:'مدیریت و راهبری پژوهشکده',items:[item('مدیریت و پیگیری درخواست‌ها','/operations?view=dispatch')]},{id:'operations',label:'پذیرش و ارتباطات',items:[item('پذیرش، ارتباط و پشتیبانی','/operations'),item('تیکت و پشتیبانی','/operations?view=tickets')]},{id:'laboratory-cases',label:'مدیریت پرونده پژوهشگران',items:[item('اطلاعات جامع پرونده پروژه‌ها','/laboratories')]},{id:'laboratories',label:'آزمایشگاه‌های پژوهشکده',items:laboratoryDomains.map(d=>item(d.title,'/laboratories?domain='+d.id))}];return [
+{id:'operations',label:'پذیرش و ارتباطات',items:[item('پذیرش، ارتباط و پشتیبانی','/operations',user.manager||['operations','calls','billing_ops','results_ops'].some(can))]},
 {id:'work',label:'داشبورد برنامه‌ریزی من',items:[item('داشبورد برنامه‌ریزی من','/staff?view=dashboard')]},
-{id:'research',label:'مدیریت امور علمی',items:[item('مدیریت امور علمی','/work/science',canOpenScientificCenter(user))]},
+{id:'research',label:'تیکت‌ها و پشتیبانی',items:Object.entries(ticketDesks).map(([desk,{title,path}])=>item(title,path,ticketAccess||desk==='science'&&canOpenScientificCenter(user)))},
  {id:'laboratory-cases',label:'مدیریت پرونده پژوهشگران',items:[
  item('اطلاعات جامع پرونده پروژه‌ها','/laboratories',can('lab')||can('lab_operations')||can('sample_intake')||can('research_supervision')||can('finance_ops')||can('customer_ops')),
  item('پرونده‌های مالی پروژه‌ها','/finance/invoices',can('finance_ops')),
@@ -48,7 +49,7 @@ export const routeAliases:Record<string,string>={
 const groupDescriptions:Record<string,string>={
  operations:'ثبت درخواست، تماس، پذیرش نمونه و پیگیری مشتری',
  work:'وظایف امروز، برد مشترک، برنامه و بررسی نتیجه',
- research:'مشاوره و پیگیری علمی',
+ research:'تیکت‌های علمی، پشتیبانی و مالی',
  'laboratory-cases':'پرونده مشتری، نمونه، فاکتور و تسویه',
  laboratories:'خدمات تخصصی، روش‌ها، نمونه‌ها و نتایج آزمایشگاه',
  finance:'تنخواه، قراردادها، برآورد، بانک، حسابداری و مالیات',
@@ -74,6 +75,7 @@ export function resolveWorkspaceRoute(path:string,query:URLSearchParams,user:any
  // A domain / new-case link must win over its parent list.
  const exact=matches.sort((a,b)=>new URL(b.href,'https://synapse.local').searchParams.size-new URL(a.href,'https://synapse.local').searchParams.size)[0];
  if(exact)return exact;
+ if(path==='/operations'&&query.get('view')==='tickets')return {label:'تیکت و پشتیبانی',group:'research',groupTitle:'تیکت‌ها و پشتیبانی',href:'/operations?view=tickets'};
  if(path==='/operations'&&query.get('view')==='dispatch')return {label:'مدیریت و پیگیری درخواست‌ها',group:'management',groupTitle:'مدیریت و راهبری پژوهشکده',href:'/operations?view=dispatch'};
  const alias=routeAliases[path];
  if(alias)return registry.find(route=>route.href===alias);

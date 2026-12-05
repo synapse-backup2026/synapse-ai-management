@@ -45,3 +45,12 @@
 .center :is(a,button,input,select,summary):focus-visible{outline:2px solid #2a6398;outline-offset:2px}
 @media(max-width:850px){.groups,.filters{grid-template-columns:repeat(2,minmax(0,1fr))}.rows li{grid-template-columns:1fr 1fr}}
 @media(max-width:420px){.filters,.rows li{grid-template-columns:1fr}.group{padding:8px}.rows li{gap:7px}}
+
+.groupHeading{display:flex;align-items:flex-start;gap:8px}
+.groupHeading small{color:#536780;font-size:.74rem;line-height:1.55}
+.groupIcon{flex-shrink:0}
+.center :global(.ticket-desk-overview){--v3-line:#dce5ef}
+.center :global(.ticket-desk-overview .ticket-dashboard-cards){grid-template-columns:repeat(3,minmax(0,1fr))}
+.center :global(.ticket-desk-overview .ticket-dashboard-card){display:grid;align-content:space-between;min-height:84px;gap:4px}
+.center :global(.ticket-desk-overview .ticket-dashboard-label){white-space:normal}
+@media(max-width:475px){.center :global(.ticket-desk-overview .v3-overview){grid-template-columns:1fr}}

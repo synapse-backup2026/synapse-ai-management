@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {attachScientificCases,scienceCounters,scienceGroups} from '../lib/scientific-center-policy.ts';
+import {attachScientificCases,matchesTicketOverview,scienceCounters,scienceGroups,ticketDeskForCategory,ticketDeskGroups} from '../lib/scientific-center-policy.ts';
 import {canOpenScientificCenter} from '../lib/science-policy.ts';
 
 test('approved consultation categories retain all 28 distinct topics',()=>{
@@ -27,4 +27,27 @@ test('lab logins remain excluded and organizational titles do not grant data sco
  assert.equal(canOpenScientificCenter({username:'executive',permissions:[]}),false);
  assert.equal(canOpenScientificCenter({username:'customer',permissions:['operations']}),true);
  assert.equal(canOpenScientificCenter({username:'finance',permissions:['operations']}),false);
+});
+
+test('ticket desks cover each current and historical category once and preserve merged topics',()=>{
+ const groups=Object.entries(ticketDeskGroups);
+ assert.deepEqual(groups.map(([,items])=>items.length),[4,3,1]);
+ assert.equal(new Set(groups.flatMap(([,items])=>items.flatMap(item=>item.categories))).size,10);
+ assert.equal(ticketDeskForCategory('service_results'),'science');
+ assert.equal(ticketDeskForCategory('service_projects'),'science');
+ assert.equal(ticketDeskForCategory('service_finance'),'ticket-finance');
+ assert.equal(ticketDeskForCategory(''),'ticket-support');
+ const execution=ticketDeskGroups.science[2];
+ assert.ok(execution.topics.some(topic=>topic.title==='پیگیری پیشرفت پروژه'));
+ assert.ok(execution.topics.some(topic=>topic.title==='رفع اشکال پروتکل'));
+ assert.ok(execution.roles.includes('technical_project'));
+});
+
+test('review includes unassigned tickets and urgent work includes overdue tickets',()=>{
+ const row={status:'review',due:'2026-12-01',assignee:'staff',priority:'normal'};
+ assert.equal(matchesTicketOverview(row,'unassigned','2026-12-05'),true);
+ assert.equal(matchesTicketOverview({...row,status:'open',assignee:''},'unassigned','2026-12-05'),true);
+ assert.equal(matchesTicketOverview(row,'overdue','2026-12-05'),true);
+ assert.equal(matchesTicketOverview({...row,due:'',priority:'urgent'},'overdue','2026-12-05'),true);
+ assert.equal(matchesTicketOverview({...row,status:'closed',assignee:''},'unassigned','2026-12-05'),false);
 });

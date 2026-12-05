@@ -7,8 +7,8 @@ import {organizationReady} from './org-access';
 import {filterCategorySQL,filterTopicSQL} from './operations-filter-classification';
 import {canScience,canReadScience,canOpenScientificCenter} from './science-policy';
 import {intakeResponsibleRoles,responsibilityLabel} from './unified-intake-taxonomy';
-import {attachScientificCases,scienceGroups,type ScientificRow,type ScienceSource} from './scientific-center-policy';
-import {isGmailReception} from './intake-policy';
+import {attachScientificCases,ticketDeskForCategory,ticketDeskGroups,type TicketDesk,type ScientificRow,type ScienceSource} from './scientific-center-policy';
+import {isGmailReception,ticketSQL} from './intake-policy';
 
 type Staff = Awaited<ReturnType<typeof workspaceUser>>;
 type ConsultationRecord = {
@@ -16,42 +16,51 @@ type ConsultationRecord = {
  status:string; priority:string; due:string; created_at:string; updated_at:string;
  category:string; science_category:string; science_topic:string|null; is_ticket:number;
  channel:string; source_type:string; source_key:string;
- source_labels:string; source_body:string;
+ source_labels:string; source_body:string; direction:string; source_at:string; phone:string; email:string; is_message?:number;
 };
 type StudyRecord = {
  id:string; number:string; payload:string; source_operation_id:string;
  created_at:string; updated_at:string; status:string;
 };
 
-async function readConsultationOperations(user:Staff):Promise<ScientificRow[]> {
+async function readDeskOperations(user:Staff,desk:TicketDesk,includeScientificWork:boolean):Promise<ScientificRow[]> {
  if(!canUseOps(user))return [];
  const [ready,organization]=await Promise.all([dispatchReady(),organizationReady()]);
  const scope=operationsScope(user,ready);
- const categories=scienceGroups.map(group=>group.id);
+ const categories=ticketDeskGroups[desk].flatMap(group=>group.categories);
+ const categoryMatch=filterCategorySQL+' IN ('+categories.map(()=>'?').join(',')+')';
+ const uncategorized=desk==='ticket-support'?' OR '+filterCategorySQL+' IS NULL':'';
+ const ticketMatch="("+ticketSQL+" AND COALESCE(json_extract(source_labels,'$.website_form'),'')!='research_order' AND ("+categoryMatch+uncategorized+"))";
  const structuredOrder="json_extract(source_labels,'$.website_form')='research_order' AND json_extract(source_labels,'$.scientific_order') IS NOT NULL";
  const explicitConsultation=ready?"json_extract(routing,'$.unifiedIntake.group')='consultation'":"1=0";
+ const where=includeScientificWork
+  ? '('+categoryMatch+' OR ('+structuredOrder+') OR ('+explicitConsultation+'))'
+  : ticketMatch;
  const records=(await db().prepare(
   'SELECT id,title,client_name,reference,assignee,status,priority,due,created_at,updated_at,created_by,'+
-  'archived_at,category,subtype,channel,source_type,source_key,manager_only,is_ticket,source_labels'+
+  'archived_at,category,subtype,channel,source_type,source_key,manager_only,is_ticket,source_labels,direction,source_at,phone,email,'+ticketSQL+' AS is_message'+
   (ready?',routing':'')+(organization?',access_scope':'')+','+filterCategorySQL+' AS science_category,'+filterTopicSQL+' AS science_topic'+
-  ' FROM ops_items WHERE ('+scope.sql+') AND ('+filterCategorySQL+' IN ('+categories.map(()=>'?').join(',')+') OR ('+structuredOrder+') OR ('+explicitConsultation+') OR ('+filterCategorySQL+"='service_results'))"
+  ' FROM ops_items WHERE ('+scope.sql+') AND '+where
  ).bind(...scope.args,...categories).all<ConsultationRecord>()).results;
  return records.filter(row=>canSeeOps(user,row)&&mayReadRequestSource(user,row)).map(row=>{
   const routing=requestRouting(row);
-  let labels:{website_form?:string}={};
+  let labels:{website_form?:string;researcher_account_id?:string;ticket_researcher_form?:string|number;ticket_source?:string}={};
   try {labels=JSON.parse(row.source_labels||'{}')||{}}catch{}
   const gmail=isGmailReception(row);
-  const sources:ScienceSource[]=[!gmail&&labels.website_form!=='research_order'&&Number(row.is_ticket)===1?'ticket':'request'];
+  const sources:ScienceSource[]=[!gmail&&labels.website_form!=='research_order'&&Number(row.is_message)===1?'ticket':'request'];
+  const researcherTicket=!gmail&&row.direction==='inbound'&&row.channel==='website'&&Number(row.is_ticket)===1
+   &&labels.researcher_account_id!=null&&String(labels.ticket_researcher_form)==='1'&&labels.ticket_source==='site';
   if(routing?.family==='A03')sources.push('order');
   if(['A05','A06'].includes(routing?.family))sources.push('sample');
   if(routing?.jobId)sources.push('lab');
   if(row.category==='results')sources.push('results');
   return {
    id:row.id,title:row.title,client:row.client_name,reference:row.reference,
-   category:row.science_category,topic:row.science_topic||'',assignee:row.assignee,
+   phone:row.phone,email:row.email,category:row.science_category||'',topic:row.science_topic||'',assignee:row.assignee,
    role:responsibilityLabel(routing?.ownerRole||'')||intakeResponsibleRoles.find(role=>role.id===routing?.unifiedIntake?.role)?.label||'',
-   status:row.status,priority:row.priority,due:row.due,created:row.created_at,updated:row.updated_at,sources,
-   ticketUrl:'/operations?'+new URLSearchParams({id:row.id,...(gmail?{channel:'gmail'}:sources.includes('ticket')?{view:'tickets'}:{})}),
+   status:row.status,priority:row.priority,due:row.due,created:row.created_at,received:row.source_at||row.created_at,
+   updated:row.updated_at,sources,awaitingAssignment:!row.assignee?.trim()||Boolean(routing?.acceptanceNeedsAssignment),
+   ticketUrl:'/operations?'+new URLSearchParams({id:row.id,...(researcherTicket?{view:'tickets'}:gmail?{channel:'gmail',direction:row.direction}:{direction:row.direction})}),
   };
  });
 }
@@ -83,8 +92,14 @@ export async function readScientificCreationSource(user:Staff, id:string) {
  return {id,caseId:linked?.id, title:operation.title,client:operation.client_name,reference:operation.reference,question:operation.source_body};
 }
 
-export async function readScientificCenter(user:Staff) {
- if(!canOpenScientificCenter(user))throw new Error('دسترسی به مدیریت امور علمی مجاز نیست.');
- const [operations,cases]=await Promise.all([readConsultationOperations(user),readStudyCases(user)]);
- return attachScientificCases(operations,cases);
+export async function readScientificCenter(user:Staff,desk:TicketDesk='science') {
+ const scientificAccess=desk==='science'&&canOpenScientificCenter(user);
+ if(!scientificAccess&&!canUseOps(user))throw new Error('دسترسی به مدیریت تیکت‌ها مجاز نیست.');
+ const [operations,cases]=await Promise.all([
+  readDeskOperations(user,desk,scientificAccess),
+  scientificAccess?readStudyCases(user):Promise.resolve([]),
+ ]);
+ // Scientific requests and cases retain their existing workspace links.
+ const rows=operations.filter(row=>scientificAccess||ticketDeskForCategory(row.category)===desk);
+ return attachScientificCases(rows,cases);
 }
