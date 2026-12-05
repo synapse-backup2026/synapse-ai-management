@@ -49,6 +49,7 @@ test('a staff reservation grants access after activation, without copying the ca
    export {gmailOrigin,gmailReplyDetails,sendGmail} from './lib/google-input';
    export {fullGmailBody} from './lib/gmail-message';
    export {dispatchCreate,dispatchWrite,authorizeOperationsEmailReply,operationsGmailKeys} from './lib/dispatch-engine';
+   export {readOperationsData} from './lib/operations-data';
    export {readResearcherCorrespondence} from './lib/researcher-correspondence';
    export {writeMother,motherFile} from './lib/laboratory-mother';
    export {readResearcherCases,readResearcherSampleRegistrations,researcherResultFile,resultResearcherAccount} from './lib/researcher-cases';
@@ -93,20 +94,38 @@ test('a staff reservation grants access after activation, without copying the ca
    const original=await api.gmailReplyDetails(origin);
    const outbound={original,to:original.recipient,subject:original.subject,body:'انجام شد',
     key:'c'.repeat(64),fingerprint:'fixture-content',files:[{name:'sample.txt',data:Buffer.from('fixture')}]};
-   assert.equal(await api.sendGmail(origin.source,outbound),'1234567890aaaabb');
-   assert.equal(await api.sendGmail(origin.source,outbound),'1234567890aaaabb');
+   assert.equal((await api.sendGmail(origin.source,outbound)).id,'1234567890aaaabb');
+   assert.equal((await api.sendGmail(origin.source,outbound)).id,'1234567890aaaabb');
    assert.equal(gmailCalls,1);
    await assert.rejects(api.sendGmail({...origin.source,gmailSend:false},outbound),{status:503});
   }finally{globalThis.fetch=fetchBefore;}
+  const routed=await api.dispatchCreate(owner,{title:'ارسال نتايج',sourceBody:'فیش واریزی هم پیوست است',sourceKey:'crm:auto-result',
+   channel:'gmail',direction:'inbound',email:'auto@example.test'},true);
+  assert.equal(routed.owner_role,'scientific_manager');
+  await api.authorizeOperationsEmailReply(owner,routed.id,['auto@example.test']);
+  const normalResultReply=await api.dispatchWrite(owner,{
+   action:'dispatch_reply',id:routed.id,channel:'gmail',body:'نتیجه نهایی هنوز آماده نیست.',
+   recipient:'auto@example.test',delivery_status:'sent',message_id:'no-approval-test',
+   sent_at:now,sourceUrl:'https://example.test/mail',
+  },{from:'sender@example.test',files:['sample.png']});
+  assert.equal(normalResultReply.delivery_status,'sent');
+  const incoming=await api.readOperationsData(owner,new URLSearchParams({followup:'answered'}));
+  assert.ok(incoming.items.some(item=>item.id===routed.id&&item.reply_answered===1));
+  const outgoing=await api.readOperationsData(owner,new URLSearchParams({direction:'outbound'}));
+  assert.ok(outgoing.items.some(item=>item.id===routed.id&&item.sent_recipient==='auto@example.test'));
+  await sql.query(`INSERT INTO ops_communications(id,request_id,source_key,direction,channel,sender,body,created_by,created_at)
+   VALUES('crm:new-incoming',$1,'crm:new-incoming','inbound','gmail','auto@example.test','Follow-up','fixture','2099-01-01T00:00:00Z')`,[routed.id]);
+  const reopened=await api.readOperationsData(owner,new URLSearchParams({followup:'unanswered'}));
+  assert.ok(reopened.items.some(item=>item.id===routed.id&&item.reply_answered===0));
+  const detailsReply=await api.readOperationsData(owner,new URLSearchParams({id:routed.id}));
+  assert.deepEqual(detailsReply.communications.find(message=>message.delivery_status==='sent').files,['sample.png']);
   const support=await api.dispatchCreate(owner,{title:'Routine question',sourceBody:'Question',family:'A18',
    channel:'gmail',direction:'inbound',email:'mail-fixture@example.test',sourceKey:'gmail:synapticsite:1234567890abcdef'},true);
   assert.deepEqual((await api.operationsGmailKeys(owner,support.id)).slice(-1),['gmail:synapticsite:1234567890abcdef']);
-  await assert.rejects(api.authorizeOperationsEmailReply(owner,support.id,'Routine answer',['other@example.test'],'Re: Routine question','',false),{status:400});
-  await assert.rejects(api.authorizeOperationsEmailReply(owner,support.id,'مبلغ فاکتور',['mail-fixture@example.test'],'Re: Routine question','',false),{status:409});
-  await api.authorizeOperationsEmailReply(owner,support.id,'Routine answer',['mail-fixture@example.test'],'Re: Routine question','',false);
+  await assert.rejects(api.authorizeOperationsEmailReply(owner,support.id,['other@example.test']),{status:400});
+  await api.authorizeOperationsEmailReply(owner,support.id,['mail-fixture@example.test']);
   const sent={action:'dispatch_reply',id:support.id,channel:'gmail',body:'Routine answer',recipient:'mail-fixture@example.test',
    delivery_status:'sent',message_id:'test-provider-id',sent_at:now,sourceUrl:'https://example.test/mail'};
-  await assert.rejects(api.dispatchWrite(owner,sent),{status:409});
   await api.dispatchWrite(owner,sent,{from:'sender@example.test'});
   assert.equal((await api.dispatchWrite(owner,sent,{from:'sender@example.test'})).replayed,true);
   const newMail=await api.dispatchCreate(owner,{title:'New mail',sourceBody:'New message',email:'mail-fixture@example.test',
@@ -201,13 +220,13 @@ test('a staff reservation grants access after activation, without copying the ca
   assert.deepEqual(await api.readResearcherCorrespondence('recipient'),[]);
   const phone=await api.dispatchCreate(owner,{title:'Phone inquiry',sourceBody:'Question by phone',family:'A18',
    channel:'phone',direction:'inbound',phone:'09120000000',sourceKey:'fixture:manual-phone'},true);
-  await api.authorizeOperationsEmailReply(owner,phone.id,'Routine answer',['typed@fixture.test'],'Follow-up','',false);
+  await api.authorizeOperationsEmailReply(owner,phone.id,['typed@fixture.test']);
   const ticket=await api.dispatchCreate(owner,{title:'Ticket from the account',sourceBody:'Question from researcher',family:'A18',
    channel:'website',direction:'inbound',email:'other@fixture.test',sourceKey:'fixture:researcher-ticket'},true);
   await sql.query('UPDATE ops_items SET source_labels=$1 WHERE id=$2',
    [JSON.stringify({ticket_researcher_form:1,researcher_account_id:'other'}),ticket.id]);
   const portal={action:'dispatch_portal_reply',id:ticket.id,key:randomUUID(),body:'انجام شد'};
-  await assert.rejects(api.authorizeOperationsEmailReply(owner,ticket.id,'Routine answer',['other@fixture.test'],'Re: Ticket','',false),{status:409});
+  await assert.rejects(api.authorizeOperationsEmailReply(owner,ticket.id,['other@fixture.test']),{status:409});
   await assert.rejects(api.dispatchWrite(owner,{...portal,id:phone.id}),{status:409});
   await api.dispatchWrite(owner,portal);
   await api.dispatchWrite(owner,portal);

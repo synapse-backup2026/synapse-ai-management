@@ -3,7 +3,7 @@ import {hasDataAccess} from './auth-policy';
 import {responsibilityLabel} from './unified-intake-taxonomy';
 import {isWebsiteFormId} from './ticket-sources-mapping';
 import {validateManualAssignee,manualTaskTransfer,validRecordedManualAssignment} from './operations-manual-assignment';
-import {verifiedUnifiedClassification,isUnifiedPendingPosition,unifiedRequiredAccess} from './unified-intake-routing';
+import {verifiedUnifiedClassification,inferIntakeResponsibility,isUnifiedPendingPosition,unifiedRequiredAccess} from './unified-intake-routing';
 import {workflowGraph,workflowFamily,workflowConflicts,workflowReady} from './workflow-records';
 import {dispatchSchemaReady as dispatchReady} from './dispatch-schema';
 import {sampleContext} from './sample-custody';
@@ -21,14 +21,14 @@ import {eligibleWorkflowMember,resolveWorkflowOwner,workflowMember,writeWorkflow
 import {notification} from './work-server';
 import {operationPayments} from './finance-data';
 import {scienceContext} from './science-data';
-import {ticketCommunicationVisible,ticketNoteVisible,classifyCommunication,mayReadRequest,requestRouting,requestFamilies,requestStates,partyKinds,requestLegacyCategory,mayReadRequestSource,redactRequest} from './dispatch-policy';
+import {ticketCommunicationVisible,ticketNoteVisible,classifyCommunication,mayReadRequest,requestRouting,requestFamilies,requestStates,partyKinds,requestLegacyCategory,mayReadRequestSource,redactRequest,mayReplyToCommunication} from './dispatch-policy';
 import {workflowMust as must,WorkflowError} from './workflow-policy';
 import {communicationChannels} from './communication-policy';
 const now=()=>new Date().toISOString(),uid=()=>crypto.randomUUID(),short=(v:any,n=240)=>String(v??'').trim().slice(0,n),today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Dubai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const legacyState=(v:string)=>['closed','done'].includes(v)?'closed':v==='doing'?'doing':v.startsWith('waiting_')?'waiting':['ready','triage','exception','awaiting_assignment','incomplete'].includes(v)?'review':'open';
 const phoneKey=(v:any)=>short(v,80).replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)-(c>='۰'?1776:1632))).replace(/[\s()\-]/g,'');
 const date=(v:string)=>!v||/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
-async function position(role:string,classification?:{category:string}){
+async function position(role:string,classification?:{category:string}):Promise<{id:string;member:string;missing:boolean;revision:number}>{
  const p=await db().prepare('SELECT * FROM workflow_positions WHERE code=? AND active=1').bind(role).first<any>();
  const resolved=p?await resolveWorkflowOwner(p.id):null;
  if(p&&classification&&resolved?.reason==='unassigned_position'&&resolved.assignment_revision==null&&organizationalLogins[role]){
@@ -40,7 +40,23 @@ async function position(role:string,classification?:{category:string}){
    }
   }
  }
+ if(role==='accountant'&&classification&&!resolved?.owner)return position('finance_manager',classification);
  return {id:p?.id||'',member:resolved?.owner?.id||OWNER,missing:!resolved?.owner,revision:resolved?.assignment_revision??0};
+}
+const suggestedTopics:Record<string,[string,string]>={
+ A01:['service_orders','درخواست خدمات پژوهشی'], A02:['consult_before','سایر موارد'],
+ A03:['service_finance','فاکتور رسمی'], A04:['service_finance','پرداخت‌ها و واریزی‌ها'],
+ A05:['service_orders','تحویل نمونه یا مواد پروژه'], A06:['consult_execution','مشاوره پذیرش نمونه'],
+ A07:['service_projects','پیگیری پیشرفت پروژه'], A09:['service_results','نحوه ارسال نتایج'],
+ A10:['consult_results','تفسیر نتایج'], A11:['consult_change','سایر موارد'],
+ A14:['service_admin','سایر موارد'], A15:['service_admin','امور کارکنان'],
+ A16:['service_admin','سایر موارد'], A17:['service_it','ایراد فنی سایت'],
+};
+function classifyIntake(title:string,body:string,family:string,sensitive:boolean){
+ const classified=inferIntakeResponsibility(title,body);
+ if(classified&&(!sensitive||['service_finance','service_admin','service_it'].includes(classified.category)||family==='A04'&&classified.category==='service_results'))return classified;
+ const fallback=suggestedTopics[family]||(sensitive?['service_admin','سایر موارد']:['service_orders','سایر موارد']);
+ return verifiedUnifiedClassification(fallback[0],fallback[1]);
 }
 async function eligibleIntakePosition(target:Awaited<ReturnType<typeof position>>, classification:any){
  if(!classification)return target;
@@ -64,7 +80,8 @@ async function attachReferences(u:any,b:any){let order:any=null,person:any=null,
  return {orderId:order?.id||'',researcherId:order?.researcher_id||person?.id||'',ambiguous,inheritedDue:order?.follow_up_date||'',queries:q};}
 type SupportTicketDispatch={labels:Record<string,string|number>;fingerprint:string; onCreate?:(assignee:string)=>ReturnType<ReturnType<typeof db>['prepare']>};
 export async function dispatchCreate(u:any,b:any,trusted=false,existingId='',ticket?:SupportTicketDispatch){
- allowActor(u);must(await dispatchReady(),'Migration ارتباطات هنوز اعمال نشده است.',503);
+ if(!trusted||b.direction!=='outbound'||b.delivery_status!=='sent'||!b.sourceKey?.startsWith('ops-email:'))allowActor(u);
+ must(await dispatchReady(),'Migration ارتباطات هنوز اعمال نشده است.',503);
  const title=short(b.title||b.subtype||'ارتباط نیازمند تکمیل',240),body=short(b.sourceBody??b.body,16000),party=u.laboratory?'laboratory':short(b.partyKind||'customer',30),direction=u.laboratory?'inbound':short(b.direction||'inbound',20),channel=short(b.channel||(b.sourceType==='gmail'?'gmail':b.sourceType==='incoming'?'phone':'manual'),30);
  must(partyKinds.includes(party)&&['inbound','outbound','internal','visit'].includes(direction)&&communicationChannels.some(c=>c.id===channel),'نوع طرف، جهت یا کانال نامعتبر است.');must(!b.due||date(String(b.due)),'موعد معتبر نیست.');
  const sourceKey=trusted?short(b.sourceKey,400):'manual:'+u.email+':'+short(b.sourceKey||uid(),280);
@@ -88,7 +105,10 @@ export async function dispatchCreate(u:any,b:any,trusted=false,existingId='',tic
  };
  const replay=await previousSubmission();if(replay)return replay;
  const c=classifyCommunication({...b,title,sourceBody:body,partyKind:party});
- const unified=b.unifiedCategory||b.unifiedTopic?verifiedUnifiedClassification(String(b.unifiedCategory||''),String(b.unifiedTopic||'')):null;
+ const autoRoute=(!b.family||b.autoRoute===true)&&direction==='inbound'&&party==='customer'&&!c.unsafe&&!b.centerTicket&&['gmail','phone','website','manual'].includes(channel);
+ const unified=b.unifiedCategory||b.unifiedTopic
+  ?verifiedUnifiedClassification(String(b.unifiedCategory||''),String(b.unifiedTopic||''))
+  :autoRoute?classifyIntake(title,body,c.family,c.sensitive):null;
  if(unified){
   const families:Record<string,string>={service_orders:'A01',service_projects:'A07',service_results:'A09',service_finance:'A04',service_admin:'A14',service_it:'A17',consult_before:'A02',consult_change:'A11',consult_execution:'A13',consult_results:'A10'};
   c.family=families[unified.category];c.role=unified.position;c.roles=[unified.position];c.triage=false;
@@ -121,14 +141,13 @@ export async function dispatchCreate(u:any,b:any,trusted=false,existingId='',tic
  }
  if(ticket&&!old)q.push(await event(id,u,'ticket-taxonomy-v2',{...ticket.labels,source_key:b.sourceKey,by:u.email}));
  if(!old)q.push(db().prepare("UPDATE ops_items SET organization=?,representative=?,request_type=?,client_kind=?,intake_notes=?,is_ticket=?,ticket_kind=?,intake_state=? WHERE id=?").bind(short(b.organization,200),short(b.representative,200),short(b.requestType||'unknown',40),short(b.clientKind||'unknown',40),short(b.intakeNotes,6000),b.isTicket&&channel!=='phone'?1:0,short(b.ticketKind||'support',40),short(b.intakeState||'unreviewed',40),id));
- const metadata={...ticket?{ticket_fingerprint:ticket.fingerprint}:{},...websiteForm?{website_form:websiteForm}:{},allowedRoles:c.sensitive?c.roles:null,family:c.family,partyKind:party,title,reference:short(b.reference,160),sourceUrl:short(b.sourceUrl,2000),attachments:Array.isArray(b.attachments)?b.attachments.slice(0,30).map((a:any)=>({name:short(a.name||a.file_name,240),url:/^https:\/\//.test(a.url||'')?short(a.url,2000):'',review_required:true})):[],sourceLab:!!u.laboratory,laboratoryId:u.laboratoryId||(trusted&&b.centerTicket?short(b.laboratoryId,160):''),synthetic:!!b.synthetic};
+ const metadata={...(trusted&&channel==='gmail'?{gmail_mailbox:b.delivery?.mailbox||b.gmailMailbox,gmail_thread:b.delivery?.thread||b.gmailThread,sent_files:b.delivery?.files}:{}),...ticket?{ticket_fingerprint:ticket.fingerprint}:{},...websiteForm?{website_form:websiteForm}:{},allowedRoles:c.sensitive?c.roles:null,family:c.family,partyKind:party,title,reference:short(b.reference,160),sourceUrl:short(b.sourceUrl,2000),attachments:Array.isArray(b.attachments)?b.attachments.slice(0,30).map((a:any)=>({name:short(a.name||a.file_name,240),url:/^https:\/\//.test(a.url||'')?short(a.url,2000):'',review_required:true})):[],sourceLab:!!u.laboratory,laboratoryId:u.laboratoryId||(trusted&&b.centerTicket?short(b.laboratoryId,160):''),synthetic:!!b.synthetic};
  const providerSent=trusted&&direction==='outbound'&&sourceKey.startsWith('ops-email:')&&b.delivery_status==='sent'&&b.message_id;
- q.push(db().prepare('INSERT INTO ops_communications(id,request_id,source_key,direction,channel,sender,recipient,body,metadata,created_by,created_at,delivery_status,message_id) VALUES(?,CASE WHEN (SELECT json_extract(routing,\'$.writeToken\') FROM ops_items WHERE id=?)=? THEN ? ELSE NULL END,?,?,?,?,?,?,?,?,?,?,?)').bind(comm,id,comm,id,sourceKey,direction,channel,short(b.sender||b.email||u.name,240),short(b.recipient,240),body,JSON.stringify(metadata),u.email,stamp,providerSent?'sent':'received',providerSent?short(b.message_id,240):''),await event(id,u,providerSent?'dispatch-reply-sent':'dispatch-received',{communication:comm,sourceKey,family:m.family,synthetic:!!b.synthetic}));
+ q.push(db().prepare('INSERT INTO ops_communications(id,request_id,source_key,direction,channel,sender,recipient,body,metadata,created_by,created_at,delivery_status,message_id) VALUES(?,CASE WHEN (SELECT json_extract(routing,\'$.writeToken\') FROM ops_items WHERE id=?)=? THEN ? ELSE NULL END,?,?,?,?,?,?,?,?,?,?,?)').bind(comm,id,comm,id,sourceKey,direction,channel,short(b.sender||b.email||u.name,240),short(b.recipient,240),body,JSON.stringify(metadata),u.email,(!providerSent&&direction==='inbound'&&typeof b.sourceAt==='string'&&b.sourceAt.length>10&&Number.isFinite(Date.parse(b.sourceAt)))?new Date(b.sourceAt).toISOString():stamp,providerSent?'sent':'received',providerSent?short(b.message_id,240):''),await event(id,u,providerSent?'dispatch-reply-sent':'dispatch-received',{communication:comm,sourceKey,family:m.family,synthetic:!!b.synthetic}));
  const informational=b.informational===true&&!!(old||refs.orderId)||!!old&&!!match&&old.match_key===match&&!b.requestId&&!['closed','done'].includes(old.request_state);if(!providerSent&&(!informational||!old&&!refs.orderId))q.push(...await taskStatements(id,{...m,trigger:sourceKey,dispatchFamily:c.family,roles:m.unifiedIntake?m.roles:old?(c.family==='A18'&&!b.family?[m.ownerRole]:c.roles):m.roles},u,title,body,due,priority));
  try{await db().batch(q)}catch(e){const duplicate=await previousSubmission();if(duplicate)return duplicate;if(/constraint|NOT NULL/i.test(String(e)))throw new WorkflowError('تعارض هم‌زمان؛ دوباره ثبت کنید.',409);throw e;}
  return {ok:true,id,communication_id:comm,replayed:!!old,family:m.family,owner_role:m.ownerRole,state,informational};
 }
-function responseKind(m:any,text:string){return ['A03','A04','A16'].includes(m.family)||/استرداد|مبلغ|تسویه|پرداخت|قرارداد/.test(text)?'financial':['A02','A08','A09','A10','A11'].includes(m.family)||/تأیید علمی|نتیجه نهایی|گزارش نهایی/.test(text)?'scientific':m.sensitive||/استخدام نهایی|اعطای دسترسی|بازنشانی رمز|تعهد/.test(text)?'management':'';}
 async function authorized(u:any,id:string){const r=await db().prepare('SELECT * FROM ops_items WHERE id=?').bind(id).first<any>();must(r&&mayReadRequest(u,r),'درخواست پیدا نشد یا دسترسی ندارید.',404);return r;}
 export async function operationsGmailKeys(u:any,id:string){
  const request=await authorized(u,id);
@@ -138,48 +157,28 @@ export async function operationsGmailKeys(u:any,id:string){
   WHERE request_id=? AND direction='inbound' AND channel='gmail' ORDER BY created_at,id`).bind(id).all<any>()).results;
  return [...new Set([request.source_key,...rows.filter(row=>ticketCommunicationVisible(u,row)).map(row=>row.source_key)])];
 }
-async function approvedEmailDraft(id:string,replyId:string,text:string){
- if(!replyId)return false;
- const draft=await db().prepare("SELECT body,metadata FROM ops_communications WHERE id=? AND request_id=? AND delivery_status='draft'").bind(replyId,id).first<any>();
- const approval=draft?JSON.parse(draft.metadata):null;
- return draft?.body===text&&approval?.approved_by&&approval.approved_hash===await digest(text);
-}
 export async function operationsEmailReplyAccess(u:any,id:string){
  const request=await authorized(u,id),routing=requestRouting(request);
- must(!u.laboratory&&routing?.ownerRole&&!request.archived_at&&mayReadRequestSource(u,request)&&(u.manager||actorRole(u)===routing.ownerRole),'ارسال پاسخ با مسئول اصلی درخواست است.',403);
+ must(mayReplyToCommunication(u,request),'دسترسی پاسخ‌گویی به این گفت‌وگو وجود ندارد.',403);
  return {request,routing};
 }
-export async function authorizeOperationsEmailReply(u:any,id:string,text:string,to:string[],subject:string,replyId:string,hasFiles:boolean,gmailRecipient?:string){
- const {request,routing}=await operationsEmailReplyAccess(u,id);
+export async function authorizeOperationsEmailReply(u:any,id:string,to:string[],gmailRecipient?:string){
+ const {request}=await operationsEmailReplyAccess(u,id);
  const mode=operationsReplyChannel(request);
  must(mode&&mode!=='portal','پاسخ این تیکت در کارتابل پژوهشگر ثبت می‌شود.',409);
  const recipient=gmailRecipient??String(request.email||'').trim().toLowerCase();
  must(to.length===1&&(mode==='phone'||to[0]===recipient),'گیرنده با مخاطب ثبت‌شدهٔ پیام اصلی مطابقت ندارد.',400);
- must(!routing.attachmentReview,'پیوست ورودی هنوز بررسی نشده است.',409);
- must(routing.family!=='A09'&&!/نتیجه نهایی|گزارش نهایی|فایل نتایج/.test(text),'تحویل رسمی نتیجه از گردش تأیید و تحویل پرونده انجام می‌شود.',409);
- const sensitive=responseKind(routing,text)||responseKind(routing,subject);
- if(sensitive){
-  must(!hasFiles,'پیوست حساس باید از گردش تأیید و تحویل پرونده ارسال شود.',409);
-  must(await approvedEmailDraft(id,replyId,text),'ابتدا پیش‌نویس همین پاسخ را ثبت و در گردش کار تأیید کنید.',409);
-  must(!(await tasks(id)).some(task=>task.status!=='done'),'اقدام‌های وابسته به پاسخ تأییدشده هنوز کامل نشده‌اند.',409);
- }
-
 }
 export async function deliveryAllowed(r:any,force=false){const m=requestRouting(r);if(!force&&m?.family!=='A09')return {ok:true,reasons:[]};const financial=(await operationPayments([r.id])).get(r.id);const science=(await db().prepare('SELECT * FROM science_cases WHERE source_operation_id=?').bind(r.id).all()).results as any[];if(m.orderId){const linked=(await db().prepare("SELECT c.* FROM science_cases c JOIN workflow_order_links l ON l.target_type='science_case' AND l.target_id=c.id WHERE l.order_id=? AND l.retired_at=''").bind(m.orderId).all()).results;for(const c of linked)if(!science.some(x=>x.id===c.id))science.push(c);}
  const c=science.length===1?{...science[0],payload:JSON.parse(science[0].payload)}:null,ctx=c?await scienceContext(c):null,valid=ctx?.approval_current;const document=financial?await db().prepare('SELECT id,kind,status,version,revision FROM finance_documents WHERE id=?').bind(financial.document_id).first<any>():null;const reasons=[];if(!financial||financial.balance_rial!==0||document?.kind!=='invoice'||document?.status!=='issued')reasons.push('تسویه مالی معتبر فاکتور صادرشده همین ارتباط موجود نیست.');if(!valid)reasons.push('تأیید علمی معتبر نسخه جاری موجود نیست.');return {ok:reasons.length===0,reasons,release:valid&&document&&financial?{case_id:c.id,case_version:c.version,case_revision:c.revision,report_id:ctx.report.id,report_version:ctx.report.target_version,report_title:ctx.report.payload.title,report_file_id:ctx.report.payload.file_id||'',report_url:ctx.report.payload.url||'',approval_id:ctx.approval.id,document_id:document.id,document_version:document.version,document_revision:document.revision,total_rial:financial.total_rial,jobs:ctx.jobs.map(j=>({id:j.id,revision:j.revision}))}:null};}
 export async function approvedDelivery(u:any,id:string){const r=await authorized(u,id);must(!u.laboratory&&requestRouting(r)?.family==='A09'&&(u.manager||actorRole(u)===requestRouting(r)?.ownerRole),'دسترسی به گزارش قابل تحویل ندارید.',403);const gate=await deliveryAllowed(r);must(gate.ok&&gate.release,gate.reasons.join(' '),409);return {request:r,...gate};}
 async function deliveryPresentation(u:any,r:any){const gate=await deliveryAllowed(r);return {ok:gate.ok,reasons:gate.reasons,report:gate.release&&gate.ok&&(u.manager||actorRole(u)===requestRouting(r)?.ownerRole)?{title:gate.release.report_title,version:gate.release.report_version,url:gate.release.report_file_id?'/api/science/files?delivery_request='+encodeURIComponent(r.id):gate.release.report_url}:null};}
 
-export async function dispatchWrite(u:any,b:any,provider?:{from:string}){allowActor(u);const action=String(b.action);if(action==='dispatch_create')return dispatchCreate(u,b);if(action==='dispatch_policy'){must(u.manager&&u.email===OWNER,'فقط مالک مجاز است.',403);must(Number.isInteger(b.escalate_days)&&b.escalate_days>=1&&b.escalate_days<=365,'مهلت هشدار مدیریتی معتبر نیست.');await db().batch([db().prepare("INSERT INTO staff_auth_settings(id,value) VALUES('ops_followup_policy',?) ON CONFLICT(id) DO UPDATE SET value=excluded.value").bind(JSON.stringify({escalate_days:b.escalate_days})),await event('dispatch-policy',u,'dispatch-policy',b)]);return {ok:true};}
+export async function dispatchWrite(u:any,b:any,provider?:{from:string;mailbox?:string;thread?:string;files?:string[]}){const action=String(b.action);if(!['dispatch_reply','dispatch_portal_reply'].includes(action))allowActor(u);if(action==='dispatch_create')return dispatchCreate(u,b);if(action==='dispatch_policy'){must(u.manager&&u.email===OWNER,'فقط مالک مجاز است.',403);must(Number.isInteger(b.escalate_days)&&b.escalate_days>=1&&b.escalate_days<=365,'مهلت هشدار مدیریتی معتبر نیست.');await db().batch([db().prepare("INSERT INTO staff_auth_settings(id,value) VALUES('ops_followup_policy',?) ON CONFLICT(id) DO UPDATE SET value=excluded.value").bind(JSON.stringify({escalate_days:b.escalate_days})),await event('dispatch-policy',u,'dispatch-policy',b)]);return {ok:true};}
  const r=await authorized(u,short(b.id,160)),m=requestRouting(r),role=actorRole(u);must(m?.ownerRole,'این درخواست هنوز مسیریابی نشده است.',409);
  if(action==='dispatch_review_source'){
   must(u.manager&&u.email===OWNER||role==='it_security_manager'||role==='executive_director'&&m.ownerRole===role,'بررسی منبع با مسئول مجاز است.',403);must(short(b.reason,2000),'نتیجه بررسی و قرنطینه منبع را ثبت کنید.');
   await db().batch([db().prepare('UPDATE ops_items SET routing=?,revision=revision+1,updated_at=? WHERE id=?').bind(JSON.stringify({...m,attachmentReview:false,quarantined:true,sourceReviewedBy:u.email}),now(),r.id),await event(r.id,u,'dispatch-source-reviewed',{reason:short(b.reason,2000),quarantined:true,files_executed:false})]);return {ok:true};
- }
- if(action==='dispatch_approve_reply'){
-  must(!u.laboratory,'تأیید پاسخ از درگاه آزمایشگاه مجاز نیست.',403);const draft=await db().prepare("SELECT * FROM ops_communications WHERE id=? AND request_id=? AND delivery_status='draft'").bind(short(b.replyId,160),r.id).first<any>();must(draft,'پیش‌نویس پاسخ پیدا نشد.',404);const before=JSON.parse(draft.metadata),kind=before.approvalKind||responseKind(m,draft.body);
-  must(u.manager&&u.email===OWNER||kind==='financial'&&u.permissions?.includes('finance_approve')||kind==='scientific'&&u.permissions?.includes('science_approve'),'تأییدکننده مستقل و دارای اختیار لازم است.',403);must(draft.created_by!==u.email||u.manager,'تأیید مستقل پاسخ لازم است.',403);const meta={...before,approved_by:u.email,approved_at:now(),approved_hash:await digest(draft.body)};
-  await db().batch([db().prepare('UPDATE ops_communications SET metadata=? WHERE id=?').bind(JSON.stringify(meta),draft.id),await event(r.id,u,'dispatch-reply-approved',{replyId:draft.id,approved_by:u.email})]);return {ok:true};
  }
  if(action==='dispatch_open_case'){
   must(u.manager&&u.email===OWNER,'تشکیل پرونده مرکزی با اختیار مدیریت موجود انجام می‌شود.',403);must(m.family==='A01'&&!m.orderId&&!m.matchReview&&b.confirm_identity===true,'ابتدا هویت محقق و نیاز واقعی به پرونده جدید تأیید شود.',409);must(r.client_name&&(r.email||r.phone)&&r.due,'نام، راه تماس و موعد برای پرونده مرکزی لازم است.',409);
@@ -195,13 +194,6 @@ export async function dispatchWrite(u:any,b:any,provider?:{from:string}){allowAc
   const text=String(b.body??'').trim(),key=String(b.key||'');
   must(text&&text.length<=12000&&/^[a-f0-9-]{36}$/i.test(key),'متن یا شناسه پاسخ معتبر نیست.');
   must(await db().prepare('SELECT id FROM researcher_accounts WHERE id=?').bind(accountId).first(),'حساب پژوهشگر پیدا نشد.',409);
-  must(!m.attachmentReview,'پیوست ورودی هنوز بررسی نشده است.',409);
-  must(!/نتیجه نهایی|گزارش نهایی|فایل نتایج/.test(text),'تحویل رسمی نتیجه از گردش تأیید و تحویل پرونده انجام می‌شود.',409);
-  const acknowledgement=/^(?:انجام شد|ارسال شد|اصلاح شد|فاکتور(?: شما)? اصلاح شد)[.!؟،\s]*$/.test(text);
-  if(!acknowledgement&&responseKind(m,text)){
-   must(await approvedEmailDraft(r.id,short(b.replyId,160),text),'ابتدا پیش‌نویس همین پاسخ را ثبت و در گردش کار تأیید کنید.',409);
-   must(!(await tasks(r.id)).some(task=>task.status!=='done'),'اقدام‌های وابسته به پاسخ تأییدشده هنوز کامل نشده‌اند.',409);
-  }
   const messageId='portal:'+await digest(r.id+':'+u.email+':'+key);
   const communication=uid();
   const [written]=await db().batch([db().prepare(`INSERT INTO ops_communications
@@ -216,9 +208,22 @@ export async function dispatchWrite(u:any,b:any,provider?:{from:string}){allowAc
   return {ok:true,delivery_status:'sent'};
  }
  if(action==='dispatch_reply'){
-  must(!u.laboratory&&(u.manager||role===m.ownerRole),'ثبت پاسخ با مسئول اصلی است.',403);must(communicationChannels.some(c=>c.id===(b.channel||r.channel)),'کانال پاسخ معتبر نیست.');const text=short(b.body,12000);must(text,'متن پاسخ لازم است.');const sent=b.delivery_status==='sent';let release:any=null;const approvalKind=responseKind(m,text),sensitive=!!approvalKind;if(sent){must(b.message_id&&b.sent_at&&Number.isFinite(Date.parse(b.sent_at))&&Date.parse(b.sent_at)<=Date.now()&&b.sourceUrl&&/^https:\/\//.test(b.sourceUrl),'ارسال واقعی به شناسه پیام، زمان و سند کانال نیاز دارد.',409);const gate=await deliveryAllowed(r,m.partyKind==='customer'&&/نتیجه نهایی|گزارش نهایی|فایل نتایج/.test(text));must(gate.ok,'تأییدهای مالی و علمی تحویل نتیجه کامل نیست.',409);release=gate.release||null;if(m.family==='A09')must(short(b.recipient,240)&&short(b.delivered_to,180)&&short(b.delivered_by,180),'گیرنده، تحویل‌دهنده و تحویل‌گیرنده واقعی نتیجه لازم است.',409);if(sensitive)must(await approvedEmailDraft(r.id,short(b.replyId,160),text),'ابتدا پیش‌نویس همین پاسخ باید توسط مسئول مجاز تأیید شود.',409);
-  must(!m.attachmentReview,'پیوست مشکوک هنوز تعیین تکلیف نشده است.',409);if(!provider){const pending=(await tasks(r.id)).filter(t=>t.status!=='done');must(!pending.length,'اقدامات وابسته هنوز کامل نشده‌اند.',409);}}
-  const id=uid(),stamp=now(),sendKey=sent?'sent:'+await digest((b.channel||r.channel)+':'+b.message_id):'reply:'+id;const prior=await db().prepare('SELECT request_id,body FROM ops_communications WHERE source_key=?').bind(sendKey).first<any>();if(prior){must(prior.request_id===r.id&&prior.body===text,'شناسه ارسال متعلق به پاسخ دیگری است.',409);return {ok:true,replayed:true,delivery_status:'sent'};}const releaseGuard=release?"EXISTS(SELECT 1 FROM science_cases WHERE id=? AND version=? AND revision=?) AND EXISTS(SELECT 1 FROM finance_documents d WHERE id=? AND version=? AND revision=? AND kind='invoice' AND status='issued' AND "+verifiedNetSQL('d.id')+"=?)"+release.jobs.map(()=>" AND EXISTS(SELECT 1 FROM laboratory_jobs WHERE id=? AND revision=?)").join(''):'1=1',releaseArgs=release?[release.case_id,release.case_version,release.case_revision,release.document_id,release.document_version,release.document_revision,release.total_rial,...release.jobs.flatMap((j:any)=>[j.id,j.revision])]:[];const written=await db().batch([db().prepare('INSERT INTO ops_communications(id,request_id,source_key,direction,channel,sender,recipient,body,metadata,delivery_status,message_id,created_by,created_at) SELECT ?,?,?,\'outbound\',?,?,?,?,?,?,?,?,? WHERE '+releaseGuard).bind(id,r.id,sendKey,short(b.channel||r.channel,30),provider?.from||u.email,short(b.recipient||r.email||r.phone,240),text,JSON.stringify({sourceUrl:short(b.sourceUrl,2000),sent_at:short(b.sent_at,80),manual_attestation:sent&&!provider,release:release?{case_id:release.case_id,report_id:release.report_id,report_version:release.report_version,approval_id:release.approval_id,document_id:release.document_id,document_version:release.document_version,delivered_to:short(b.delivered_to,180),delivered_by:short(b.delivered_by,180)}:null,approvalKind,allowedRoles:sent?null:[m.ownerRole,...(approvalKind==='financial'?['finance_manager']:approvalKind==='scientific'?['research_manager']:[])],approved_for_laboratory:!!b.forLaboratory}),sent?'sent':'draft',sent?short(b.message_id,240):'',u.email,stamp,...releaseArgs),await event(r.id,u,sent?'dispatch-reply-sent':'dispatch-reply-draft',{id,synthetic:!!m.synthetic},true)]);must(written[0].meta.changes,'وصول، گزارش یا سفارش هم‌زمان تغییر کرده؛ مجوز تحویل را بازخوانی کنید.',409);return {ok:true,id,delivery_status:sent?'sent':'draft'};
+  must(mayReplyToCommunication(u,r),'دسترسی پاسخ‌گویی به این گفت‌وگو وجود ندارد.',403);
+  must(communicationChannels.some(c=>c.id===(b.channel||r.channel)),'کانال پاسخ معتبر نیست.');
+  const text=short(b.body,12000);must(text,'متن پاسخ لازم است.');
+  const sent=b.delivery_status==='sent';
+  let release:any=null;
+  if(sent){
+   must(b.message_id&&b.sent_at&&Number.isFinite(Date.parse(b.sent_at))&&Date.parse(b.sent_at)<=Date.now()&&b.sourceUrl&&/^https:\/\//.test(b.sourceUrl),'ارسال واقعی به شناسه پیام، زمان و سند کانال نیاز دارد.',409);
+   // Manual attestation of an official report still records the approved report version.
+   if(!provider&&(m.family==='A09'||b.delivered_to||b.delivered_by)){
+    const gate=await deliveryAllowed(r,true);
+    must(gate.ok,'تأییدهای مالی و علمی تحویل نتیجه کامل نیست.',409);
+    must(short(b.recipient,240)&&short(b.delivered_to,180)&&short(b.delivered_by,180),'گیرنده، تحویل‌دهنده و تحویل‌گیرنده واقعی نتیجه لازم است.',409);
+    release=gate.release||null;
+   }
+  }
+  const id=uid(),stamp=now(),sendKey=sent?'sent:'+await digest((b.channel||r.channel)+':'+b.message_id):'reply:'+id;const prior=await db().prepare('SELECT request_id,body FROM ops_communications WHERE source_key=?').bind(sendKey).first<any>();if(prior){must(prior.request_id===r.id&&prior.body===text,'شناسه ارسال متعلق به پاسخ دیگری است.',409);return {ok:true,replayed:true,delivery_status:'sent'};}const releaseGuard=release?"EXISTS(SELECT 1 FROM science_cases WHERE id=? AND version=? AND revision=?) AND EXISTS(SELECT 1 FROM finance_documents d WHERE id=? AND version=? AND revision=? AND kind='invoice' AND status='issued' AND "+verifiedNetSQL('d.id')+"=?)"+release.jobs.map(()=>" AND EXISTS(SELECT 1 FROM laboratory_jobs WHERE id=? AND revision=?)").join(''):'1=1',releaseArgs=release?[release.case_id,release.case_version,release.case_revision,release.document_id,release.document_version,release.document_revision,release.total_rial,...release.jobs.flatMap((j:any)=>[j.id,j.revision])]:[];const written=await db().batch([db().prepare('INSERT INTO ops_communications(id,request_id,source_key,direction,channel,sender,recipient,body,metadata,delivery_status,message_id,created_by,created_at) SELECT ?,?,?,\'outbound\',?,?,?,?,?,?,?,?,? WHERE '+releaseGuard).bind(id,r.id,sendKey,short(b.channel||r.channel,30),provider?.from||u.email,short(b.recipient||r.email||r.phone,240),text,JSON.stringify({gmail_mailbox:provider?.mailbox,gmail_thread:provider?.thread,sent_files:provider?.files,sourceUrl:short(b.sourceUrl,2000),sent_at:short(b.sent_at,80),manual_attestation:sent&&!provider,release:release?{case_id:release.case_id,report_id:release.report_id,report_version:release.report_version,approval_id:release.approval_id,document_id:release.document_id,document_version:release.document_version,delivered_to:short(b.delivered_to,180),delivered_by:short(b.delivered_by,180)}:null,allowedRoles:sent?null:[m.ownerRole],approved_for_laboratory:!!b.forLaboratory}),sent?'sent':'draft',sent?short(b.message_id,240):'',u.email,stamp,...releaseArgs),await event(r.id,u,sent?'dispatch-reply-sent':'dispatch-reply-draft',{id,synthetic:!!m.synthetic},true)]);must(written[0].meta.changes,'وصول، گزارش یا سفارش هم‌زمان تغییر کرده؛ مجوز تحویل را بازخوانی کنید.',409);return {ok:true,id,delivery_status:sent?'sent':'draft'};
  }
  must(!u.laboratory&&(u.manager||m.roles.includes(role)),'این اقدام برای سمت شما مجاز نیست.',403);
  if(action==='dispatch_route'){
@@ -243,7 +248,38 @@ export async function dispatchTaskChanged(id:string,u:any){if(!await dispatchRea
  if(['closed','exception'].includes(r.request_state))state=r.request_state;
  q.push(db().prepare('UPDATE ops_items SET request_state=?,status=?,routing=?,updated_at=?,revision=revision+1 WHERE id=?').bind(state,legacyState(state),JSON.stringify(m),now(),request),await event(request,u,'dispatch-task-progress',{task:id,status:w.status,position:detail.assigneePosition}));const main=await position(m.ownerRole),eid='dispatch-progress:'+id+':'+w.revision;q.push(db().prepare("INSERT OR IGNORE INTO staff_events(id,record_id,actor,action,body,created_at) VALUES(?,?,?,'dispatch-progress-notice',?,?)").bind(eid,request,u.email,JSON.stringify({task:id,status:w.status}),now()),await notification(eid,id,main.member,'اقدام واحد مرتبط: '+(m.sensitive?'درخواست محرمانه '+r.id.slice(-8):r.title),eid,now()));await db().batch(q);
 }
-export async function reconcileDispatch(){if(!await dispatchReady())return;const cache=new Map<string,any>();const get=async(code:string,classification?:{category:string})=>{const key=code+':'+(classification?.category||'');if(!cache.has(key))cache.set(key,await position(code,classification));return cache.get(key)};const rows=(await db().prepare("SELECT r.*,d.details FROM staff_records r JOIN staff_work_details d ON d.record_id=r.id WHERE r.status NOT IN ('done','archived') AND json_extract(d.details,'$.dispatchRequest') IS NOT NULL ORDER BY r.updated_at LIMIT 100").all()).results as any[];for(const t of rows){const d=JSON.parse(t.details);if(d.manualAssignment===true&&await validRecordedManualAssignment(d.dispatchRequest,d.assigneePosition,t.assignee))continue;const rawP=await get(d.assigneePosition,d.unifiedIntake),p=await eligibleIntakePosition(rawP,d.unifiedIntake);if(t.assignee===p.member&&d.assignmentRevision===p.revision&&d.missingAssignment===p.missing)continue;const id='dispatch-reassign:'+t.id+':'+p.revision+':'+p.member;await db().batch([db().prepare("UPDATE ops_items SET assignee=?,request_state=CASE WHEN request_state='awaiting_assignment' AND ?=0 THEN 'routed' WHEN request_state NOT IN ('closed','done') AND ?=1 THEN 'awaiting_assignment' ELSE request_state END,revision=revision+1,updated_at=? WHERE id=? AND json_extract(routing,'$.ownerRole')=?").bind(p.member,p.missing?1:0,d.unifiedIntake&&p.missing?1:0,now(),d.dispatchRequest,d.assigneePosition),db().prepare('UPDATE staff_records SET assignee=?,revision=revision+1,updated_at=? WHERE id=? AND revision=?').bind(p.member,now(),t.id,t.revision),db().prepare('UPDATE staff_work_details SET details=? WHERE record_id=?').bind(JSON.stringify({...d,manualAssignment:false,assignmentRevision:p.revision,missingAssignment:p.missing}),t.id),await event(d.dispatchRequest,{email:OWNER},'dispatch-assignment-changed',{task:t.id,from:t.assignee,to:p.member,position:d.assigneePosition}),db().prepare("INSERT OR IGNORE INTO staff_events(id,record_id,actor,action,body,created_at) VALUES(?,?,?,'dispatch-reassignment-notice',?,?)").bind(id,t.id,OWNER,'تغییر انتصاب سمت، با حفظ تاریخچه',now()),...(p.member?[await notification(id,t.id,p.member,'مسئولیت سمت به شما منتقل شد: '+t.title,id,now())]:[])]);}}
+async function repairQueuedIntake(){
+ const actor={email:OWNER,manager:true};
+ const rows=(await db().prepare(`SELECT * FROM ops_items WHERE archived_at IS NULL AND direction='inbound'
+  AND request_state IN ('awaiting_assignment','triage','incomplete','')
+  AND (channel IN ('gmail','phone','website') OR source_type IN ('gmail','incoming'))
+  AND json_extract(routing,'$.aliasOf') IS NULL AND json_extract(routing,'$.crmRoutingChecked') IS NULL
+  ORDER BY created_at,id LIMIT 50`).all()).results as any[];
+ for(const row of rows){
+  const before=requestRouting(row)||{};
+  if(before.manualTaskId||before.centerTicket||before.attachmentReview||row.assignee&&before.ownerRole&&await validRecordedManualAssignment(row.id,before.ownerRole,row.assignee)){
+   await db().prepare("UPDATE ops_items SET routing=json_set(routing,'$.crmRoutingChecked',1) WHERE id=? AND revision=?").bind(row.id,row.revision).run();
+   continue;
+  }
+  const inferred=before.unifiedIntake?verifiedUnifiedClassification(before.unifiedIntake.category,before.unifiedIntake.topic):
+   classifyIntake(row.title,row.source_body,before.family||importedSubtypeFamily(row.subtype)||'A18',!!before.sensitive);
+  const target=await eligibleIntakePosition(await position(inferred.position,inferred),inferred);
+  const oldRoles=Array.isArray(before.roles)?before.roles:[];
+  const routing={...before,attachmentReview:false,crmRoutingChecked:1,partyKind:before.partyKind||'customer',family:before.family||'A01',
+   ownerRole:inferred.position,roles:[inferred.position],dataRoles:[inferred.position],unifiedIntake:inferred,
+   sensitive:!!before.sensitive||['service_finance','service_admin','service_it'].includes(inferred.category)};
+  const state=target.missing?'awaiting_assignment':'routed';
+  const labels=JSON.parse(row.source_labels||'{}');
+  const write=await db().prepare(`UPDATE ops_items SET routing=?,source_labels=?,assignee=?,request_state=?,status=?,revision=revision+1,updated_at=?
+   WHERE id=? AND revision=?`).bind(JSON.stringify(routing),JSON.stringify({...labels,intake_v:2,intake_group:inferred.group,
+   intake_category:inferred.category,intake_topic:inferred.topic,intake_role:inferred.role}),target.member,state,legacyState(state),now(),row.id,row.revision).run();
+  if(!write.meta.changes)continue;
+  await db().batch([...await taskStatements(row.id,routing,actor,row.title,row.source_body,row.due,row.priority),
+   ...oldRoles.filter((role:string)=>role!==inferred.position).map((role:string)=>db().prepare("UPDATE staff_records SET status='archived',updated_at=?,revision=revision+1 WHERE id=? AND status NOT IN ('done','archived')").bind(now(),'dispatch:'+row.id+':'+role)),
+   await event(row.id,actor,'dispatch-auto-routed',{from:before.ownerRole||'',to:inferred.position,topic:inferred.topic})]);
+ }
+}
+export async function reconcileDispatch(){if(!await dispatchReady())return;await repairQueuedIntake();const cache=new Map<string,any>();const get=async(code:string,classification?:{category:string})=>{const key=code+':'+(classification?.category||'');if(!cache.has(key))cache.set(key,await position(code,classification));return cache.get(key)};const rows=(await db().prepare("SELECT r.*,d.details FROM staff_records r JOIN staff_work_details d ON d.record_id=r.id WHERE r.status NOT IN ('done','archived') AND json_extract(d.details,'$.dispatchRequest') IS NOT NULL ORDER BY r.updated_at LIMIT 100").all()).results as any[];for(const t of rows){const d=JSON.parse(t.details);if(d.manualAssignment===true&&await validRecordedManualAssignment(d.dispatchRequest,d.assigneePosition,t.assignee))continue;const rawP=await get(d.assigneePosition,d.unifiedIntake),p=await eligibleIntakePosition(rawP,d.unifiedIntake);if(t.assignee===p.member&&d.assignmentRevision===p.revision&&d.missingAssignment===p.missing)continue;const id='dispatch-reassign:'+t.id+':'+p.revision+':'+p.member;await db().batch([db().prepare("UPDATE ops_items SET assignee=?,request_state=CASE WHEN request_state='awaiting_assignment' AND ?=0 THEN 'routed' WHEN request_state NOT IN ('closed','done') AND ?=1 THEN 'awaiting_assignment' ELSE request_state END,revision=revision+1,updated_at=? WHERE id=? AND json_extract(routing,'$.ownerRole')=?").bind(p.member,p.missing?1:0,d.unifiedIntake&&p.missing?1:0,now(),d.dispatchRequest,d.assigneePosition),db().prepare('UPDATE staff_records SET assignee=?,revision=revision+1,updated_at=? WHERE id=? AND revision=?').bind(p.member,now(),t.id,t.revision),db().prepare('UPDATE staff_work_details SET details=? WHERE record_id=?').bind(JSON.stringify({...d,manualAssignment:false,assignmentRevision:p.revision,missingAssignment:p.missing}),t.id),await event(d.dispatchRequest,{email:OWNER},'dispatch-assignment-changed',{task:t.id,from:t.assignee,to:p.member,position:d.assigneePosition}),db().prepare("INSERT OR IGNORE INTO staff_events(id,record_id,actor,action,body,created_at) VALUES(?,?,?,'dispatch-reassignment-notice',?,?)").bind(id,t.id,OWNER,'تغییر انتصاب سمت، با حفظ تاریخچه',now()),...(p.member?[await notification(id,t.id,p.member,'مسئولیت سمت به شما منتقل شد: '+t.title,id,now())]:[])]);}}
 export async function sweepDispatch(){if(!await dispatchReady())return;const cache=new Map<string,any>();const get=async(code:string,classification?:{category:string})=>{const key=code+':'+(classification?.category||'');if(!cache.has(key))cache.set(key,await position(code,classification));return cache.get(key)};const policy=await db().prepare("SELECT value FROM staff_auth_settings WHERE id='ops_followup_policy'").first<any>();const days=policy?Number(JSON.parse(policy.value).escalate_days):null;const rows=(await db().prepare("SELECT * FROM ops_items WHERE archived_at IS NULL AND request_state NOT IN ('','closed','done') AND due!='' AND due<? ORDER BY due LIMIT 100").bind(today()).all()).results as any[];for(const r of rows){const m=requestRouting(r),rawP=await eligibleIntakePosition(await get(m.ownerRole,m.unifiedIntake),m.unifiedIntake),p=m.unifiedIntake&&rawP.missing?{...rawP,member:OWNER}:rawP,eid='dispatch-overdue:'+r.id+':'+r.due;const q:any[]=[db().prepare("INSERT OR IGNORE INTO staff_events(id,record_id,actor,action,body,created_at) VALUES(?,?,?,'dispatch-overdue',?,?)").bind(eid,r.id,OWNER,JSON.stringify({due:r.due}),now()),await notification(eid,'dispatch:'+r.id+':'+m.ownerRole,p.member,'موعد درخواست گذشته است: '+r.title,eid,now())];if(days&&Date.parse(today())-Date.parse(r.due)>=days*86400000){const supervisor=orgRoleCatalog.find(x=>x.role_key===m.ownerRole)?.reports_to||'management',target=await get(supervisor);q.push(await notification(eid+':supervisor','dispatch:'+r.id+':'+m.ownerRole,target.member,'تأخیر ارجاع‌شده به مسئول بالادستی',eid,now()));}await db().batch(q);}}
 // Ordinary GETs must never run potentially slow reconciliation jobs; scheduled/admin flows invoke them separately.
 export async function readDispatch(u:any,p:URLSearchParams,housekeeping=false):Promise<any>{allowActor(u);must(await dispatchReady(),'Migration ارتباطات هنوز اعمال نشده است.',503);if(housekeeping){
@@ -259,12 +295,12 @@ export async function readDispatch(u:any,p:URLSearchParams,housekeeping=false):P
  for(const [job,run] of jobs){
   try{await run()}catch(e:any){console.error('Dispatch housekeeping failed:',job,e?.code||e?.message||'unknown');}
  }
-}const id=p.get('id');if(id){const r=await authorized(u,id),m=requestRouting(r),all=await tasks(id);const communications=(await db().prepare('SELECT * FROM ops_communications WHERE request_id=? ORDER BY created_at,id').bind(id).all()).results as any[];const ordinary=communications.filter(c=>{const meta=JSON.parse(c.metadata);return u.manager||c.created_by===u.email||!meta.allowedRoles||meta.allowedRoles.includes(actorRole(u))});const visibleComms=u.laboratory?communications.filter(c=>{const meta=JSON.parse(c.metadata);return meta.laboratoryId===u.laboratoryId||meta.approved_for_laboratory&&c.delivery_status==='sent'}):ordinary;
+}const id=p.get('id');if(id){const r=await authorized(u,id),m=requestRouting(r),all=await tasks(id);const communications=(await db().prepare('SELECT * FROM ops_communications WHERE request_id=? ORDER BY created_at,id').bind(id).all()).results as any[];const ordinary=communications.filter(c=>{const meta=JSON.parse(c.metadata);return u.manager||c.created_by===u.email||!meta.allowedRoles||meta.allowedRoles.includes(actorRole(u))});const visibleComms=u.laboratory?communications.filter(c=>{const meta=JSON.parse(c.metadata);return meta.laboratoryId===u.laboratoryId||meta.approved_for_laboratory&&c.delivery_status==='sent'}):mayReadRequestSource(u,r)?ordinary:[];
  const events=(await db().prepare('SELECT * FROM staff_events WHERE record_id=? ORDER BY created_at,id LIMIT 300').bind(id).all()).results;return {request:u.laboratory?{id:r.id,title:m.sourceLab?r.title:'پیگیری سفارش آزمایشگاه',request_state:r.request_state,due:r.due,revision:r.revision}:redactRequest(u,r),routing:u.laboratory?{family:m.family,ownerRole:m.ownerRole}:m,communications:visibleComms.map(c=>u.laboratory?{id:c.id,body:c.body,direction:c.direction,created_at:c.created_at,delivery_status:c.delivery_status}:c),tasks:u.laboratory?[]:all.map(t=>({id:t.id,status:t.status,assignee:t.assignee,position:JSON.parse(t.details).assigneePosition,revision:t.revision,title:t.title})),events:u.laboratory?[]:mayReadRequestSource(u,r)?events.filter((e:any)=>ticketNoteVisible(u,e)):events.filter((e:any)=>ticketNoteVisible(u,e)).map((e:any)=>({...e,body:'{}'})),delivery:u.laboratory?null:await deliveryPresentation(u,r)};}
  const items=[],cursor=Math.max(0,Number(p.get('cursor'))||0);let offset=cursor;while(items.length<50){const rows=(await db().prepare("SELECT * FROM ops_items WHERE archived_at IS NULL AND request_state!='' ORDER BY updated_at DESC,id LIMIT 100 OFFSET ?").bind(offset).all()).results as any[];if(!rows.length)break;for(const r of rows){offset++;if(!mayReadRequest(u,r))continue;const m=requestRouting(r);if(p.get('family')&&m.family!==p.get('family')||p.get('state')&&r.request_state!==p.get('state')||p.get('q')&&!(r.title+' '+r.reference+' '+r.client_name).includes(p.get('q')!))continue;items.push(u.laboratory?{id:r.id,title:r.title,request_state:r.request_state,due:r.due}:redactRequest(u,r));if(items.length===50)break;}if(rows.length<100)break;}
  return {user:u,items,next_cursor:items.length===50?offset:null,families:requestFamilies,states:requestStates,channels:communicationChannels.map(c=>({...c,automatic:false,note:'ثبت دستی؛ اتصال خودکار تنها از مسیر منبع مجاز موجود'})),policy:(await db().prepare("SELECT value FROM staff_auth_settings WHERE id='ops_followup_policy'").first<any>())?.value||null};
 }
-export async function routeExistingOperation(id:string,actor:any){if(!await dispatchReady())return;const r=await db().prepare('SELECT * FROM ops_items WHERE id=?').bind(id).first<any>();if(!r||r.archived_at)return;if(requestRouting(r)?.manualTaskId)return {ok:true,id:r.id,manual:true};return dispatchCreate(actor,{...r,sourceBody:r.source_body,clientName:r.client_name,sourceKey:'legacy-route:'+r.source_key,sourceUrl:r.source_url,callDate:r.call_date,sourceAt:r.source_at,noContentMatch:r.source_type==='gmail',family:importedSubtypeFamily(r.subtype),partyKind:r.category==='internal'?'employee':'customer'},true,id)}
+export async function routeExistingOperation(id:string,actor:any){if(!await dispatchReady())return;const r=await db().prepare('SELECT * FROM ops_items WHERE id=?').bind(id).first<any>();if(!r||r.archived_at)return;if(requestRouting(r)?.manualTaskId)return {ok:true,id:r.id,manual:true};return dispatchCreate(actor,{...r,sourceBody:r.source_body,clientName:r.client_name,sourceKey:'legacy-route:'+r.source_key,sourceUrl:r.source_url,callDate:r.call_date,sourceAt:r.source_at,noContentMatch:r.source_type==='gmail',autoRoute:true,family:importedSubtypeFamily(r.subtype),partyKind:r.category==='internal'?'employee':'customer'},true,id)}
 // Existing laboratory records are the durable ingestion queue; failures never delete the source record.
 export async function routeLabCommunication(u:any,j:any,recordId:string,kind:string,payload:any){if(!await dispatchReady()||!['message','result','statement'].includes(kind))return;const prefix=kind==='result'?'ارسال نتیجه آزمایشگاه':kind==='statement'?'درخواست پرداخت آزمایشگاه':payload.topic==='science'?'سؤال علمی آزمایشگاه':'پیگیری اجرای آزمایشگاه';const existing=await db().prepare("SELECT id FROM ops_items WHERE json_extract(routing,'$.jobId')=? AND status!='closed' AND (?!='result' OR json_extract(routing,'$.family')='A08') ORDER BY created_at LIMIT 1").bind(j.id,kind).first<any>();return dispatchCreate(u,{title:prefix+' — '+j.work_code,sourceBody:payload.body||payload.description||payload.title||prefix,sourceKey:'lab-record:'+recordId,channel:'manual',direction:u.laboratory?'inbound':'outbound',partyKind:'laboratory',jobId:j.id,laboratoryId:j.laboratory_id,reference:j.reference,sourceUrl:payload.url||'',due:j.due,requestId:existing?.id},true);}
 export async function drainLabCommunications(){if(!await dispatchReady())return;const rows=(await db().prepare("SELECT r.*,j.id linked_job,j.work_code,j.reference,j.due,j.laboratory_id FROM laboratory_records r JOIN laboratory_jobs j ON j.id=r.job_id WHERE r.created_at>=COALESCE((SELECT value FROM staff_auth_settings WHERE id='dispatch_activation_at'),'9999') AND r.kind IN ('message','result','statement') AND NOT EXISTS(SELECT 1 FROM ops_communications c WHERE c.source_key='lab-record:'||r.id) ORDER BY r.created_at LIMIT 30").all()).results as any[];for(const r of rows){const user=await workflowMember(r.created_by);if(!user)continue;try{await routeLabCommunication({...user,laboratory:!!user.laboratory,laboratoryId:r.laboratory_id}, {...r,id:r.job_id},r.id,r.kind,JSON.parse(r.payload))}catch{console.error('Laboratory communication pending routing; source retained')}}}

@@ -21,7 +21,7 @@ export async function googleCallback(req:Request){const p=new URL(req.url).searc
  if(s!.method==='gmail_oauth'){const profile=await google('https://gmail.googleapis.com/gmail/v1/users/me/profile',{headers:{Authorization:'Bearer '+token.access_token}});check(!s!.address||profile.emailAddress?.toLowerCase()===s!.address.toLowerCase(),'حساب انتخاب‌شده با نشانی منبع یکسان نیست.',409);check(typeof profile.emailAddress==='string'&&profile.emailAddress,'نشانی صندوق Gmail تأیید نشد.',409);s!.address=profile.emailAddress;s!.gmailSend=String(token.scope).split(' ').includes(gmailSend);}
  s!.secret=await seal('input-source:'+s!.id,token.refresh_token);s!.revision++;const written=await db().prepare("UPDATE staff_auth_settings SET value=? WHERE id=? AND json_extract(value,'$.revision')=?").bind(JSON.stringify(s),'input-source:'+s!.id,session.revision).run();check(written.meta.changes,'ابتدا منبع را ذخیره کنید؛ یا تنظیمات هم‌زمان تغییر کرده است.',409);return Response.redirect(new URL('/manage/connections?connected='+s!.id,requestOrigin(req)).href,303)}
 async function access(s:InputSource){check(googleReadiness().ready,'Secretهای OAuth گوگل یا رمزگذاری تنظیم نشده‌اند.',503);check(s.secret,'ابتدا OAuth منبع را متصل کنید.',409);return (await google('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:e().GOOGLE_OAUTH_CLIENT_ID,client_secret:e().GOOGLE_OAUTH_CLIENT_SECRET,refresh_token:await unseal('input-source:'+s.id,s.secret),grant_type:'refresh_token'})})).access_token}
-export function gmailEvent(m:any){const headers=m.payload?.headers||[],h=(name:string)=>headers.find((h:any)=>h.name.toLowerCase()===name.toLowerCase())?.value||'';let text='';const walk=(p:any)=>{if(p.mimeType==='text/plain'&&p.body?.data&&p.body.data.length<=32000){try{text+='\n'+new TextDecoder().decode(Uint8Array.from(atob(p.body.data.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))}catch{}}for(const n of p.parts||[])walk(n)};walk(m.payload||{});const from=h('From'),email=(from.match(/<([^>]+)>/)||[])[1]||from;return {eventId:String(m.id),title:h('Subject').slice(0,240),body:(text.trim()||String(m.snippet||'')).slice(0,16000),email,clientName:from.replace(/<.*>/,'').trim(),at:Number.isFinite(Number(m.internalDate))?new Date(Number(m.internalDate)).toISOString():'',url:'https://mail.google.com/mail/u/0/#all/'+m.id,attachments:(m.payload?.parts||[]).filter((p:any)=>p.filename).map((p:any)=>({name:p.filename}))}}
+export function gmailEvent(m:any){const headers=m.payload?.headers||[],h=(name:string)=>headers.find((h:any)=>h.name.toLowerCase()===name.toLowerCase())?.value||'';let text='';const walk=(p:any)=>{if(p.mimeType==='text/plain'&&p.body?.data&&p.body.data.length<=32000){try{text+='\n'+new TextDecoder().decode(Uint8Array.from(atob(p.body.data.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))}catch{}}for(const n of p.parts||[])walk(n)};walk(m.payload||{});const from=h('From'),email=(from.match(/<([^>]+)>/)||[])[1]||from;return {eventId:String(m.id),gmailThread:String(m.threadId||''),title:h('Subject').slice(0,240),body:(text.trim()||String(m.snippet||'')).slice(0,16000),email,clientName:from.replace(/<.*>/,'').trim(),at:Number.isFinite(Number(m.internalDate))?new Date(Number(m.internalDate)).toISOString():'',url:'https://mail.google.com/mail/u/0/#all/'+m.id,attachments:(m.payload?.parts||[]).filter((p:any)=>p.filename).map((p:any)=>({name:p.filename}))}}
 
 export async function gmailOrigin(sourceKeys:string[],exact=false){
  const gmailKeys=sourceKeys.filter(key=>/^gmail:[a-z0-9._-]+:[a-f0-9]{8,40}$/i.test(key.replace(/^legacy-route:/,'')));
@@ -96,13 +96,14 @@ function mimeSubject(subject:string){
  return words.join('\r\n ');
 }
 
-export async function sendGmail(s:InputSource,mail:{to:string;subject:string;body:string;files:{name:string;data:Buffer}[];key:string;fingerprint:string;original?:Awaited<ReturnType<typeof gmailReplyDetails>>}){
+type GmailOutbound={to:string;cc?:string[];bcc?:string[];subject:string;body:string;files:{name:string;data:Buffer}[];key:string;fingerprint:string;original?:Awaited<ReturnType<typeof gmailReplyDetails>>};
+export async function sendGmail(s:InputSource,mail:GmailOutbound):Promise<{id:string;threadId?:string}>{
  check(s.enabled&&s.secret&&s.gmailSend&&/^[^\s@<>",;]+@[^\s@<>",;]+\.[a-z]{2,}$/i.test(s.address),'برای ارسال، همین صندوق Gmail را با مجوز ارسال دوباره متصل کنید.',503);
  const token=await access(s);
  const boundary='synapse-'+crypto.randomUUID();
  const refs=mail.original?[...new Set([...mail.original.refs,mail.original.messageId])]:[];
  const headers=[
-  'From: '+s.address,'To: '+mail.to,'Subject: '+mimeSubject(mail.subject),
+  'From: '+s.address,'To: '+mail.to,...(mail.cc?.length?['Cc: '+mail.cc.join(', ')]:[]),...(mail.bcc?.length?['Bcc: '+mail.bcc.join(', ')]:[]),'Subject: '+mimeSubject(mail.subject),
   'Date: '+new Date().toUTCString(),'Message-ID: <synapse-'+mail.key+'@'+s.address.split('@')[1]+'>','MIME-Version: 1.0',
   ...(mail.original?['In-Reply-To: '+mail.original.messageId,'References: '+refs.join('\r\n ')]:[]),
  ];
@@ -121,7 +122,7 @@ export async function sendGmail(s:InputSource,mail:{to:string;subject:string;bod
  if(!reserved.meta.changes){
   const previous=await setting(claim,{});
   check(previous.id&&previous.source===s.id&&previous.fingerprint===mail.fingerprint,'وضعیت ارسال قبلی قطعی نیست. پیش از تلاش مجدد، پوشهٔ پیام‌های ارسالی همین صندوق را بررسی کنید.',502);
-  return String(previous.id);
+  return {id:String(previous.id),threadId:previous.threadId};
  }
  const response=await fetch(gmailMessages+'/send',{
   method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
@@ -133,10 +134,11 @@ export async function sendGmail(s:InputSource,mail:{to:string;subject:string;bod
   check(false,'Gmail درخواست ارسال را نپذیرفت. مجوز صندوق و وضعیت سرویس را بررسی کنید.',502);
  }
  check(response?.ok,'تأیید ارسال از Gmail دریافت نشد. پوشهٔ پیام‌های ارسالی همین صندوق را بررسی کنید.',502);
- const result=await response!.json() as {id?:string};
+ const result=await response!.json() as {id?:string;threadId?:string};
  check(result.id&&/^[a-f0-9]{8,40}$/i.test(result.id),'Gmail شناسه معتبر برنگرداند. پوشهٔ پیام‌های ارسالی را بررسی کنید.',502);
- await storeSetting(claim,{id:result.id,source:s.id,fingerprint:mail.fingerprint}).run();
- return result.id!;
+ const threadId=mail.original?.threadId||result.threadId;
+ await storeSetting(claim,{id:result.id,threadId,source:s.id,fingerprint:mail.fingerprint}).run();
+ return {id:result.id!,threadId};
 }
 export function sheetEvents(values:any[][]){const [heads,...rows]=values;if(!heads)return [];const keys=heads.map(v=>String(v).trim());const index=(names:string[])=>keys.findIndex(h=>names.includes(h));const id=index(['event_id','شناسه رویداد']),date=index(['date','تاریخ']),name=index(['clientName','نام']),phone=index(['phone','شماره تماس']),email=index(['email','ایمیل']),ref=index(['reference','شماره فاکتور']),title=index(['title','عنوان']),body=index(['body','توضیحات تماس گیرنده']);check(id>=0&&date>=0&&title>=0&&body>=0,'ستون‌های شناسه رویداد، تاریخ ISO، عنوان و توضیحات لازم‌اند؛ شیت اصلی خودکار تغییر نمی‌کند.',409);return rows.filter(r=>r.some(Boolean)).map(r=>({eventId:String(r[id]||''),at:String(r[date]||''),clientName:String(r[name]||''),phone:String(r[phone]||''),email:String(r[email]||''),reference:String(r[ref]||''),title:String(r[title]||''),body:String(r[body]||'')}))}
 export function googleReadiness(){return {ready:!!(e().GOOGLE_OAUTH_CLIENT_ID&&e().GOOGLE_OAUTH_CLIENT_SECRET&&typeof e().SYNAPSE_INTEGRATION_KEY==='string'&&e().SYNAPSE_INTEGRATION_KEY.length>=32),clientId:!!e().GOOGLE_OAUTH_CLIENT_ID,clientSecret:!!e().GOOGLE_OAUTH_CLIENT_SECRET,automationToken:!!e().SYNAPSE_AUTOMATION_TOKEN}}

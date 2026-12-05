@@ -38,7 +38,7 @@ test('tickets and manually classified intake share original idempotent dispatch 
 test('both views retain current source icons and use server-side filters',()=>{
  assert.match(ops,/communication-channels/);
  assert.match(ops,/UnifiedIntakeFilters/);
- assert.match(ops,/ops-ticket-inline/);
+ assert.match(ops,/ticket-detail-modal/);
  assert.match(ops,/ops-inline-entry/);
  assert.match(ops,/disabled aria-describedby="ops-phone-status"/);
  for(const f of ['unifiedGroup','unifiedCategory','unifiedTopic','unifiedRole'])assert.ok(db.includes("p.get('"+f+"')"),f);
@@ -61,7 +61,8 @@ test('manual reassignment is audited and does not mutate unrelated assignments',
 test('legacy tickets remain recognized; no existing database migration or destructive drop',()=>{
  const ticket=read('lib/ticket-support-policy.ts');
  assert.match(ticket,/Historical ticket_v:1 rows remain readable/);
- assert.match(db,/getTicketCategories/);
+ assert.match(db,/filterCategorySQL/);
+ assert.match(db,/filterTopicSQL/);
  assert.doesNotMatch(engine,/DROP TABLE|DELETE FROM ops_items/);
 });
 
@@ -82,5 +83,12 @@ test('consultations route new requests through approved operational positions',a
   ['consult_change','تغییر محدوده پروژه','executive_director'],
   ['consult_results','پیگیری آماده‌شدن نتایج','customer_manager'],
  ]) assert.equal(verifiedUnifiedClassification(category,topic).position,position);
- assert.match(verifiedUnifiedClassification('service_orders','درخواست خدمات پژوهشی').position,/^unified_pending_/);
+ assert.equal(verifiedUnifiedClassification('service_orders','درخواست خدمات پژوهشی').position,'customer_manager');
+});
+
+test('email subject wins over unrelated keywords in the message body',async()=>{
+ const {inferIntakeResponsibility}=await import('../lib/unified-intake-routing.ts');
+ assert.equal(inferIntakeResponsibility('Re: ارسال نتايج','تسویه حساب و فیش واریزی').position,'scientific_manager');
+ assert.equal(inferIntakeResponsibility('پیگیری','لطفاً اعلام مانده حساب را بررسی کنید').role,'accountant');
+ assert.equal(inferIntakeResponsibility('زمان دریافت نتایج','').topic,'زمان تحویل نتایج');
 });

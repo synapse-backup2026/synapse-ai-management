@@ -29,6 +29,9 @@ export function mayReadRequestSource(u:any,r:any){const m=requestRouting(r);if(!
  const senior=role==='research_manager'&&hasDataAccess(u,'research_supervision')&&seniorResearchMayReview(m.unifiedIntake.category);
  return senior||hasDataAccess(u,unifiedRequiredAccess(m.unifiedIntake.category))&&(r.assignee===u.email||(m.dataRoles||[m.ownerRole]).includes(role));
 }return !m.sensitive||(m.dataRoles||[m.ownerRole]).includes(role);}
+export function mayReplyToCommunication(user:any,request:any){
+ return !!user&&!user.laboratory&&!request.archived_at&&mayReadRequest(user,request)&&mayReadRequestSource(user,request);
+}
 export function redactRequest(u:any,r:any){return mayReadRequestSource(u,r)?r:{...r,title:'اقدام مرتبط با درخواست '+r.id.slice(-8),source_body:'جزئیات محرمانه فقط در واحد مجاز نمایش داده می‌شود.',attachments:'[]',resolution:'',client_name:'',phone:'',email:'',intake_notes:''};}
 
 export function ticketNoteVisible(u:any,e:any){if(e.action!=='internal-ticket-note')return true;if(u?.manager&&u.email==='ekramiihamid@gmail.com')return true;try{return JSON.parse(e.body).role===organizationalCode(u?.username||u?.organizationalUsername||'')}catch{return false}}

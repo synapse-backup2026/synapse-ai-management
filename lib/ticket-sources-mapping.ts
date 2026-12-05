@@ -18,6 +18,8 @@ export function configuredWebsiteForm(source:{id:string;channel:string}):Website
  return websiteFormIds.find(id=>source.id==='website-'+id.replaceAll('_','-'));
 }
 export function ticketSourceLabel(row:{sourceLabels?:any;channel?:string;sourceType?:string}):string|undefined{
+ if(row.channel==='website'&&String(row.sourceLabels?.ticket_researcher_form)==='1'&&row.sourceLabels?.researcher_account_id)return 'تیکت پژوهشگر';
+ if(row.channel==='phone'||row.sourceType==='incoming'&&row.channel!=='website')return 'تماس ثبت‌شده';
  const id=row.sourceLabels?.ticket_source;
  const form=row.sourceLabels?.website_form;
  const key=row.channel==='website'&&isWebsiteFormId(form)?form:id==='site'||id==='direct'?id:row.channel==='gmail'||row.sourceType==='gmail'?'gmail':undefined;

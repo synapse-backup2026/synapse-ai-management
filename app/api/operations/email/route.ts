@@ -1,9 +1,8 @@
 import {createHash} from 'node:crypto';
 import {identity,json} from '../../../../lib/staff-server';
-import {hasDataAccess} from '../../../../lib/auth-policy';
+import {canUseOps} from '../../../../lib/ops-policy';
 import {requestOrigin} from '../../../../lib/request-origin';
 import {check} from '../../../../lib/integration-store';
-import {rateAllowed} from '../../../../lib/staff-auth';
 import {authorizeOperationsEmailReply,dispatchCreate,dispatchWrite,operationsEmailReplyAccess,operationsGmailKeys} from '../../../../lib/dispatch-engine';
 
 import {gmailOrigin,gmailReplyDetails,gmailSendingSources,sendGmail} from '../../../../lib/google-input';
@@ -13,7 +12,7 @@ const maxBytes=8*1024*1024;
 const requestLimit=maxBytes+128*1024;
 const extensions=/\.(pdf|docx|xlsx|csv|txt|png|jpe?g|webp)$/i;
 function sender(){return process.env.SYNAPSE_OPERATIONS_EMAIL_FROM?.trim()||''}
-function allowed(u:any){return !!u&&!u.laboratory&&(u.manager||hasDataAccess(u,'customer_ops'))}
+function allowed(u:any){return canUseOps(u)}
 function ready(){return Boolean(sender()&&process.env.SYNAPSE_OPERATIONS_RESEND_KEY)}
 
 async function replyMode(u:any,id:string){
@@ -29,7 +28,7 @@ async function replyOrigin(u:any,id:string){
  return origin!;
 }
 
-async function phoneSenders(){
+async function connectedSenders(){
  return [
   ...(ready()?[{id:'organization',address:sender()}]:[]),
   ...(await gmailSendingSources()).map(s=>({id:s.id,address:s.address})),
@@ -68,7 +67,8 @@ export async function GET(req:Request){
   check(u&&!u.laboratory,'دسترسی ارسال ایمیل ندارید.',403);
   if(!id){
    check(allowed(u),'دسترسی ارسال پیام جدید ندارید.',403);
-   return json({from:sender(),ready:ready()});
+   const senders=await connectedSenders();
+   return json({senders,ready:senders.length>0,notice:'ابتدا یک صندوق دارای مجوز ارسال متصل کنید.'});
   }
   check(id.length<=160,'شناسه درخواست معتبر نیست.',400);
   const {mode,request}=await replyMode(u,id);
@@ -78,11 +78,8 @@ export async function GET(req:Request){
    return json({mode,from:origin.source.address,to:original.recipient,subject:original.subject,ready:origin.source.gmailSend===true,
     notice:'مالک سامانه باید همین صندوق Gmail را با مجوز ارسال دوباره متصل کند.'});
   }
-  if(mode==='phone'){
-   const senders=await phoneSenders();
-   return json({mode,senders,ready:senders.length>0,notice:'ابتدا یک فرستندهٔ مجاز سازمانی یا صندوق Gmail دارای مجوز ارسال متصل کنید.'});
-  }
-  return json({mode,from:sender(),to:request.email,ready:ready()});
+  const senders=await connectedSenders();
+  return json({mode,senders,to:request.email,ready:senders.length>0,notice:'ابتدا یک صندوق دارای مجوز ارسال متصل کنید.'});
  }catch(error){
   const failure=error as {status?:number;message?:string};
   return json({error:failure.status?failure.message:'تنظیمات ایمیل در دسترس نیست.'},failure.status||500);
@@ -115,24 +112,25 @@ export async function POST(req:Request){
     mailbox=origin.source;
     original=await gmailReplyDetails(origin);
     subject=original.subject;
-   }else if(mode==='phone'){
-    const selected=String(form.get('sender_id')||'');
-    if(selected!=='organization'){
-     mailbox=(await gmailSendingSources()).find(s=>s.id===selected);
-     check(mailbox,'فرستنده را از فهرست صندوق‌های مجاز انتخاب کنید.',400);
-    }
    }
-   await authorizeOperationsEmailReply(u,requestId,body,to,subject,replyId,attachments.length>0,original?.recipient);
+   await authorizeOperationsEmailReply(u,requestId,to,original?.recipient);
   }else check(allowed(u),'دسترسی ارسال پیام جدید ندارید.',403);
-  if(!original)check(subject&&subject.length<=240,'موضوع معتبر لازم است.',400);
-  check(await rateAllowed('ops-email:'+u.email,30),'تعداد ارسال‌ها از حد مجاز گذشته است.',429);
+  if(!original){
+   check(subject&&subject.length<=240,'موضوع معتبر لازم است.',400);
+   const senderId=String(form.get('sender_id')||'');
+   if(senderId!=='organization'){
+    mailbox=(await gmailSendingSources()).find(s=>s.id===senderId);
+    check(mailbox,'فرستنده را از فهرست صندوق‌های مجاز انتخاب کنید.',400);
+   }
+  }
   const providerKey=createHash('sha256').update(u.email+':'+key).digest('hex');
-  let messageId:string,sourceUrl:string;
+  let messageId:string,sourceUrl:string,gmailThread:string|undefined;
   if(mailbox){
    from=mailbox.address;
    const files=await Promise.all(attachments.map(async file=>({name:file.name,data:Buffer.from(await file.arrayBuffer())})));
-   const fingerprint=createHash('sha256').update(JSON.stringify([requestId,mailbox.id,to,subject,body,original?.messageId,files.map(file=>[file.name,createHash('sha256').update(file.data).digest('hex')])])).digest('hex');
-   const gmailId=await sendGmail(mailbox,{to:to[0],subject,body,files,key:providerKey,fingerprint,original});
+   const fingerprint=createHash('sha256').update(JSON.stringify([requestId,mailbox.id,to,cc,bcc,subject,body,original?.messageId,files.map(file=>[file.name,createHash('sha256').update(file.data).digest('hex')])])).digest('hex');
+   const gmail=await sendGmail(mailbox,{to:to.join(', '),cc,bcc,subject,body,files,key:providerKey,fingerprint,original});
+   const gmailId=gmail.id;gmailThread=gmail.threadId;
    messageId='gmail:'+mailbox.id+':'+gmailId;
    sourceUrl='https://mail.google.com/mail/u/'+encodeURIComponent(mailbox.address)+'/#sent/'+gmailId;
   }else{
@@ -150,10 +148,11 @@ export async function POST(req:Request){
    messageId=provider.id!;
    sourceUrl='https://resend.com/emails/'+messageId;
   }
+  const delivery={from,mailbox:mailbox?.id,thread:gmailThread,files:attachments.map(file=>file.name)};
   let recorded=true;
   try{
-   if(requestId)await dispatchWrite(u,{action:'dispatch_reply',id:requestId,channel:'gmail',body,recipient:to[0],delivery_status:'sent',message_id:messageId,sent_at:new Date().toISOString(),sourceUrl,replyId},{from});
-   else await dispatchCreate(u,{title:subject,sourceBody:body,channel:'gmail',direction:'outbound',email:to[0],recipient:to.join(', '),sourceUrl,sourceKey:'ops-email:'+messageId,noContentMatch:true,sender:from,delivery_status:'sent',message_id:messageId},true);
+   if(requestId)await dispatchWrite(u,{action:'dispatch_reply',id:requestId,channel:'gmail',body,recipient:to[0],delivery_status:'sent',message_id:messageId,sent_at:new Date().toISOString(),sourceUrl,replyId},delivery);
+   else await dispatchCreate(u,{title:subject,sourceBody:body,channel:'gmail',direction:'outbound',email:to[0],recipient:to.join(', '),sourceUrl,sourceKey:'ops-email:'+messageId,noContentMatch:true,sender:from,delivery_status:'sent',message_id:messageId,delivery},true);
   }catch{recorded=false;}
   return Response.json({ok:true,recorded,emailId:messageId},{headers:{'Cache-Control':'no-store'}});
  }catch(error){

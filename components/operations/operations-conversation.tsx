@@ -7,7 +7,7 @@ import {Phone} from 'lucide-react';
 import {communicationChannels} from '../../lib/communication-policy';
 import {receiptDateLabel} from '../../lib/operations-date-filter';
 
-type Message={id:string;direction:string;body:string;delivery_status:string;created_by:string;created_at:string};
+type Message={id:string;direction:string;body:string;delivery_status:string;created_by:string;created_at:string;channel?:string;sender?:string;recipient?:string;files?:string[]};
 type Event={id:string;action:string;body:string;actor:string;created_at:string};
 type Props={
  item:any; ready:boolean; sourceVisible:boolean; communications:Message[]; events:Event[];
@@ -47,6 +47,7 @@ export default function OperationsConversation({item,ready,sourceVisible,communi
  const source=/^https?:\/\//i.test(item.sourceUrl||'')?item.sourceUrl:'';
  const phone=phoneHref(item.phone);
  const originalIndex=communications.findIndex(message=>message.direction===(item.direction||'inbound')&&message.body?.trim()===savedOriginal);
+ const originalMessage=originalIndex>=0?communications[originalIndex]:null;
  const thread=[
   ...communications.filter((message,index)=>index!==originalIndex&&message.body?.trim()).map(message=>({
    id:message.id,
@@ -54,8 +55,10 @@ export default function OperationsConversation({item,ready,sourceVisible,communi
    kind:message.direction==='inbound'?'inbound':message.direction==='internal'?'internal':message.delivery_status==='draft'?'draft':message.delivery_status==='sent'?'sent':'outbound',
    actor:message.direction==='inbound'?item.clientName||'مخاطب':nameOf(message.created_by),
    at:message.created_at,
+   delivery:message.delivery_status==='sent'?[message.channel==='website'?'کارتابل پژوهشگر':'ایمیل',message.sender,message.channel!=='website'?message.recipient:''].filter(Boolean).join(' · '):'',
+   files:message.files||[],
   })),
-  ...events.filter(event=>event.action==='comment'&&event.body?.trim()).map(event=>({id:event.id,body:event.body,kind:'internal',actor:nameOf(event.actor),at:event.created_at})),
+  ...events.filter(event=>event.action==='comment'&&event.body?.trim()).map(event=>({id:event.id,body:event.body,kind:'internal',actor:nameOf(event.actor),at:event.created_at,delivery:'',files:[]})),
  ].sort((a,b)=>a.at.localeCompare(b.at));
  const kinds:Record<string,string>={inbound:'پیام مخاطب',internal:'یادداشت داخلی',draft:'پیش‌نویس پاسخ',sent:'پاسخ ارسال‌شده',outbound:'پاسخ ثبت‌شده'};
  return <div className="ops-conversation">
@@ -72,6 +75,8 @@ export default function OperationsConversation({item,ready,sourceVisible,communi
    <article className="ops-message" data-kind="original">
     <header><strong>{item.direction==='outbound'?'پیام ارسالی':'پیام اصلی'}</strong><small>{[channel,receiptDateLabel(item)].filter(Boolean).join(' · ')}</small></header>
     {original&&<p dir="auto">{original}</p>}
+    {originalMessage?.direction==='outbound'&&originalMessage.recipient&&<small dir="auto">{originalMessage.sender} · {originalMessage.recipient}</small>}
+    {!!originalMessage?.files?.length&&<ul className="ops-message-files">{originalMessage.files.map((file,i)=><li key={i}>{file}</li>)}</ul>}
     {report.length>0&&<ResearcherOrderReport rows={report}/>}
     {!original&&!report.length&&<p>متن پیام ثبت نشده است.</p>}
     {gmail&&!matchingMail&&<small role="status">در حال دریافت متن اصلی از Gmail…</small>}
@@ -87,7 +92,9 @@ export default function OperationsConversation({item,ready,sourceVisible,communi
    </nav>
    {thread.map(message=><article className="ops-message" data-kind={message.kind} key={message.id}>
     <header><strong>{kinds[message.kind]} · {message.actor}</strong><small>{formatDate(message.at)}</small></header>
+    {message.delivery&&<small dir="auto">{message.delivery}</small>}
     <p dir="auto">{message.body}</p>
+    {!!message.files.length&&<ul className="ops-message-files">{message.files.map((file,i)=><li key={i}>{file}</li>)}</ul>}
     {message.kind==='draft'&&onSendResponse&&<button type="button" className="secondary" disabled={busy}
      onClick={()=>onSendResponse({id:message.id,body:message.body})}>ارسال این پیش‌نویس</button>}
    </article>)}
@@ -97,7 +104,7 @@ export default function OperationsConversation({item,ready,sourceVisible,communi
    <label htmlFor="ops-reply-body">{canDraft?'پاسخ به پیام':'یادداشت داخلی دربارهٔ پیام'}</label>
    <textarea id="ops-reply-body" required rows={3} maxLength={12000} value={comment} onChange={e=>onComment(e.target.value)}/>
    <div className="ops-reply-actions">
-    {onSendResponse&&<button className="primary" type="button" disabled={busy||!comment.trim()} onClick={()=>onSendResponse()}>{sendLabel}</button>}
+    {onSendResponse&&<button className="primary" type="button" disabled={busy||sendLabel==='ارسال پاسخ به کارتابل پژوهشگر'&&!comment.trim()} onClick={()=>onSendResponse()}>{sendLabel}</button>}
     <button className={onSendResponse?'secondary':'primary'} disabled={busy||!comment.trim()}>{canDraft?'ذخیره پیش‌نویس پاسخ':'ثبت یادداشت داخلی'}</button>
     {canDraft&&<button className="secondary" type="button" disabled={busy||!comment.trim()} onClick={()=>void onReply(false)}>ثبت یادداشت داخلی</button>}
     {source&&<a href={source} target="_blank" rel="noopener noreferrer">پاسخ در کانال اصلی ↗</a>}
