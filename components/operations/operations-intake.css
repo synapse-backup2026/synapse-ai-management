@@ -308,3 +308,6 @@
 @media(max-width:760px){
  .ops-message-actions>.form-grid,.ops-workflow-panel .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+.ops-mailbox-tabs{display:flex;gap:.5rem;flex-wrap:wrap;margin-block:.6rem 1rem}
+.ops-replied{background:#e5f3e9;color:#226044}

@@ -21,10 +21,17 @@ export async function readOperationsData(u:any,p:URLSearchParams){
  const unassignedSQL=routingReady?"(trim(assignee)='' OR json_extract(routing,'$.acceptanceNeedsAssignment')=1)":"trim(assignee)=''";
  const assignmentStateSQL=routingReady?"request_state='awaiting_assignment'":"trim(assignee)=''";
  const view=p.get('view')||'',contact=(p.get('contact')||'').trim().slice(0,200);
+ const sentView=view!=='tickets'&&p.get('direction')==='outbound';
+ const delivered="c.direction='outbound' AND c.delivery_status='sent' AND c.message_id<>''";
+ const correlated=" FROM ops_communications c WHERE c.request_id=ops_items.id AND ";
+ const lastSent="(SELECT MAX(c.created_at)"+correlated+delivered+")";
+ const lastIncoming="(SELECT MAX(c.created_at)"+correlated+"c.direction='inbound')";
+ const answered=routingReady?"("+lastSent+" IS NOT NULL AND "+lastSent+">=COALESCE("+lastIncoming+",ops_items.created_at))":"0=1";
+ const sentField=(field:string)=>"(SELECT "+field+correlated+delivered+" ORDER BY c.created_at DESC,c.id DESC LIMIT 1)";
  let where=permitted;const args:any[]=[...scopeArgs];
  if(view==='history'&&contact){where+=' AND (lower(email)=? OR phone=?)';args.push(contact.toLowerCase(),contact)}
- else if(view!=='tickets'&&p.get('direction')==='outbound'&&routingReady){
-  where+=" AND (direction='outbound' OR EXISTS (SELECT 1 FROM ops_communications AS sent WHERE sent.request_id=ops_items.id AND sent.direction='outbound' AND sent.delivery_status='sent' AND sent.message_id<>''))";
+ else if(sentView&&routingReady){
+  where+=' AND '+lastSent+' IS NOT NULL';
  }else{where+=' AND direction=?';args.push(p.get('direction')||'inbound')}
  if(view==='tickets'){
   where+=" AND "+ticketSQL+" AND channel='website' AND is_ticket=1 AND NOT "+gmailReceptionSQL
@@ -56,7 +63,8 @@ export async function readOperationsData(u:any,p:URLSearchParams){
   }
  }
  const channel=p.get('channel');
- if(channel==='gmail'){where+=' AND '+gmailReceptionSQL}
+ if(channel&&sentView&&routingReady){where+=' AND '+sentField('c.channel')+'=?';args.push(channel)}
+ else if(channel==='gmail'){where+=' AND '+gmailReceptionSQL}
  else if(channel){where+=' AND '+channelSQL+'=?';args.push(channel)}
  for(const [key,column] of [['category','category'],['subtype','subtype'],['status','status'],['source','source_type'],['requestType','request_type'],['assignee','assignee'],['intakeState',"COALESCE(NULLIF(intake_state,''),'unreviewed')"]]){const value=p.get(key);if(value&&!(view==='tickets'&&key==='status')){where+=key==='status'&&value==='awaiting_assignment'?" AND "+assignmentStateSQL:' AND '+column+'=?';if(!(key==='status'&&value==='awaiting_assignment'))args.push(value)}}
  const query=(p.get('q')||'').trim().slice(0,200);
@@ -76,15 +84,16 @@ export async function readOperationsData(u:any,p:URLSearchParams){
  const receivedSQL="COALESCE(NULLIF(source_at,''),created_at)";
  const range=receiptRange(p);let dateWhere='';const dateArgs:any[]=[];
  if(range?.invalid)dateWhere=' AND 1=0';
+ else if(range&&sentView&&routingReady){dateWhere=' AND '+lastSent+'>=? AND '+lastSent+'<?';dateArgs.push(range.start,range.end)}
  else if(range){dateWhere=" AND (("+callDaySQL+" AND "+originalDay+">=? AND "+originalDay+"<=?) OR (NOT "+callDaySQL+" AND ((length("+receivedSQL+")=10 AND "+receivedSQL+">=? AND "+receivedSQL+"<=?) OR (length("+receivedSQL+")>10 AND "+receivedSQL+">=? AND "+receivedSQL+"<?))))";dateArgs.push(range.from,range.to,range.from,range.to,range.start,range.end)}
  where+=dateWhere;args.push(...dateArgs);
- const orderSQL="CASE WHEN "+callDaySQL+" THEN "+originalStamp+" ELSE "+receivedSQL+" END";
+ const orderSQL=sentView&&routingReady?lastSent:"CASE WHEN "+callDaySQL+" THEN "+originalStamp+" ELSE "+receivedSQL+" END";
  const orderDirection=p.get('sortOrder')==='asc'?' ASC':' DESC';
  const ticketBaseWhere=where,ticketBaseArgs=[...args];
  if(view==='tickets'&&p.get('status')){if(p.get('status')==='awaiting_assignment')where+=" AND "+assignmentStateSQL;else{where+=' AND status=?';args.push(p.get('status'))}}
  const baseWhere=where,baseArgs=[...args];
  const today=tehranDay();
- const followup=p.get('followup');if(followup==='today'){where+=" AND status!='closed' AND due=?";args.push(today)}else if(followup==='overdue'){where+=" AND status!='closed' AND due!='' AND due<?";args.push(today)}else if(followup==='unassigned'){where+=" AND status!='closed' AND "+unassignedSQL}else if(followup==='unanswered'){where+=" AND status!='closed' AND trim(resolution)=''"}else if(followup==='calls_pending'){where+=" AND status!='closed' AND "+channelSQL+"='phone' AND trim(resolution)=''"}
+ const followup=p.get('followup');if(followup==='today'){where+=" AND status!='closed' AND due=?";args.push(today)}else if(followup==='overdue'){where+=" AND status!='closed' AND due!='' AND due<?";args.push(today)}else if(followup==='unassigned'){where+=" AND status!='closed' AND "+unassignedSQL}else if(followup==='unanswered'){where+=" AND status!='closed' AND NOT "+answered}else if(followup==='answered'){where+=' AND '+answered}else if(followup==='calls_pending'){where+=" AND status!='closed' AND "+channelSQL+"='phone' AND trim(resolution)=''"}
  // Category facets share the exact authorized result predicate, excluding only their own selection.
  if(unifiedGroup){if(['services','consultation'].includes(unifiedGroup)){where+=' AND '+filterGroupSQL+'=?';args.push(unifiedGroup)}else where+=' AND 1=0'}
  const facetWhere=where,facetArgs=[...args];
@@ -93,7 +102,9 @@ export async function readOperationsData(u:any,p:URLSearchParams){
  const offset=Math.max(0,Number(p.get('offset'))||0);
  const initialPageSize=view==='tickets'?(p.get('pageSize')==='10'?10:p.get('pageSize')==='5'?5:100):50;
  const columns=(routingReady?'routing,request_state,':'')+(await organizationReady()?'access_scope,':'')+'request_type,client_kind,organization,representative,intake_state,intake_notes,is_ticket,ticket_kind,direction,channel,visit_purpose,id,source_key,category,subtype,title,substr(source_body,1,200) AS source_body,client_name,phone,email,reference,call_date,source_type,source_url,source_at,source_labels,attachments,assignee,due,status,priority,resolution,payment_state,manager_only,created_by,created_at,updated_at,revision';
- const statements=[db().prepare('SELECT '+columns+(view==='tickets'?','+filterRoleSQL+' AS display_role':'')+' FROM ops_items WHERE '+where+' ORDER BY '+orderSQL+orderDirection+', id'+orderDirection+' LIMIT '+initialPageSize+' OFFSET ?').bind(...args,offset),db().prepare('SELECT COUNT(*) AS total FROM ops_items WHERE '+where).bind(...args),db().prepare('SELECT category,COUNT(*) AS total FROM ops_items WHERE '+permitted+dateWhere+' GROUP BY category').bind(...scopeArgs,...dateArgs),db().prepare("SELECT COUNT(*) AS all_count,SUM(CASE WHEN status!='closed' AND due=? THEN 1 ELSE 0 END) AS today,SUM(CASE WHEN status!='closed' AND due!='' AND due<? THEN 1 ELSE 0 END) AS overdue,SUM(CASE WHEN status!='closed' AND "+unassignedSQL+" THEN 1 ELSE 0 END) AS unassigned,SUM(CASE WHEN status!='closed' AND trim(resolution)='' THEN 1 ELSE 0 END) AS unanswered,SUM(CASE WHEN status!='closed' AND "+channelSQL+"='phone' AND trim(resolution)='' THEN 1 ELSE 0 END) AS calls_pending FROM ops_items WHERE "+baseWhere).bind(today,today,...baseArgs),db().prepare('SELECT source,created,updated,finished_at FROM ops_sync_runs WHERE ?=1 ORDER BY finished_at DESC LIMIT 4').bind(u.manager?1:0)];
+ const messageColumns=routingReady?', CASE WHEN '+answered+' THEN 1 ELSE 0 END AS reply_answered'+(sentView?
+  ', '+lastSent+' AS sent_at, '+sentField('c.recipient')+' AS sent_recipient, '+sentField('c.channel')+' AS sent_channel, '+sentField('c.sender')+' AS sent_sender, '+sentField('substr(c.body,1,200)')+' AS sent_preview':''):'';
+ const statements=[db().prepare('SELECT '+columns+messageColumns+(view==='tickets'?','+filterRoleSQL+' AS display_role':'')+' FROM ops_items WHERE '+where+' ORDER BY '+orderSQL+orderDirection+', id'+orderDirection+' LIMIT '+initialPageSize+' OFFSET ?').bind(...args,offset),db().prepare('SELECT COUNT(*) AS total FROM ops_items WHERE '+where).bind(...args),db().prepare('SELECT category,COUNT(*) AS total FROM ops_items WHERE '+permitted+dateWhere+' GROUP BY category').bind(...scopeArgs,...dateArgs),db().prepare("SELECT COUNT(*) AS all_count,SUM(CASE WHEN status!='closed' AND due=? THEN 1 ELSE 0 END) AS today,SUM(CASE WHEN status!='closed' AND due!='' AND due<? THEN 1 ELSE 0 END) AS overdue,SUM(CASE WHEN status!='closed' AND "+unassignedSQL+" THEN 1 ELSE 0 END) AS unassigned,SUM(CASE WHEN status!='closed' AND NOT "+answered+" THEN 1 ELSE 0 END) AS unanswered,SUM(CASE WHEN "+answered+" THEN 1 ELSE 0 END) AS answered,SUM(CASE WHEN status!='closed' AND "+channelSQL+"='phone' AND trim(resolution)='' THEN 1 ELSE 0 END) AS calls_pending FROM ops_items WHERE "+baseWhere).bind(today,today,...baseArgs),db().prepare('SELECT source,created,updated,finished_at FROM ops_sync_runs WHERE ?=1 ORDER BY finished_at DESC LIMIT 4').bind(u.manager?1:0)];
  if(view==='tickets')statements.push(db().prepare("SELECT COUNT(*) AS all_count,SUM(CASE WHEN status!='closed' AND due=? THEN 1 ELSE 0 END) AS today_count,SUM(CASE WHEN status='open' THEN 1 ELSE 0 END) AS new_count,SUM(CASE WHEN status='waiting' THEN 1 ELSE 0 END) AS waiting_count,SUM(CASE WHEN status!='closed' AND due!='' AND due<? THEN 1 ELSE 0 END) AS overdue_count,SUM(CASE WHEN status!='closed' AND "+unassignedSQL+" THEN 1 ELSE 0 END) AS unassigned_count FROM ops_items WHERE "+ticketBaseWhere).bind(today,today,...ticketBaseArgs));
  const selected=p.get('id');
  if(selected)statements.push(db().prepare('SELECT ops_items.*'+(view==='researcher-orders'
@@ -107,9 +118,9 @@ export async function readOperationsData(u:any,p:URLSearchParams){
  }));
  const rr=[...essential,...optional];const item=selected?(rr[view==='tickets'?6:5]?.results?.[0] as any):null;const allowedItem=item&&canSeeOps(u,item)?item:null;const events=allowedItem?(await db().prepare('SELECT * FROM staff_events WHERE record_id=? ORDER BY created_at ASC LIMIT 200').bind(selected).all()).results.filter((e:any)=>ticketNoteVisible(u,e)):[];
  const communications=allowedItem&&routingReady&&mayReadRequestSource(u,allowedItem)?
-  (await db().prepare('SELECT id,direction,body,delivery_status,created_by,created_at,metadata FROM ops_communications WHERE request_id=? ORDER BY created_at,id').bind(selected).all()).results
+  (await db().prepare('SELECT id,direction,body,channel,sender,recipient,delivery_status,created_by,created_at,metadata FROM ops_communications WHERE request_id=? ORDER BY created_at,id').bind(selected).all()).results
    .filter(c=>ticketCommunicationVisible(u,c))
-   .map(({metadata, ...message})=>message):[];
+   .map(({metadata, ...message})=>({...message,files:message.delivery_status==='sent'?(JSON.parse(String(metadata||'{}')).sent_files||[]):[]})):[];
  let payments=new Map<string,any>(),financialDataUnavailable=false;try{payments=await operationPayments([...new Set([...rr[0].results,...(allowedItem?[allowedItem]:[])].map((r:any)=>r.id))])}catch(e:any){financialDataUnavailable=true;console.error('operations finance summary unavailable',e?.code||e?.message||'unknown')}
  const map=(raw:any)=>{
   const sourceVisible=mayReadRequestSource(u,raw),r=redactRequest(u,raw),x=opsRow(r),financial=payments.get(r.id)||null;
@@ -118,6 +129,9 @@ export async function readOperationsData(u:any,p:URLSearchParams){
    x.source_labels=JSON.stringify(x.sourceLabels);
   }
   const paymentState=financialDataUnavailable?'unknown':financial?.paid_rial>0?'verified':r.payment_state==='reported'?'reported':r.category==='billing'?'pending':'unknown';
+  if(!sourceVisible){
+   delete x.sent_recipient;delete x.sent_sender;delete x.sent_preview;delete x.sent_at;delete x.sent_channel;delete x.reply_answered;
+  }
   return {...x,tracking_code:sourceVisible?raw.tracking_code:null,displayRole:sourceVisible?raw.display_role:null,payment_state:paymentState,paymentState,financial:u.manager||hasDataAccess(u,'billing_ops')?financial:null,isTicket:isTicket(x)};
  };
  let facetRows:any[]=[];try{facetRows=(await db().prepare("SELECT "+filterCategorySQL+" AS id,COUNT(*) AS n FROM ops_items WHERE "+facetWhere+" GROUP BY 1").bind(...facetArgs).all()).results as any[]}catch(e:any){console.error('operations category summary unavailable',e?.code||e?.message||'unknown')}

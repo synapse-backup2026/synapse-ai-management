@@ -34,7 +34,7 @@ async function readConsultationOperations(user:Staff):Promise<ScientificRow[]> {
   'SELECT id,title,client_name,reference,assignee,status,priority,due,created_at,updated_at,created_by,'+
   'archived_at,category,subtype,channel,source_type,source_key,manager_only,is_ticket,source_labels'+
   (ready?',routing':'')+(organization?',access_scope':'')+','+filterCategorySQL+' AS science_category,'+filterTopicSQL+' AS science_topic'+
-  ' FROM ops_items WHERE ('+scope.sql+') AND ('+filterCategorySQL+' IN ('+categories.map(()=>'?').join(',')+') OR ('+structuredOrder+') OR ('+explicitConsultation+'))'
+  ' FROM ops_items WHERE ('+scope.sql+') AND ('+filterCategorySQL+' IN ('+categories.map(()=>'?').join(',')+') OR ('+structuredOrder+') OR ('+explicitConsultation+') OR ('+filterCategorySQL+"='service_results'))"
  ).bind(...scope.args,...categories).all<ConsultationRecord>()).results;
  return records.filter(row=>canSeeOps(user,row)&&mayReadRequestSource(user,row)).map(row=>{
   const routing=requestRouting(row);

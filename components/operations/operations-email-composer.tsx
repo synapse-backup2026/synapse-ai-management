@@ -29,7 +29,7 @@ export default function OperationsEmailComposer({target,onClose,onSent}:{target:
  },[target.id]);
  return <dialog ref={dialog} className="modal ops-email-composer" dir="rtl" aria-labelledby="ops-email-title" onCancel={event=>{event.preventDefault();if(!busy)onClose();}}>
   <div className="modal-heading"><h2 id="ops-email-title">{target.id?'ارسال پاسخ ایمیلی':'ارسال پیام جدید'}</h2><button type="button" className="secondary" onClick={onClose} disabled={busy}>بستن</button></div>
-  {result?<div role="status"><p>سرویس ایمیل پیام را پذیرفت.</p>{result.recorded&&<Link href="/operations?direction=outbound" onClick={onClose}>مشاهدهٔ ارتباطات خروجی</Link>}{!result.recorded&&<p>ثبت در سابقه سامانه ناموفق بود. شناسه پیام <bdi>{result.emailId}</bdi></p>}</div>:
+  {result?<div role="status"><p>سرویس ایمیل پیام را پذیرفت.</p>{result.recorded&&<Link href="/operations?direction=outbound" onClick={onClose}>مشاهدهٔ ارسال‌شده‌ها</Link>}{!result.recorded&&<p>ثبت در سابقه سامانه ناموفق بود. شناسه پیام <bdi>{result.emailId}</bdi></p>}</div>:
    <form onSubmit={async event=>{
     event.preventDefault();
     if(busy||!settings?.ready)return;
@@ -51,7 +51,7 @@ export default function OperationsEmailComposer({target,onClose,onSent}:{target:
    }}>
     <fieldset disabled={busy}>
      <div className="form-grid">
-      <label>از{settings?.mode==='phone'?<select name="sender_id" dir="ltr" defaultValue={settings.senders?.length===1?settings.senders[0].id:''} required>
+      <label>از{settings?.senders?<select name="sender_id" dir="ltr" defaultValue={settings.senders?.length===1?settings.senders[0].id:''} required>
        <option value="">انتخاب فرستندهٔ مجاز</option>{settings.senders?.map(item=><option key={item.id} value={item.id}>{item.address}</option>)}
       </select>:<input dir="ltr" value={settings?.from||''} readOnly/>}</label>
       <label>به{target.id&&settings?.mode!=='phone'?
