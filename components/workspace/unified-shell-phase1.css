@@ -14,6 +14,10 @@
 .unified-workspace:is(.home-route,:not(.home-route)) #workspace-navigation .unified-caption{color:#b8cfe0}
 .unified-workspace:is(.home-route,:not(.home-route)) #workspace-navigation :is(.unified-home,.nav-group-title,.nav-group-links>a,.nav-subgroup-title,.nav-subgroup-links>a){color:#e5effa}
 .unified-workspace:is(.home-route,:not(.home-route)) #workspace-navigation :is(.unified-home,.nav-group-title,.nav-subgroup-title){text-align:right}
+#workspace-navigation :is(.nav-group-links,.nav-subgroup-links)>:is(a,.locked){
+  justify-content:flex-start;text-align:start
+}
+#workspace-navigation .nav-subgroup-links>.locked>svg{margin-inline-start:0}
 .unified-workspace:is(.home-route,:not(.home-route)) #workspace-navigation :is(.nav-group,.unified-user){border-color:#8ab4d13a}
 .unified-workspace:is(.home-route,:not(.home-route)) #workspace-navigation :is(.unified-home.selected,.nav-group-links>a.selected,.nav-subgroup-links>a.selected){
   background:linear-gradient(100deg,#1c7199a8,#2d5f8f);color:#fff;
