@@ -320,3 +320,72 @@
  .custodyHead,.custodyRows .grid { grid-template-columns:minmax(100px,.85fr) repeat(2,minmax(90px,1fr)) minmax(175px,1.45fr) minmax(130px,1.15fr) minmax(110px,1fr); }
 }
 @media(max-width:700px){.storageDraft{grid-template-columns:repeat(2,minmax(0,1fr));}}
+
+.caseListPage{--case-ink:#172e58;--case-edge:#d6e2f5;--case-surface:#f9fbff;color:var(--case-ink);gap:10px}
+.caseListPage .caseHeading{position:relative;display:grid;justify-items:center;text-align:center;padding:8px 0}
+.caseListPage .caseHeading h1{color:#102650}
+.caseListPage .caseHeading>a{position:absolute;inset-inline-end:0;inset-block-end:6px;background:linear-gradient(115deg,#6479eb,#5842aa);border-color:#5d5ec1;color:#fff}
+.caseControls,.caseListPage .caseMetrics,.caseListPage .registeredCases{border:1px solid var(--case-edge);border-radius:14px;background:var(--case-surface);padding:10px}
+.caseControls{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:8px;align-items:start}
+.caseSearch{display:flex;align-items:center;gap:8px;color:#24528b;border:1px solid #c6d6ef;border-radius:9px;padding-inline:10px;background:#fff}
+.caseSearch input{width:100%;border:0;background:transparent;min-height:38px;min-width:0;font:inherit;color:inherit}
+.advancedCases{display:contents}
+.advancedCases>summary{display:flex;align-items:center;gap:7px;min-height:40px;padding-inline:12px;cursor:pointer;list-style:none;border:1px solid var(--case-edge);border-radius:9px;background:#edf3ff;color:#1c4180;font-weight:700}
+.advancedCases>summary::-webkit-details-marker{display:none}
+.advancedCases[open]>summary svg:last-child{transform:rotate(180deg)}
+.filterBody,.caseChips{grid-column:1/-1}
+.filterTop,.caseChips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:4px 0}
+.filterTop{justify-content:space-between}
+.filterMatrix{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:6px 0}
+.caseChoices{min-width:0;margin:0;padding:8px 10px 10px;border:1px solid var(--case-edge);border-radius:10px}
+.caseChoices legend{font-weight:750;padding-inline:5px}
+.caseChoices>div{display:flex;flex-wrap:wrap;gap:6px}
+.caseChoices button{border-radius:7px}
+.caseChoices button[aria-pressed=true]{border-color:#8f82df;background:#eeeaff;color:#463499}
+.caseAdditional{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,26%);gap:8px;padding-block-start:5px}
+.caseAdditional>div{align-content:start}
+.caseChips button{border-radius:8px;background:#edf0ff;color:#254d89}
+.paymentBounds label{flex:1;min-width:70px;font-size:.81rem}
+.paymentBounds input{width:100%;accent-color:#7158d1}
+.paymentBounds>input{flex:1;min-width:65px}
+.caseChoices .paymentTrack{position:relative;margin:14px 0 5px;height:7px;border-radius:999px}
+.paymentTrack span{position:absolute;inset-inline-start:50%;top:-12px;font-size:.71rem;background:#fff0ca;color:#775318;padding:2px 4px;border-radius:5px}
+.caseListPage .caseMetrics{display:grid;grid-template-columns:minmax(0,2fr) minmax(140px,1fr);align-items:center}
+.caseStatStrip{display:flex;gap:5px;flex-wrap:wrap}
+.caseStatStrip button{display:inline-flex;align-items:center;gap:5px;padding:4px 7px;border:1px solid var(--case-edge);border-inline-start-width:3px;border-radius:7px;background:#fff;color:inherit;font:inherit;font-size:.78rem;cursor:pointer}
+.caseStatStrip button[aria-pressed=true]{background:#e8effe;border-block-color:#9bb8e2}
+.caseStatStrip b{color:#174682;font-size:.94rem}
+.caseDistribution{display:grid;gap:3px;font-size:.75rem;padding-inline:4px}
+.caseDistribution>div{display:flex;overflow:hidden;height:10px;border-radius:999px;background:#e6edf7}
+.caseDistribution>div>span{flex-basis:0}
+.caseListTitle,.invoiceMark,.summaryActions button:first-child{display:flex;align-items:center;gap:6px}
+.caseListTitle small{font-weight:400}
+.caseTableScroll{overflow:auto;border:1px solid var(--case-edge);border-radius:10px}
+.caseTable{width:100%;border-collapse:collapse;text-align:right;font-size:.86rem}
+.caseTable :is(th,td){padding:6px 9px;white-space:nowrap;border-bottom:1px solid #e4ecf8}
+.caseTable th{background:#e8effb;color:#1e3c70}
+.caseTable tbody tr:nth-child(even){background:#f3f7fd}
+.caseTable tbody tr:hover,.caseTable tr[data-selected=true]{background:#e9f1ff;cursor:pointer}
+.caseSubject{display:grid;text-align:right;gap:2px;border:0;background:none;color:#183866;cursor:pointer;font:inherit}
+.caseSubject bdi{font-weight:750}.caseSubject small{color:#465b80}
+.caseTable .caseBadge[data-tone=stock],.caseTable .caseBadge[data-tone=completed]{background:#dff5e9;color:#176748}
+.caseTable .caseBadge[data-tone=pending],.caseTable .caseBadge[data-tone=paused]{background:#fff0f2;color:#8e3045}
+.caseTable .caseBadge[data-tone=unregistered],.caseTable .caseBadge[data-tone=finishing]{background:#fff2d6;color:#88590f}
+.caseTable .caseBadge[data-tone=running]{background:#e4effe;color:#154e8c}
+.casePagination{display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding-top:8px}
+.casePagination label{display:flex;align-items:center;gap:6px;margin-inline-start:auto}
+.summaryDialog{justify-content:flex-end}
+.summaryDialog>article{width:min(460px,100%);background:#f4f8ff;color:#142d57;border-inline-start:1px solid #ceddf5}
+.summarySections{display:grid;gap:7px}
+.summarySections section{border:1px solid #d5e2f5;border-radius:10px;background:#fff;padding:8px 11px;overflow-wrap:anywhere}
+.summarySections :is(h3,p,dl,ul){margin:4px 0}
+.summarySections dl{display:grid;grid-template-columns:minmax(90px,1fr) 1.4fr;gap:4px 8px}
+.summarySections dd{margin:0;font-weight:650}
+.summarySections progress{width:100%;accent-color:#168c71}
+.summarySections .casePills{flex-wrap:wrap}
+.summaryActions{display:flex;gap:7px;flex-wrap:wrap;align-items:start;padding-block:10px}
+.summaryActions>button:first-child{justify-content:center;flex-basis:100%}
+@media(max-width:850px){.caseListPage .caseHeading>a{position:static;margin-top:6px}}
+@media(max-width:640px){.filterMatrix,.caseAdditional,.caseListPage .caseMetrics{grid-template-columns:1fr}}
+@media(max-width:420px){.caseControls{grid-template-columns:1fr}}
+.advancedCases::details-content{grid-column:1/-1}
