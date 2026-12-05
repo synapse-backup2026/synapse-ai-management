@@ -1,10 +1,9 @@
 import {answeredReplySQL} from './operations-reply-status';
 import {operationsReplyChannel} from './operations-reply-channel';
-import {hasDataAccess} from './auth-policy';
 import {responsibilityLabel} from './unified-intake-taxonomy';
 import {isWebsiteFormId} from './ticket-sources-mapping';
 import {validateManualAssignee,manualTaskTransfer,validRecordedManualAssignment} from './operations-manual-assignment';
-import {verifiedUnifiedClassification,inferIntakeResponsibility,resolveStoredIntake,isUnifiedPendingPosition,unifiedRequiredAccess} from './unified-intake-routing';
+import {verifiedUnifiedClassification,inferIntakeResponsibility,resolveStoredIntake,isUnifiedPendingPosition} from './unified-intake-routing';
 import {workflowGraph,workflowFamily,workflowConflicts,workflowReady} from './workflow-records';
 import {dispatchSchemaReady as dispatchReady} from './dispatch-schema';
 import {sampleContext} from './sample-custody';
@@ -22,7 +21,7 @@ import {eligibleWorkflowMember,resolveWorkflowOwner,workflowMember,writeWorkflow
 import {notification} from './work-server';
 import {operationPayments} from './finance-data';
 import {scienceContext} from './science-data';
-import {ticketCommunicationVisible,ticketNoteVisible,classifyCommunication,mayReadRequest,requestRouting,requestFamilies,requestStates,partyKinds,requestLegacyCategory,mayReadRequestSource,redactRequest,mayReplyToCommunication} from './dispatch-policy';
+import {ticketCommunicationVisible,ticketNoteVisible,classifyCommunication,mayReadRequest,requestRouting,requestFamilies,requestStates,partyKinds,requestLegacyCategory,mayReadRequestSource,mayAccessIntakeCategory,redactRequest,mayReplyToCommunication} from './dispatch-policy';
 import {workflowMust as must,WorkflowError} from './workflow-policy';
 import {ticketDeskForCategory,ticketDesks} from './scientific-center-policy';
 import {communicationChannels} from './communication-policy';
@@ -37,12 +36,13 @@ async function position(role:string,classification?:{category:string}):Promise<{
   const candidates=await db().prepare('SELECT a.member_id FROM staff_accounts a JOIN staff_members m ON m.email=a.member_id WHERE a.username=? AND m.active=1 LIMIT 2').bind(organizationalLogins[role]).all<{member_id:string}>();
   if(candidates.results.length===1){
    const member=await workflowMember(candidates.results[0].member_id);
-   if(eligibleWorkflowMember(member,p,'institute','')&&hasDataAccess(member,unifiedRequiredAccess(classification.category))){
+   if(eligibleWorkflowMember(member,p,'institute','')&&mayAccessIntakeCategory(member,classification.category)){
     return {id:p.id,member:member.email,missing:false,revision:0};
    }
   }
  }
  if(role==='accountant'&&classification&&!resolved?.owner)return position('finance_manager',classification);
+ if(role==='customer_manager'&&classification?.category==='service_orders'&&!resolved?.owner)return position('executive_director',classification);
  return {id:p?.id||'',member:resolved?.owner?.id||OWNER,missing:!resolved?.owner,revision:resolved?.assignment_revision??0};
 }
 const suggestedTopics:Record<string,[string,string]>={
@@ -63,7 +63,7 @@ function classifyIntake(title:string,body:string,family:string,sensitive:boolean
 async function eligibleIntakePosition(target:Awaited<ReturnType<typeof position>>, classification:any){
  if(!classification)return target;
  const member=target.missing?null:await workflowMember(target.member);
- if(member&&(member.manager||member.username)&&hasDataAccess(member,unifiedRequiredAccess(classification.category)))return target;
+ if(member&&(member.manager||member.username)&&mayAccessIntakeCategory(member,classification.category))return target;
  return {...target,member:'',missing:true};
 }
 async function event(request:string,u:any,action:string,body:any,conditional=false){return conditional?db().prepare('INSERT INTO staff_events(id,record_id,actor,action,body,created_at) SELECT ?,?,?,?,?,? WHERE changes()=1').bind(uid(),request,u.email,action,JSON.stringify(body),now()):eventStmt(request,u.email,action,JSON.stringify(body))}
@@ -256,12 +256,12 @@ async function repairQueuedIntake(){
  const rows=(await db().prepare(`SELECT * FROM ops_items WHERE archived_at IS NULL AND direction='inbound'
   AND (request_state IN ('awaiting_assignment','triage','incomplete','') OR request_state='routed' AND status='open' AND json_extract(routing,'$.unifiedIntake') IS NOT NULL)
   AND (channel IN ('gmail','phone','website','manual','whatsapp','telegram','bale','rubika','instagram','linkedin') OR source_type IN ('gmail','incoming'))
-  AND json_extract(routing,'$.aliasOf') IS NULL AND COALESCE(CAST(json_extract(routing,'$.crmRoutingChecked') AS TEXT),'')<>'3'
+  AND json_extract(routing,'$.aliasOf') IS NULL AND COALESCE(CAST(json_extract(routing,'$.crmRoutingChecked') AS TEXT),'')<>'4'
   ORDER BY created_at,id LIMIT 50`).all()).results as any[];
  for(const row of rows){
   const before=requestRouting(row)||{};
-  if(before.manualTaskId||before.centerTicket||before.attachmentReview||['laboratory','contractor'].includes(before.partyKind)||before.jobId||row.assignee&&before.ownerRole&&await validRecordedManualAssignment(row.id,before.ownerRole,row.assignee)){
-   await db().prepare("UPDATE ops_items SET routing=json_set(COALESCE(NULLIF(routing,''),'{}'),'$.crmRoutingChecked',3) WHERE id=? AND revision=?").bind(row.id,row.revision).run();
+  if(before.manualTaskId||before.centerTicket||before.attachmentReview||['laboratory','contractor'].includes(before.partyKind)||before.jobId||row.assignee&&before.ownerRole&&await db().prepare("SELECT id FROM staff_events WHERE record_id=? AND action='ops-manual-assign' AND json_extract(body,'$.toAssignee')=? LIMIT 1").bind(row.id,row.assignee).first()){
+   await db().prepare("UPDATE ops_items SET routing=json_set(COALESCE(NULLIF(routing,''),'{}'),'$.crmRoutingChecked',4) WHERE id=? AND revision=?").bind(row.id,row.revision).run();
    continue;
   }
   const explicit=row.source_key?.startsWith('intake:')||row.source_key?.startsWith('ticket:')||row.source_key?.startsWith('public-support:');
@@ -271,12 +271,12 @@ async function repairQueuedIntake(){
   const unchanged=stored?.category===inferred.category&&stored.topic===inferred.topic&&before.ownerRole===inferred.position;
   const hasProgress=!unchanged&&row.request_state==='routed'&&(await tasks(row.id)).some(task=>!['todo','archived'].includes(task.status));
   if(unchanged||hasProgress){
-   await db().prepare("UPDATE ops_items SET routing=json_set(routing,'$.crmRoutingChecked',3) WHERE id=? AND revision=?").bind(row.id,row.revision).run();
+   await db().prepare("UPDATE ops_items SET routing=json_set(routing,'$.crmRoutingChecked',4) WHERE id=? AND revision=?").bind(row.id,row.revision).run();
    continue;
   }
   const target=await eligibleIntakePosition(await position(inferred.position,inferred),inferred);
   const oldRoles=Array.isArray(before.roles)?before.roles:[];
-  const routing={...before,attachmentReview:false,crmRoutingChecked:3,partyKind:before.partyKind||'customer',family:before.family||'A01',
+  const routing={...before,attachmentReview:false,crmRoutingChecked:4,partyKind:before.partyKind||'customer',family:before.family||'A01',
    ownerRole:inferred.position,roles:[inferred.position],dataRoles:[inferred.position],unifiedIntake:inferred,
    sensitive:!!before.sensitive||['service_finance','service_admin','service_it'].includes(inferred.category)};
   const state=target.missing?'awaiting_assignment':'routed';

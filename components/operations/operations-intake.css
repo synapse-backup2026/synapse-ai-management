@@ -115,7 +115,7 @@
  background:#fffaf0;
 }
 .ops-reception .ops-quick-taxonomy h3{font-size:12px}
-.ops-reception .ops-quick-groups{grid-template-columns:3fr 2fr;gap:5px}
+.ops-reception .ops-quick-groups{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
 .ops-reception .ops-quick-group{min-width:0;border-radius:9px;padding:4px}
 .ops-reception .ops-group-title{font-size:11px;padding:1px 3px 4px}
 .ops-reception .ops-quick-cards{gap:4px}

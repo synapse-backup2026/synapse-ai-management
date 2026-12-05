@@ -1,3 +1,7 @@
+import {intakePositions} from './unified-intake-taxonomy';
+import {verifiedUnifiedClassification} from './unified-intake-routing';
+import {mayAccessIntakeCategory} from './dispatch-policy';
+import {intakeMembers} from './intake-server';
 import {canDeleteData} from './deletion-policy';
 import {planOperationWorkUpdate} from './operation-work-link';
 import {IntegrationError} from './integration-store';
@@ -26,9 +30,26 @@ export async function handleWorkRequest(req:Request,user:any){try{if(!mutationAl
  const target=new Set<string>();
  if(create||action==='edit'){
   if(!u.manager)throw new WorkError('ایجاد و ارجاع با مدیریت است.',403);if(r?.status==='done')throw new WorkError('ابتدا کار را بازگشایی کنید.');
+  if(details.dispatchRequest&&(b.assignee!==r?.assignee||b.assigneePosition))
+   throw new WorkError('مسئول این وظیفه را از پروندهٔ اصلی ارجاع دهید.',409);
+  if(create&&(b.intakeCategory||b.intakeTopic)){
+   let classification;
+   try{classification=verifiedUnifiedClassification(String(b.intakeCategory||''),String(b.intakeTopic||''));}
+   catch{throw new WorkError('دسته و موضوع وظیفه معتبر نیست.');}
+   const position=String(b.assigneePosition||classification.position);
+   if(position!=='management'&&!intakePositions(classification.category,classification.topic).includes(position))
+    throw new WorkError('سمت انتخاب‌شده مجاز به پیگیری این موضوع نیست.',403);
+   const resolved=await resolveOrganizationalWork(position);
+   const member=position==='management'?null:(await intakeMembers()).find(m=>m.email===resolved.member_id);
+   if(position!=='management'&&(!member||!mayAccessIntakeCategory(member,classification.category,classification.topic)))
+    throw new WorkError('برای این موضوع، مسئول فعال با دسترسی معتبر لازم است.',403);
+   b.assignee=resolved.member_id;b.assigneePosition=position;details.unifiedIntake=classification;
+  }
   if(create||b.assignee!==r?.assignee||b.assigneePosition){
    const account=await db().prepare('SELECT username FROM staff_accounts WHERE member_id=?').bind(String(b.assignee||'')).first<any>();
    const code=b.assigneePosition||organizationalCode(account?.username||'');if(!code)throw new WorkError('مسئول باید یکی از نه سمت مصوب باشد.',403);
+   if(details.unifiedIntake&&!details.dispatchRequest&&code!=='management'&&!intakePositions(details.unifiedIntake.category,details.unifiedIntake.topic).includes(code))
+    throw new WorkError('سمت انتخاب‌شده مجاز به پیگیری این موضوع نیست.',403);
    const resolved=await resolveOrganizationalWork(code);if(b.assignee&&b.assignee!==resolved.member_id)throw new WorkError('فرد با مسئول فعال سمت تطابق ندارد.',409);
    b.assignee=resolved.member_id;details.assigneePosition=resolved.position;details.assignmentRevision=resolved.assignment_revision;
   }

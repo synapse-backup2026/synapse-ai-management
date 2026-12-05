@@ -4,6 +4,17 @@ import AccountTransferPanel from '../../components/workspace/account-transfer-pa
 import {roleTitle,organizationCatalog} from '../../lib/org-role-catalog';
 import {approvedAccountOverview,sharedStaffSurfaces} from '../../lib/approved-account-responsibilities';
 import './accounts-accordion.css';
+const intakeResponsibilities:Record<string,string>={
+ management:'نظارت، رسیدگی و ارجاع در هر سه گروه امور علمی، پشتیبانی و مالی.',
+ executive_director:'مسئول اول همهٔ موضوعات امور علمی، با اختیار ارجاع به مسئول علمی پروژه. جایگزین پذیرش و پشتیبانی علمی در ثبت سفارش و پذیرش نمونه.',
+ scientific_manager:'جانشین مدیر ارشد پژوهشی در همهٔ دسته‌های امور علمی؛ پیگیری و پاسخ به پرونده‌های ارجاع‌شده.',
+ customer_manager:'مسئول اول ثبت سفارش، پیش‌فاکتور و پذیرش نمونه؛ مدیر ارشد پژوهشی جایگزین این دسته است.',
+ finance_manager:'دسترسی و نظارت بر همهٔ موضوعات امور مالی و قراردادها، شامل پرداخت‌ها و واریزی‌ها.',
+ accountant:'مسئول پیگیری موضوع «پرداخت‌ها و واریزی‌ها» در امور مالی و قراردادها.',
+ administration_manager:'مسئول امور داخلی و اداری در گروه امور پشتیبانی.',
+ it_security_manager:'مسئول پشتیبانی فنی و خدمات عمومی در گروه امور پشتیبانی.',
+ research_manager:'مسئول فنی و ادارهٔ آزمایشگاه؛ پیگیری تیکت‌های گروه امور علمی با مدیر ارشد پژوهشی و مسئول علمی پروژه است.',
+};
 export default function AccountsApp({initialData=null}:{initialData?:any}={}){
  const [data,setData]=useState<any>(initialData),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[credentials,setCredentials]=useState<Record<string,any>>({});
  async function load(){const r=await fetch('/api/auth/accounts',{cache:'no-store'}),d:any=await r.json();if(!r.ok)throw Error(d.error);setData(d)}
@@ -45,7 +56,7 @@ function OrganizationAccount({a,minimum,busy,action,copy,credential,clear}:any){
    {responsibility?.status==='needs-review'&&<p className="hint">عنوان مصوب نمایش داده می‌شود؛ انتصاب عملی و اختیارات تخصصی باید جداگانه احراز شوند.</p>}
    <p><b>ورود:</b> {!a.exists?'نیازمند بررسی مدیریت':!a.active?'غیرفعال':a.must_change?'فعال؛ تغییر رمز در اولین ورود':'فعال؛ رمز شخصی تنظیم شده'}</p>
    {a.credential_pending&&<p className="notice">اطلاعات حساب منتقل شده؛ اعتبار رمز قبلی نیازمند بررسی است.</p>}
-   <div className="synapse-account-section"><h3>شرح وظایف</h3><ul>{d.duties.map((v:string)=><li key={v}>{v}</li>)}</ul></div>
+   <div className="synapse-account-section"><h3>شرح وظایف</h3>{intakeResponsibilities[d.role_key]&&<p><b>مسئولیت در گردش درخواست‌ها</b> {intakeResponsibilities[d.role_key]}</p>}<ul>{d.duties.map((v:string)=><li key={v}>{v}</li>)}</ul></div>
    <div className="synapse-account-section"><h3>حدود اختیارات</h3><ul>{d.authority.map((v:string)=><li key={v}>{v}</li>)}</ul></div>
    <div className="synapse-account-section"><h3>محدودیت‌ها و تأییدهای لازم</h3><ul>{d.requires_approval.map((v:string)=><li key={v}>{v}</li>)}</ul></div>
    <div className="synapse-account-section"><h3>دسترسی‌های واقعی و جزئیات حساب</h3>

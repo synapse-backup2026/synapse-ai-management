@@ -1,4 +1,5 @@
 'use client';
+import {requestGroupLabels,ticketDeskGroups,type TicketDesk} from '../../lib/scientific-center-policy';
 import {canDeleteData} from '../../lib/deletion-policy';
 import {responsibilityForAccount} from '../../lib/organizational-logins';
 import {useMemo,useState} from 'react';
@@ -64,6 +65,12 @@ export default function WorkCommandDashboard({data,today,open,create,manager,ini
  const [limit,setLimit]=useState(25);
  const [mailCount,setMailCount]=useState<number|null>(null);
  const [approvalView,setApprovalView]=useState<'pending'|'sent'|'history'>('pending');
+ const [requestGroup,setRequestGroup]=useState<''|TicketDesk>('');
+ const [requestCategory,setRequestCategory]=useState('');
+ const [requestTopic,setRequestTopic]=useState('');
+ const categories=requestGroup?ticketDeskGroups[requestGroup]:Object.values(ticketDeskGroups).flat();
+ const category=categories.find(c=>c.id===requestCategory);
+ const categoryIds=category?.categories||categories.flatMap(c=>c.categories);
  const [unit,setUnit]=useState('');
  const [project,setProject]=useState('');
  const authorized=useMemo(()=>((data.records||[]) as any[]).filter(isWork),[data.records]);
@@ -80,7 +87,8 @@ export default function WorkCommandDashboard({data,today,open,create,manager,ini
  const chosen=metric==='unassigned'&&manager?unassigned:pool;
  const selected=chosen.filter(r=>{
   const passes=metric==='all'||metric==='new'&&r.status==='todo'||metric==='today'&&executionDay(r)===today||metric==='waiting'&&['blocked','review','changes'].includes(r.status)||metric==='overdue'&&isOverdue(r,today)||metric==='unassigned'&&!r.assignee;
-  return passes&&(!unit||r.unit===unit)&&(!project||r.project===project)&&(!query||[r.title,r.body,r.ref,r.id].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
+  return passes&&(!(requestGroup||requestCategory)||categoryIds.includes(r.unifiedIntake?.category))
+   &&(!requestTopic||r.unifiedIntake?.topic===requestTopic)&&(!unit||r.unit===unit)&&(!project||r.project===project)&&(!query||[r.title,r.body,r.ref,r.id].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
  });
  const ranked=[...selected].sort((a,b)=>String(b.updated_at||b.updatedAt||b.created_at||'').localeCompare(String(a.updated_at||a.updatedAt||a.created_at||'')));
  const availableUnits=[...new Set(authorized.map(r=>String(r.unit||'').trim()).filter(Boolean))].sort();
@@ -115,6 +123,9 @@ export default function WorkCommandDashboard({data,today,open,create,manager,ini
    <div className="wrd-right-column"><section className="wrd-board" aria-label="برد وظایف من">
     <header className="wrd-board-top"><h2><ClipboardCheck size={23}/> برد وظایف من</h2><div className="wrd-board-filters">
      {manager&&<select aria-label="دامنه وظایف" value={scope} onChange={e=>setScope(e.target.value)}><option value="mine">وظایف من</option><option value="all">همه وظایف مجاز</option></select>}
+     <select aria-label="گروه درخواست" value={requestGroup} onChange={e=>{setRequestGroup(e.target.value as ''|TicketDesk);setRequestCategory('');setRequestTopic('')}}><option value="">همه گروه‌ها</option>{Object.entries(requestGroupLabels).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select>
+     <select aria-label="دسته اصلی" value={requestCategory} onChange={e=>{setRequestCategory(e.target.value);setRequestTopic('')}}><option value="">همه دسته‌ها</option>{categories.map(c=><option key={c.id} value={c.id}>{c.title}</option>)}</select>
+     <select aria-label="موضوع" disabled={!category} value={requestTopic} onChange={e=>setRequestTopic(e.target.value)}><option value="">همه موضوعات</option>{category?.topics.map(t=><option key={t.title} value={t.title}>{t.title}</option>)}</select>
      <select aria-label="فیلتر واحد" value={unit} onChange={e=>setUnit(e.target.value)}><option value="">همه واحدها</option>{availableUnits.map(x=><option key={x} value={x}>{x}</option>)}</select>
      <select aria-label="فیلتر پروژه" value={project} onChange={e=>setProject(e.target.value)}><option value="">همه پروژه‌ها</option>{availableProjects.map(x=><option key={x} value={x}>{x}</option>)}</select>
      <label className="wrd-board-search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="جستجوی وظایف، تیکت‌ها، فاکتور..." aria-label="جست‌وجوی وظایف"/></label>
