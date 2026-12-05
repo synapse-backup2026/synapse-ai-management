@@ -17,7 +17,7 @@ export default function PersonalHome({u,d,message}:{u:any,d:any,message:string[]
  ...(hasAccess(u,'operations')?[{label:'درخواست مشتری',Icon:Layers,tone:'purple',href:'/operations?new=request',hint:'ثبت درخواست مشتری'}]:[]),
  ...(u.manager||hasAccess(u,'sample_intake')||hasAccess(u,'research_supervision')?[{label:'برگه نمونه',Icon:FlaskConical,tone:'green',href:'/sample-intake',hint:'ثبت مستقیم برگه نمونه و تیک آزمایشگاه پیشنهادی؛ بدون Google Sheets'}]:[]),
  ...(hasAccess(u,'lab_operations')||hasAccess(u,'sample_intake')?[{label:'پرونده آزمایشگاهی',Icon:FlaskConical,tone:'purple',href:'/laboratories?view=new',hint:'ثبت پرونده آزمایشگاهی'}]:[]),
- ...(hasAccess(u,'finance_ops')?[{label:'مالی و قراردادها',Icon:WalletCards,tone:'green',href:'/finance/dashboard',hint:'داشبورد مالی و قراردادها'}]:[]),
+ ...(hasAccess(u,'finance_ops')?[{label:'مالی و قراردادها',Icon:WalletCards,tone:'green',href:'/finance/pricing',hint:'برآورد و پیش‌فاکتور'}]:[]),
  ...(hasAccess(u,'mail')?[{label:'مکاتبات داخلی',Icon:Mail,tone:'purple',href:'/work/mail',hint:'مشاهده مکاتبات داخلی'}]:[]),
  {label:'کارتابل من',Icon:ClipboardList,tone:'blue',href:'/staff?view=dashboard',hint:'مشاهده کارهای ثبت و ارجاع‌شده به حساب من'},
  ];
