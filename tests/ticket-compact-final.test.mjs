@@ -32,7 +32,7 @@ test('staff desk omits noisy channel selector, retains categories, roles and his
  assert.match(app,/owner=\{unifiedRole\}/);
  assert.match(readFileSync('components/operations/unified-intake-filters.tsx','utf8'),/intakeResponsibleRoles\.map/);
  assert.match(app,/ticket-bulk-panel/);
- assert.match(app,/ticket-detail-modal/);
+ assert.match(app,/reception-conversation-page/);
  const conversation=readFileSync('components/operations/operations-conversation.tsx','utf8');
  assert.match(app,/<OperationsConversation[^>]*item=\{selected\}/);
  assert.match(conversation,/item\.attachments\.map/);
@@ -56,8 +56,19 @@ test('reception exposes separate folders and the archive stays owner-only',()=>{
  const route=readFileSync('app/api/operations/route.ts','utf8');
  assert.match(mailbox,/folderUrl\('inbox'\)/);
  assert.match(mailbox,/folderUrl\('sent'\)/);
- assert.match(mailbox,/owner&&<Link href=\{folderUrl\('trash'\)\}/);
+ assert.match(mailbox,/owner&&<Link[^>]* href=\{folderUrl\('trash'\)\}/);
  assert.match(route,/params\.get\('archive'\)==='1'&&!canDeleteData\(u\)/);
  assert.match(policy,/canDeleteData\(user\)\?'archived_at IS NOT NULL':'1=0'/);
  assert.match(app,/readOnly=\{archived\}/);
+});
+
+test('approved mailbox and shared detail keep task links and separate response channels',()=>{
+ const mailbox=readFileSync('components/operations/reception-mailbox.tsx','utf8');
+ const work=readFileSync('app/staff/work-app.tsx','utf8');
+ assert.match(mailbox,/id:'phone'[^\n]*\n [^\n]*id:'portal'[^\n]*\n [^\n]*id:'website-forms'/);
+ assert.match(mailbox,/count:'sent_sms'/);
+ assert.match(app,/detailOpen\?detail:/);
+ assert.match(app,/onClick=\{closeDetail\}>بازگشت به فهرست/);
+ assert.match(work,/selected\.operationHref/);
+ assert.match(query,/canSeeStaffRecord/);
 });

@@ -9,7 +9,9 @@ import {receiptDateLabel} from '../../lib/operations-date-filter';
 
 type Message={id:string;direction:string;body:string;delivery_status:string;created_by:string;created_at:string;channel?:string;sender?:string;recipient?:string;files?:string[]};
 type Event={id:string;action:string;body:string;actor:string;created_at:string};
+export type ConversationTab='thread'|'files'|'history'|'followup';
 type Props={
+ tab?:ConversationTab;
  item:any; ready:boolean; sourceVisible:boolean; communications:Message[]; events:Event[];
  responsibility?:string; assignedTo:string; nameOf:(id:string)=>string; phoneHref:(number:string)=>string;
  canOpenLab:boolean; readOnly?:boolean; canDraft:boolean; busy:boolean; feedback:string; comment:string;
@@ -22,7 +24,7 @@ function formatDate(value:string){
  return Number.isFinite(stamp.getTime())?messageDate.format(stamp):'';
 }
 
-export default function OperationsConversation({item,ready,sourceVisible,communications,events,responsibility,assignedTo,nameOf,phoneHref,canOpenLab,readOnly,canDraft,busy,feedback,comment,onComment,onHistory,onReply,onSendResponse,sendLabel}:Props){
+export default function OperationsConversation({item,ready,sourceVisible,communications,events,responsibility,assignedTo,nameOf,phoneHref,canOpenLab,readOnly,canDraft,busy,feedback,comment,onComment,onHistory,onReply,onSendResponse,sendLabel,tab}:Props){
  const [mail,setMail]=useState<{id:string;body:string;available:boolean}>();
  const gmail=!readOnly&&ready&&sourceVisible&&item.direction!=='outbound'&&(item.channel==='gmail'||item.source_type==='gmail');
  useEffect(()=>{
@@ -55,21 +57,32 @@ export default function OperationsConversation({item,ready,sourceVisible,communi
    kind:message.direction==='inbound'?'inbound':message.direction==='internal'?'internal':message.delivery_status==='draft'?'draft':message.delivery_status==='sent'?'sent':'outbound',
    actor:message.direction==='inbound'?item.clientName||'مخاطب':nameOf(message.created_by),
    at:message.created_at,
-   delivery:message.delivery_status==='sent'?[message.channel==='website'?'کارتابل پژوهشگر':'ایمیل',message.sender,message.channel!=='website'?message.recipient:''].filter(Boolean).join(' · '):'',
+   delivery:message.delivery_status==='sent'?[message.channel==='website'?'کارتابل پژوهشگر':message.channel==='gmail'?'ایمیل':communicationChannels.find(c=>c.id===message.channel)?.name,message.sender,message.channel!=='website'?message.recipient:''].filter(Boolean).join(' · '):'',
    files:message.files||[],
   })),
   ...events.filter(event=>event.action==='comment'&&event.body?.trim()).map(event=>({id:event.id,body:event.body,kind:'internal',actor:nameOf(event.actor),at:event.created_at,delivery:'',files:[]})),
  ].sort((a,b)=>a.at.localeCompare(b.at));
  const kinds:Record<string,string>={inbound:'پیام مخاطب',internal:'یادداشت داخلی',draft:'پیش‌نویس پاسخ',sent:'پاسخ ارسال‌شده',outbound:'پاسخ ثبت‌شده'};
+ const attachments=<>
+  {item.attachments?.map((a:any,i:number)=><li key={'original-'+i}>{!readOnly&&a.id&&[1,2].includes(Number(item.sourceLabels?.ticket_v))?
+   <a href={'/api/ticket-support/files?ticket_id='+encodeURIComponent(item.id)+'&file_id='+encodeURIComponent(a.id)}>{a.filename||'پیوست خصوصی'}</a>:
+   a.filename||a.name||'پیوست'}</li>)}
+  {communications.flatMap(message=>(message.files||[]).map((file,i)=><li key={message.id+'-'+i}>{file}</li>))}
+ </>;
+ if(tab==='history')return <OperationHistory events={events} expanded/>;
+ if(tab==='files')return <section className="ops-conversation"><h3>پیوست‌های گفت‌وگو</h3>
+  {item.attachments?.length||communications.some(message=>message.files?.length)?<ul className="ops-message-files">{attachments}</ul>:<p>پیوستی ثبت نشده است.</p>}
+ </section>;
+ if(tab==='followup')return null;
  return <div className="ops-conversation">
-  <div className="ops-contact-bar">
+  {!tab&&<div className="ops-contact-bar">
    <strong dir="auto">{item.clientName||'مخاطب'}</strong>
    {phone?<a href={phone} dir="ltr"><Phone size={13}/>{item.phone}</a>:item.phone&&<bdi>{item.phone}</bdi>}
    {item.email&&<bdi>{item.email}</bdi>}
    {report.length>0&&item.tracking_code&&<span>کد پیگیری <bdi>{item.tracking_code}</bdi></span>}
    {item.reference&&<span>شماره سفارش <bdi>{item.reference}</bdi></span>}
    <span className="ops-conversation-role">{[...new Set([responsibility,assignedTo].filter(Boolean))].join(' · ')}</span>
-  </div>
+  </div>}
 
   <div className="ops-thread" aria-label="گفتگوی پیام">
    <article className="ops-message" data-kind="original">
@@ -85,11 +98,7 @@ export default function OperationsConversation({item,ready,sourceVisible,communi
      <a href={'/api/ticket-support/files?ticket_id='+encodeURIComponent(item.id)+'&file_id='+encodeURIComponent(a.id)}>{a.filename||'پیوست خصوصی'}</a>:
      a.filename||a.name||'پیوست'}</li>)}</ul>}
    </article>
-   <nav className="ops-message-links" aria-label="پیوندهای پیام">
-    {source&&<a href={source} target="_blank" rel="noopener noreferrer">باز کردن منبع اصلی ↗</a>}
-    {canOpenLab&&<Link href={'/laboratories?operation='+encodeURIComponent(item.id)}>پرونده آزمایشگاهی و پذیرش نمونه</Link>}
-    {contact&&<Link onClick={onHistory} href={'/operations?view=history&contact='+encodeURIComponent(contact)}>سوابق همین مشتری</Link>}
-   </nav>
+
    {thread.map(message=><article className="ops-message" data-kind={message.kind} key={message.id}>
     <header><strong>{kinds[message.kind]} · {message.actor}</strong><small>{formatDate(message.at)}</small></header>
     {message.delivery&&<small dir="auto">{message.delivery}</small>}
@@ -101,16 +110,24 @@ export default function OperationsConversation({item,ready,sourceVisible,communi
   </div>
 
   {!readOnly&&<form className="ops-reply" onSubmit={e=>{e.preventDefault();void onReply(canDraft)}}>
-   <label htmlFor="ops-reply-body">{canDraft?'پاسخ به پیام':'یادداشت داخلی دربارهٔ پیام'}</label>
+   <div className="ops-reply-heading"><label htmlFor="ops-reply-body">{canDraft?'پاسخ جدید':'یادداشت داخلی'}</label>
+    {onSendResponse&&<span>روش ارسال <b>{sendLabel?.includes('کارتابل')?'تیکت کارتابل':'ایمیل'}</b></span>}
+   </div>
    <textarea id="ops-reply-body" required rows={3} maxLength={12000} value={comment} onChange={e=>onComment(e.target.value)}/>
    <div className="ops-reply-actions">
-    {onSendResponse&&<button className="primary" type="button" disabled={busy||sendLabel==='ارسال پاسخ به کارتابل پژوهشگر'&&!comment.trim()} onClick={()=>onSendResponse()}>{sendLabel}</button>}
+    {onSendResponse&&<button className="primary"  type="button" disabled={busy||sendLabel==='ارسال پاسخ به کارتابل پژوهشگر'&&!comment.trim()} onClick={()=>onSendResponse()}>{tab?'ارسال پاسخ':sendLabel}</button>}
+    {tab&&onSendResponse&&!sendLabel?.includes('کارتابل')&&<button type="button" className="secondary" disabled={busy} onClick={()=>onSendResponse()}>پیوست ایمیل</button>}
     <button className={onSendResponse?'secondary':'primary'} disabled={busy||!comment.trim()}>{canDraft?'ذخیره پیش‌نویس پاسخ':'ثبت یادداشت داخلی'}</button>
     {canDraft&&<button className="secondary" type="button" disabled={busy||!comment.trim()} onClick={()=>void onReply(false)}>ثبت یادداشت داخلی</button>}
-    {source&&<a href={source} target="_blank" rel="noopener noreferrer">پاسخ در کانال اصلی ↗</a>}
+
    </div>
    {feedback&&<p role="alert" className="error-banner">{feedback}</p>}
   </form>}
-  <OperationHistory events={events}/>
+   <details className="ops-related-links"><summary>اطلاعات و لینک‌های مرتبط</summary><nav className="ops-message-links" aria-label="پیوندهای پیام">
+    {source&&<a href={source} target="_blank" rel="noopener noreferrer">باز کردن منبع اصلی ↗</a>}
+    {canOpenLab&&<Link href={'/laboratories?operation='+encodeURIComponent(item.id)}>پرونده آزمایشگاهی و پذیرش نمونه</Link>}
+    {contact&&<Link onClick={onHistory} href={'/operations?view=history&contact='+encodeURIComponent(contact)}>سوابق همین مشتری</Link>}
+   </nav></details>
+  {!tab&&<OperationHistory events={events}/>}
  </div>;
 }

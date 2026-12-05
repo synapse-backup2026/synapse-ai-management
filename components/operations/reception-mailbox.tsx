@@ -1,32 +1,35 @@
 import type {ReactNode} from 'react';
 import Link from 'next/link';
-import {CalendarDays, Globe, Inbox, Mail, MessageSquare, Phone, Send, Trash2} from 'lucide-react';
-import {communicationChannels} from '../../lib/communication-policy';
+import {CalendarDays, Globe, Inbox, Mail, MessageSquare, MessageSquareText, Clock, Phone, Send, Trash2} from 'lucide-react';
 
 type Folder='inbox'|'sent'|'trash';
-type Props={folder:Folder;channel:string;owner:boolean;dateLabel:string;calendar:ReactNode};
+type Props={folder:Folder;channel:string;owner:boolean;dateLabel:string;calendar:ReactNode;counts?:Record<string,number>|null;followup:string;onNavigate?:()=>void};
 const incoming=[
- {id:'gmail', label:'ایمیل‌ها', icon:Mail},
- {id:'portal', label:'تیکت‌های پژوهشگر', icon:MessageSquare},
- {id:'phone', label:'تماس‌های ثبت‌شده', icon:Phone},
- {id:'website-forms', label:'فرم‌های سایت', icon:Globe},
+ {id:'phone',label:'تماس‌های ورودی',icon:Phone,count:'phone'},
+ {id:'portal',label:'تیکت‌های ورودی',icon:MessageSquare,count:'portal'},
+ {id:'website-forms',label:'ورودی‌های سایت',icon:Globe,count:'website'},
+ {id:'gmail',label:'ایمیل‌های دریافتی',icon:Mail,count:'gmail'},
 ];
 const outgoing=[
- {id:'gmail', label:'ایمیل‌های ارسال‌شده', icon:Mail},
- {id:'website', label:'پاسخ‌های کارتابل', icon:MessageSquare},
+ {id:'gmail',label:'ایمیل‌های ارسالی',icon:Mail,count:'sent_gmail'},
+ {id:'sms',label:'پیامک‌های ارسالی',icon:MessageSquareText,count:'sent_sms'},
+ {id:'website',label:'تیکت‌های ارسالی',icon:MessageSquare,count:'sent_website'},
+ {id:'phone',label:'تماس‌های خروجی',icon:Phone,count:'sent_phone'},
 ];
 
-export function ReceptionMailbox({folder,channel,owner,dateLabel,calendar}:Props){
- function folderUrl(target:Folder,source=''){
+export function ReceptionMailbox({folder,channel,owner,dateLabel,calendar,counts,followup,onNavigate}:Props){
+ const badge=(key:string)=><small className="reception-folder-count">{counts?Number(counts[key]||0).toLocaleString('fa-IR'):'—'}</small>;
+ function folderUrl(target:Folder,source='',filter=''){
   const query=new URLSearchParams();
   if(target==='sent')query.set('direction','outbound');
   if(target==='trash')query.set('archive','1');
   if(source)query.set('channel',source);
+  if(filter)query.set('followup',filter);
   return '/operations'+(query.size?'?'+query.toString():'');
  }
- const sourceLinks=(target:Folder,sources:typeof incoming)=>sources.map(({id,label,icon:Icon})=><Link key={id}
+ const sourceLinks=(target:Folder,sources:typeof incoming)=>sources.map(({id,label,icon:Icon,count})=><Link onClick={onNavigate} key={id}
    href={folderUrl(target,id)} aria-current={folder===target&&channel===id?'page':undefined}>
-   <Icon size={15}/><span>{label}</span>
+   <Icon size={15}/><span>{label}</span>{badge(count)}
  </Link>);
  return <aside className="reception-mailbox" dir="rtl">
   <details className="ops-reception-calendar">
@@ -34,17 +37,15 @@ export function ReceptionMailbox({folder,channel,owner,dateLabel,calendar}:Props
    {calendar}
   </details>
   <nav aria-label="صندوق پیام‌ها">
-   <Link href={folderUrl('inbox')} aria-current={folder==='inbox'&&!channel?'page':undefined}><Inbox size={18}/><strong>کل ورودی‌ها</strong><small>Inbox</small></Link>
+   <Link onClick={onNavigate} href={folderUrl('inbox')} aria-current={folder==='inbox'&&!channel&&!followup?'page':undefined}><Inbox size={18}/><strong>کل ورودی‌ها</strong>{badge('inbox')}</Link>
    <div className="reception-mailbox-sources">
     {sourceLinks('inbox',incoming)}
-    <details open={folder==='inbox'&&!!channel&&!incoming.some(source=>source.id===channel)}>
-     <summary>سایر منابع</summary>
-     {sourceLinks('inbox',communicationChannels.filter(({id})=>!['gmail','phone','website'].includes(id)).map(({id,name})=>({id,label:name,icon:MessageSquare})))}
-    </details>
+    <Link onClick={onNavigate} href={folderUrl('inbox','','unanswered')} aria-current={folder==='inbox'&&followup==='unanswered'?'page':undefined} className="reception-needs-reply"><Clock size={15}/><span>نیازمند پاسخ</span>{badge('unanswered')}</Link>
+    <Link onClick={onNavigate} href={folderUrl('inbox','other')} aria-current={folder==='inbox'&&channel==='other'?'page':undefined}><MessageSquareText size={15}/><span>سایر منابع</span>{badge('other')}</Link>
    </div>
-   <Link href={folderUrl('sent')} aria-current={folder==='sent'&&!channel?'page':undefined}><Send size={18}/><strong>ارسال‌شده‌ها</strong><small>Sent</small></Link>
+   <Link onClick={onNavigate} href={folderUrl('sent')} aria-current={folder==='sent'&&!channel?'page':undefined}><Send size={18}/><strong>کل ارسال‌ها</strong>{badge('sent')}</Link>
    <div className="reception-mailbox-sources">{sourceLinks('sent',outgoing)}</div>
-   {owner&&<Link href={folderUrl('trash')} aria-current={folder==='trash'?'page':undefined}><Trash2 size={18}/><strong>حذف‌شده‌ها</strong></Link>}
+   {owner&&<Link onClick={onNavigate} href={folderUrl('trash')} aria-current={folder==='trash'?'page':undefined}><Trash2 size={18}/><strong>حذف‌شده‌ها</strong>{badge('trash')}</Link>}
   </nav>
  </aside>;
 }

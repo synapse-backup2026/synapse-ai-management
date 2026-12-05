@@ -6,9 +6,9 @@ const labels:Record<string,string>={
  'ops-owner-accepted':'تأیید پذیرش','ops-owner-accept':'تأیید پذیرش'
 };
 const date=new Intl.DateTimeFormat('fa-IR',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Tehran'});
-export function OperationHistory({events}:{events:{id:string;action:string;created_at:string;body:string}[]}){
+export function OperationHistory({events,expanded=false}:{expanded?:boolean;events:{id:string;action:string;created_at:string;body:string}[]}){
  const visible=events.filter(event=>labels[event.action]).slice().reverse();
- return <details className="ops-workflow-history">
+ return <details className="ops-workflow-history" open={expanded||undefined}>
   <summary>تاریخچه اقدامات ({visible.length.toLocaleString('fa-IR')})</summary>
   {visible.length?<ol>{visible.map(event=>{
    const stamp=new Date(event.created_at);

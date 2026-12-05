@@ -5,6 +5,10 @@ import {usePathname,useRouter,useSearchParams} from 'next/navigation';
 import {ArrowRight,Globe} from 'lucide-react';
 import styles from './portal-navigation.module.css';
 
+const hasLegacyOperationsNav=(query:string)=>{
+ const params=new URLSearchParams(query);
+ return !!params.get('view')||params.get('direction')==='visit';
+};
 const staffPath=/^\/(?:dashboard|work|staff|manage|operations|finance|finance-print|laboratories|sample-intake|accounts|account|ai)(?:\/|$)/;
 export const portalBackEvent='synapse:portal-back';
 type PageNavigation={currentEntry?:{index:number};entries:()=>{index:number;url?:string}[];back:()=>unknown};
@@ -42,6 +46,7 @@ export default function PortalNavigation({portal}:{portal:'staff'|'researcher'})
   router.replace(home);
  }
 
+ if(portal==='staff'&&path==='/operations'&&!hasLegacyOperationsNav(search))return null;
  return <nav className={styles.portalNavigation} aria-label="پیمایش کارتابل">
   <button type="button" onClick={back}><ArrowRight size={17} aria-hidden="true"/>صفحهٔ قبل</button>
   <a href="/"><Globe size={17} aria-hidden="true"/>صفحهٔ اصلی سایت</a>
