@@ -23,7 +23,6 @@ import {orgRoleCatalog} from '../../lib/org-role-catalog';
 import CommunicationEngine from '../../components/workspace/communication-engine';
 import {hasDataAccess} from '../../lib/auth-policy';
 import {intakePositions} from '../../lib/unified-intake-taxonomy';
-import {requestGroupLabels,ticketDeskGroups} from '../../lib/scientific-center-policy';
 import {mayAssignWork} from '../../lib/work-assignment-policy';
 import {useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
@@ -148,7 +147,6 @@ export default function OperationsApp({initialData,initialFilters={}}:{initialDa
   {!tickets&&<div className={reception?'ops-reception-controls':undefined}>
    <div className={reception?'ops-reception-right':undefined}>
     <UnifiedIntakeFilters compact hideChips query={query} setQuery={v=>{setQuery(v);setOffset(0)}} group={unifiedGroup} setGroup={v=>{setUnifiedGroup(v);setOffset(0)}} category={unifiedCategory} setCategory={v=>{setUnifiedCategory(v);setOffset(0)}} topic={unifiedTopic} setTopic={v=>{setUnifiedTopic(v);setOffset(0)}} owner={unifiedRole} setOwner={changeRole} status={status} setStatus={v=>{setStatus(v);setOffset(0)}} members={data.members} counts={data.unifiedCounts} reset={reset}/>
-    {reception&&<section className="ops-quick-taxonomy" dir="rtl"><h3>دسترسی سریع ورودی‌ها</h3><div className="ops-quick-groups">{(Object.keys(ticketDeskGroups) as Array<keyof typeof ticketDeskGroups>).map(g=><div className={'ops-quick-group '+(g==='science'?'consultation':'services')} key={g}><button type="button" className="ops-group-title" aria-pressed={unifiedGroup===g} onClick={()=>{setUnifiedGroup(unifiedGroup===g?'':g);setUnifiedCategory('');setUnifiedTopic('');setOffset(0)}}>{requestGroupLabels[g]}</button><div className="ops-quick-cards">{ticketDeskGroups[g].map(c=><button type="button" key={c.id} aria-pressed={unifiedCategory===c.id} onClick={()=>{setUnifiedGroup(g);setUnifiedCategory(unifiedCategory===c.id?'':c.id);setUnifiedTopic('');setOffset(0)}}>{c.title}<small>{data.unifiedCounts?fa(c.categories.reduce((total,id)=>total+(data.unifiedCounts[id]||0),0)):'—'}</small></button>)}</div></div>)}</div></section>}
    </div>
    {reception&&<aside className="ops-reception-calendar">
     <TicketCalendar monthPicker selected={datePreset==='today'?tehranDay():datePreset==='custom'&&dateFrom===dateTo?dateFrom:''}
