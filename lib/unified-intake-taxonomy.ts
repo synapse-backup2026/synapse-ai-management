@@ -34,7 +34,7 @@ export type UnifiedIntakeCategory = {id:string;group:IntakeGroupId;title:string;
 const topics=(role:IntakeRoleId, labels:string[]):Topic[]=>labels.map(title=>({title,role}));
 export const unifiedIntakeCategories:UnifiedIntakeCategory[] = [
  {id:'service_orders',group:'services',title:'درخواست خدمات و سفارش‌ها',topics:topics('scientific_reception',['درخواست خدمات پژوهشی','ارسال پیش‌فاکتور','اصلاح پیش‌فاکتور','مغایرت پیش‌فاکتور','تحویل نمونه یا مواد پروژه'])},
- {id:'service_projects',group:'services',title:'پروژه‌های در حال اجرا',topics:topics('scientific_reception',['پیگیری پیشرفت پروژه','زمان‌بندی اجرای پروژه','تغییر آزمون سفارش','پروتکل و روش آزمایش','سایر موارد'])},
+ {id:'service_projects',group:'services',title:'پروژه‌های در حال اجرا',topics:topics('senior_research',['پیگیری پیشرفت پروژه','زمان‌بندی اجرای پروژه','تغییر آزمون سفارش','پروتکل و روش آزمایش','سایر موارد'])},
  {id:'service_results',group:'services',title:'نتایج و خدمات علمی',topics:topics('scientific_project',['زمان تحویل نتایج','نحوه ارسال نتایج','بازبینی نتایج ارسالی','رفع ابهام نتایج','مستندات تکمیلی','سایر موارد'])},
  {id:'service_finance',group:'services',title:'امور مالی و قراردادها',topics:[
   ...topics('accountant',['پرداخت‌ها و واریزی‌ها','اعلام مانده حساب','مغایرت پرداخت‌ها','سایر موارد']),
@@ -43,38 +43,38 @@ export const unifiedIntakeCategories:UnifiedIntakeCategory[] = [
  {id:'service_admin',group:'services',title:'امور داخلی و اداری',topics:topics('administrative',['امور کارکنان','انتقاد و پیشنهاد','درخواست جلسه حضوری','ارتباط با مدیریت','استخدام و همکاری','سایر موارد'])},
  {id:'service_it',group:'services',title:'پشتیبانی فنی و خدمات عمومی',topics:[
   ...topics('it_specialist',['ایراد فنی سایت','مشکلات فرم سامانه','مشکل حساب کاربری']),
-  ...topics('administrative',['اطلاع‌رسانی و تبلیغات','ساختمان و تأسیسات','سایر درخواست‌ها']),
+  ...topics('it_specialist',['اطلاع‌رسانی و تبلیغات','ساختمان و تأسیسات','سایر درخواست‌ها']),
  ]},
  {id:'consult_before',group:'consultation',title:'مشاوره پیش از سفارش',topics:[
   ...topics('scientific_project',['بررسی ایده پژوهشی','بررسی پروپوزال']),
-  ...topics('technical_project',['امکان‌سنجی پروژه','انتخاب مدل آزمایشگاهی']),
+  ...topics('senior_research',['امکان‌سنجی پروژه','انتخاب مدل آزمایشگاهی']),
   ...topics('scientific_project',['انتخاب روش و آزمون','طراحی گروه‌ها و نمونه‌ها']),
-  ...topics('technical_project',['بررسی پروتکل']),
+  ...topics('senior_research',['بررسی پروتکل']),
  ]},
  {id:'consult_change',group:'consultation',title:'مشاوره اصلاح سفارش',topics:[
   ...topics('scientific_project',['توضیح خدمات پیش‌فاکتور']),
-  ...topics('technical_project',['اصلاح روش آزمایش']),
+  ...topics('senior_research',['اصلاح روش آزمایش']),
   ...topics('scientific_project',['تغییر تعداد نمونه‌ها','افزودن یا حذف آزمون']),
   ...topics('senior_research',['تغییر محدوده پروژه']),
   ...topics('scientific_project',['مغایرت علمی فاکتور']),
  ]},
  {id:'consult_execution',group:'consultation',title:'مشاوره حین اجرا',topics:[
-  ...topics('technical_project',['مشاوره پذیرش نمونه','هماهنگی تخصصی آزمایشگاه','رفع اشکال پروتکل','تغییر روش اجرا','مشکلات کیفیت نمونه']),
+  ...topics('senior_research',['مشاوره پذیرش نمونه','هماهنگی تخصصی آزمایشگاه','رفع اشکال پروتکل','تغییر روش اجرا','مشکلات کیفیت نمونه']),
   ...topics('senior_research',['زمان‌بندی علمی پروژه']),
   ...topics('scientific_project',['بررسی داده‌های اولیه']),
  ]},
  {id:'consult_results',group:'consultation',title:'مشاوره نتایج و گزارش',topics:[
-  ...topics('scientific_reception',['پیگیری آماده‌شدن نتایج']),
-  ...topics('technical_project',['بررسی داده‌های خام']),
+  ...topics('scientific_project',['پیگیری آماده‌شدن نتایج']),
+  ...topics('senior_research',['بررسی داده‌های خام']),
   ...topics('scientific_project',['بررسی تصاویر آزمایشگاهی','بررسی نمودارها','تفسیر نتایج','اصلاح گزارش علمی']),
-  ...topics('technical_project',['بررسی مستندات و پروتکل']),
+  ...topics('senior_research',['بررسی مستندات و پروتکل']),
   ...topics('senior_research',['درخواست بازبینی نهایی']),
  ]},
 ];
 export function intakeCategory(id:string){return unifiedIntakeCategories.find(c=>c.id===id);}
 const otherTopicRoles:Readonly<Partial<Record<string,IntakeRoleId>>>={
- service_orders:'scientific_reception',consult_before:'technical_project',
- consult_change:'scientific_project',consult_execution:'technical_project',consult_results:'scientific_project',
+ service_orders:'scientific_reception',consult_before:'senior_research',
+ consult_change:'scientific_project',consult_execution:'senior_research',consult_results:'scientific_project',
 };
 export function intakeTopic(id:string,title:string):Topic|undefined{
  const existing=intakeCategory(id)?.topics.find(t=>t.title===title);

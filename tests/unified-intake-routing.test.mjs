@@ -71,17 +71,17 @@ test('responsibility views match the approved nine-role allocation',async()=>{
  const counts=Object.fromEntries(intakeResponsibleRoles.map(({id})=>[id,
   responsibilityCategories(id).reduce((n,category)=>n+responsibilityTopics(id,category).length,0)
  ]));
- assert.deepEqual(counts,{director:63,senior_research:44,technical_project:11,scientific_project:19,
-  scientific_reception:11,finance_manager:3,accountant:4,administrative:9,it_specialist:3});
+ assert.deepEqual(counts,{director:63,senior_research:44,technical_project:0,scientific_project:20,
+  scientific_reception:5,finance_manager:3,accountant:4,administrative:6,it_specialist:6});
 });
 
 test('consultations route new requests through approved operational positions',async()=>{
  const {verifiedUnifiedClassification}=await import('../lib/unified-intake-routing.ts');
  for(const [category,topic,position] of [
   ['consult_before','بررسی پروپوزال','scientific_manager'],
-  ['consult_before','امکان‌سنجی پروژه','research_manager'],
+  ['consult_before','امکان‌سنجی پروژه','executive_director'],
   ['consult_change','تغییر محدوده پروژه','executive_director'],
-  ['consult_results','پیگیری آماده‌شدن نتایج','customer_manager'],
+  ['consult_results','پیگیری آماده‌شدن نتایج','scientific_manager'],
  ]) assert.equal(verifiedUnifiedClassification(category,topic).position,position);
  assert.equal(verifiedUnifiedClassification('service_orders','درخواست خدمات پژوهشی').position,'customer_manager');
 });
@@ -91,4 +91,14 @@ test('email subject wins over unrelated keywords in the message body',async()=>{
  assert.equal(inferIntakeResponsibility('Re: ارسال نتايج','تسویه حساب و فیش واریزی').position,'scientific_manager');
  assert.equal(inferIntakeResponsibility('پیگیری','لطفاً اعلام مانده حساب را بررسی کنید').role,'accountant');
  assert.equal(inferIntakeResponsibility('زمان دریافت نتایج','').topic,'زمان تحویل نتایج');
+});
+
+test('quotation requests route to order support while official invoices and settlements remain financial',async()=>{
+ const {inferIntakeResponsibility,resolveStoredIntake}=await import('../lib/unified-intake-routing.ts');
+ assert.equal(inferIntakeResponsibility('پیگیری ارسال پیش فاکتور','پرداخت شد').category,'service_orders');
+ assert.equal(inferIntakeResponsibility('مغایرت پیش‌فاکتور','').topic,'مغایرت پیش‌فاکتور');
+ assert.equal(inferIntakeResponsibility('درخواست فاکتور رسمی','').category,'service_finance');
+ assert.equal(resolveStoredIntake('service_finance','فاکتور رسمی','پیش‌فاکتور','').category,'service_orders');
+ assert.equal(resolveStoredIntake('service_finance','فاکتور رسمی','پیش‌فاکتور','',true).category,'service_finance');
+ assert.equal(resolveStoredIntake('service_finance','','موضوع نامشخص',''),null);
 });

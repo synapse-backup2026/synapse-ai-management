@@ -19,8 +19,14 @@ const catalog=unifiedIntakeCategories.flatMap(c=>c.topics.filter(t=>!t.title.sta
 const aliases=[
  ['service_results','زمان تحویل نتایج',/(?:زمان|تاریخ|موعد) (?:دریافت |آماده شدن |تحویل )?(?:نتیجه|نتایج)/],
  ['service_results','نحوه ارسال نتایج',/(?:ارسال|دریافت|تحویل|جواب) (?:نتیجه|نتایج|آزمایش)/],
- ['service_orders','اصلاح پیش‌فاکتور',/(?:اصلاح|تصحیح|ویرایش) (?:پیش ?)?فاکتور/],
- ['service_orders','ارسال پیش‌فاکتور',/(?:ارسال|دریافت|درخواست|صدور) پیش ?فاکتور/],
+ ['service_orders','مغایرت پیش‌فاکتور',/(?:مغایرت|اشتباه) (?:در )?پیش ?فاکتور/],
+ ['service_orders','اصلاح پیش‌فاکتور',/(?:اصلاح|تصحیح|ویرایش) (?:در )?پیش ?فاکتور/],
+ ['service_orders','ارسال پیش‌فاکتور',/پیش ?فاکتور|pro ?forma/],
+ ['service_finance','فاکتور رسمی',/فاکتور رسمی|صورتحساب رسمی/],
+ ['service_finance','مشاوره مالی',/مشاوره مالی|امور مالی و قراردادها|تمدید قرارداد|اصلاح قرارداد/],
+ ['service_finance','اعلام مانده حساب',/مانده (?:حساب|بدهی|پرداخت)/],
+ ['service_finance','مغایرت پرداخت‌ها',/مغایرت (?:در )?(?:پرداخت|واریز)/],
+ ['service_finance','تأیید پرداخت‌ها',/ت[اأ]یید (?:پرداخت|واریز)/],
  ['service_finance','پرداخت‌ها و واریزی‌ها',/رسید (?:پرداخت|واریز)|واریز وجه|فیش واریزی|تسویه حساب/],
  ['service_it','ایراد فنی سایت',/(?:مشکل|خطا|ایراد) (?:ورود|دسترسی|سامانه|سایت)/],
  ['service_orders','تحویل نمونه یا مواد پروژه',/(?:تحویل|ارسال|پذیرش) نمونه/],
@@ -38,6 +44,26 @@ export function inferIntakeResponsibility(title:string,body:string){
  const currentBody=body.split(/\n(?:\s*>|On .+ wrote:|[- ]*Original Message|From:)/i)[0];
  return matchIntake(title)||matchIntake(currentBody);
 }
+const legacyTopics:Record<string,[string,string]>={
+ 'درخواست اصلاح فاکتور':['service_orders','اصلاح پیش‌فاکتور'],
+ 'پیش‌نویس فاکتور — ارسال‌نشده':['service_orders','ارسال پیش‌فاکتور'],
+ 'فاکتورهای ارسال‌شده':['service_orders','ارسال پیش‌فاکتور'],
+ 'اعلام واریز یا فیش — منتظر تأیید بانک':['service_finance','تأیید پرداخت‌ها'],
+ 'لغو سفارش و استرداد وجه':['service_finance','سایر موارد'],
+ 'تنخواه و هزینه‌های جاری':['service_finance','سایر موارد'],
+ 'هزینه‌های خدمات و خرید شرکت':['service_finance','سایر موارد'],
+};
+export function resolveStoredIntake(category:string,topic:string,title:string,subtype:string,explicit=false){
+ const stored=intakeDefaultResponsibility(category,topic);
+ if(explicit&&stored)return verifiedUnifiedClassification(category,topic);
+ const fromTitle=matchIntake(title);
+ if(fromTitle?.category==='service_orders'&&fromTitle.topic.includes('پیش‌فاکتور')&&category==='service_finance')return fromTitle;
+ const legacy=legacyTopics[subtype];
+ if(category==='service_finance'&&legacy?.[0]==='service_orders')return fromTitle||verifiedUnifiedClassification(...legacy);
+ if(stored)return verifiedUnifiedClassification(category,topic);
+ return fromTitle||(legacy?verifiedUnifiedClassification(...legacy):null);
+}
+
 export function normalizeIranPhone(raw:string){
  const n=String(raw||'').replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)-(c>='۰'?1776:1632))).replace(/[\s()\-]/g,'');
  const local=n.startsWith('+98')?'0'+n.slice(3):n.startsWith('0098')?'0'+n.slice(4):n;
@@ -57,7 +83,7 @@ export function unifiedRequiredAccess(category:string){
  category==='service_admin'?'administration_ops':
  category==='service_it'?'security_ops':
  category==='service_results'?'results_ops':
- category.startsWith('consult_')?'projects':'operations';
+ (category==='service_projects'||category.startsWith('consult_'))?'projects':'operations';
 }
 
 /** Non-throwing catalog-only resolution for previews and triage.

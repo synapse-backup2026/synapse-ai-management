@@ -8,6 +8,7 @@ import {filterCategorySQL,filterTopicSQL} from './operations-filter-classificati
 import {canScience,canReadScience,canOpenScientificCenter} from './science-policy';
 import {intakeResponsibleRoles,responsibilityLabel} from './unified-intake-taxonomy';
 import {attachScientificCases,ticketDeskForCategory,ticketDeskGroups,type TicketDesk,type ScientificRow,type ScienceSource} from './scientific-center-policy';
+import {resolveStoredIntake} from './unified-intake-routing';
 import {isGmailReception,ticketSQL} from './intake-policy';
 
 type Staff = Awaited<ReturnType<typeof workspaceUser>>;
@@ -16,7 +17,7 @@ type ConsultationRecord = {
  status:string; priority:string; due:string; created_at:string; updated_at:string;
  category:string; science_category:string; science_topic:string|null; is_ticket:number;
  channel:string; source_type:string; source_key:string;
- source_labels:string; source_body:string; direction:string; source_at:string; phone:string; email:string; is_message?:number;
+ subtype:string; source_labels:string; source_body:string; direction:string; source_at:string; phone:string; email:string; is_message?:number;
 };
 type StudyRecord = {
  id:string; number:string; payload:string; source_operation_id:string;
@@ -27,25 +28,27 @@ async function readDeskOperations(user:Staff,desk:TicketDesk,includeScientificWo
  if(!canUseOps(user))return [];
  const [ready,organization]=await Promise.all([dispatchReady(),organizationReady()]);
  const scope=operationsScope(user,ready);
- const categories=ticketDeskGroups[desk].flatMap(group=>group.categories);
- const categoryMatch=filterCategorySQL+' IN ('+categories.map(()=>'?').join(',')+')';
- const uncategorized=desk==='ticket-support'?' OR '+filterCategorySQL+' IS NULL':'';
- const ticketMatch="("+ticketSQL+" AND COALESCE(json_extract(source_labels,'$.website_form'),'')!='research_order' AND ("+categoryMatch+uncategorized+"))";
  const structuredOrder="json_extract(source_labels,'$.website_form')='research_order' AND json_extract(source_labels,'$.scientific_order') IS NOT NULL";
- const explicitConsultation=ready?"json_extract(routing,'$.unifiedIntake.group')='consultation'":"1=0";
- const where=includeScientificWork
-  ? '('+categoryMatch+' OR ('+structuredOrder+') OR ('+explicitConsultation+'))'
-  : ticketMatch;
+ const intake="("+ticketSQL+" OR direction='inbound' AND channel='phone' OR json_extract(source_labels,'$.intake_category') IS NOT NULL)";
+ const scienceCategories=ticketDeskGroups.science.flatMap(group=>group.categories);
+ const scientificWork=includeScientificWork
+  ? ' OR '+filterCategorySQL+' IN ('+scienceCategories.map(()=>'?').join(',')+') OR ('+structuredOrder+')'
+  : '';
  const records=(await db().prepare(
   'SELECT id,title,client_name,reference,assignee,status,priority,due,created_at,updated_at,created_by,'+
   'archived_at,category,subtype,channel,source_type,source_key,manager_only,is_ticket,source_labels,direction,source_at,phone,email,'+ticketSQL+' AS is_message'+
   (ready?',routing':'')+(organization?',access_scope':'')+','+filterCategorySQL+' AS science_category,'+filterTopicSQL+' AS science_topic'+
-  ' FROM ops_items WHERE ('+scope.sql+') AND '+where
- ).bind(...scope.args,...categories).all<ConsultationRecord>()).results;
- return records.filter(row=>canSeeOps(user,row)&&mayReadRequestSource(user,row)).map(row=>{
+  ' FROM ops_items WHERE ('+scope.sql+') AND ('+intake+scientificWork+')'
+ ).bind(...scope.args,...(includeScientificWork?scienceCategories:[])).all<ConsultationRecord>()).results;
+ return records.filter(row=>canSeeOps(user,row)&&mayReadRequestSource(user,row)).flatMap(row=>{
   const routing=requestRouting(row);
-  let labels:{website_form?:string;researcher_account_id?:string;ticket_researcher_form?:string|number;ticket_source?:string}={};
+  let labels:{website_form?:string;researcher_account_id?:string;ticket_researcher_form?:string|number;ticket_source?:string;scientific_order?:string}={};
   try {labels=JSON.parse(row.source_labels||'{}')||{}}catch{}
+  const explicit=!!labels.ticket_source||row.source_key?.startsWith('intake:');
+  const resolved=resolveStoredIntake(row.science_category||'',row.science_topic||'',row.title,row.subtype,explicit);
+  const scientificOrder=labels.website_form==='research_order';
+  const displayDesk=scientificOrder&&labels.scientific_order?'science':ticketDeskForCategory(resolved?.category||'');
+  if(displayDesk!==desk||scientificOrder&&!includeScientificWork)return [];
   const gmail=isGmailReception(row);
   const sources:ScienceSource[]=[!gmail&&labels.website_form!=='research_order'&&Number(row.is_message)===1?'ticket':'request'];
   const researcherTicket=!gmail&&row.direction==='inbound'&&row.channel==='website'&&Number(row.is_ticket)===1
@@ -54,14 +57,14 @@ async function readDeskOperations(user:Staff,desk:TicketDesk,includeScientificWo
   if(['A05','A06'].includes(routing?.family))sources.push('sample');
   if(routing?.jobId)sources.push('lab');
   if(row.category==='results')sources.push('results');
-  return {
+  return [{
    id:row.id,title:row.title,client:row.client_name,reference:row.reference,
-   phone:row.phone,email:row.email,category:row.science_category||'',topic:row.science_topic||'',assignee:row.assignee,
+   phone:row.phone,email:row.email,category:resolved?.category||'',topic:resolved?.topic||row.science_topic||'',assignee:row.assignee,
    role:responsibilityLabel(routing?.ownerRole||'')||intakeResponsibleRoles.find(role=>role.id===routing?.unifiedIntake?.role)?.label||'',
    status:row.status,priority:row.priority,due:row.due,created:row.created_at,received:row.source_at||row.created_at,
-   updated:row.updated_at,sources,awaitingAssignment:!row.assignee?.trim()||Boolean(routing?.acceptanceNeedsAssignment),
+   updated:row.updated_at,sources,awaitingAssignment:!resolved||!row.assignee?.trim()||Boolean(routing?.acceptanceNeedsAssignment),
    ticketUrl:'/operations?'+new URLSearchParams({id:row.id,...(researcherTicket?{view:'tickets'}:gmail?{channel:'gmail',direction:row.direction}:{direction:row.direction})}),
-  };
+  }];
  });
 }
 
@@ -100,6 +103,5 @@ export async function readScientificCenter(user:Staff,desk:TicketDesk='science')
   scientificAccess?readStudyCases(user):Promise.resolve([]),
  ]);
  // Scientific requests and cases retain their existing workspace links.
- const rows=operations.filter(row=>scientificAccess||ticketDeskForCategory(row.category)===desk);
- return attachScientificCases(rows,cases);
+ return attachScientificCases(operations,cases);
 }

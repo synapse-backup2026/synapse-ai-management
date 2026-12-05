@@ -2,7 +2,7 @@ import Link from 'next/link';
 import {ChevronDown,ClipboardCheck,FileSearch,FlaskConical,MessagesSquare,Plus} from 'lucide-react';
 import {opsStatuses} from '../../lib/ops-policy';
 import {tehranDay,validDay} from '../../lib/operations-date-filter';
-import {matchesTicketOverview,scienceCounters,scienceGroups,scienceSources,ticketDesks,ticketDeskGroups,type TicketDesk,type ScientificRow} from '../../lib/scientific-center-policy';
+import {matchesTicketOverview,scienceCounters,scienceSources,ticketDesks,ticketDeskGroups,type TicketDesk,type ScientificRow} from '../../lib/scientific-center-policy';
 import {responsibilityLabel} from '../../lib/unified-intake-taxonomy';
 import {TicketDeskOverview} from '../operations/ticket-dashboard';
 import styles from './scientific-center.module.css';
@@ -58,7 +58,7 @@ export function ScientificCenter({rows,query,email,mayOpenCases,mayCreate,mayOpe
    allDays={filterLink({day:''})} dateURL={filterLink({day:'DATE'}).replace(/DATE(?=&|$)/,'')}/>}
   <section aria-labelledby="scientific-groups">
    <h2 id="scientific-groups">دسته‌های تیکت</h2>
-   <div className={styles.groups}>{groups.map((item,index)=>{
+   <div className={styles.groups} data-count={groups.length}>{groups.map((item,index)=>{
     const Icon=icons[index];
     const counts=rows?scienceCounters(rows.filter(row=>item.categories.includes(row.category)),today):null;
     const active=group===item;
@@ -111,7 +111,7 @@ export function ScientificCenter({rows,query,email,mayOpenCases,mayCreate,mayOpe
     <div><strong>{row.title}</strong><p>{[row.client,row.reference,row.topic].filter(Boolean).join(' · ')}</p></div>
     <div><span className={styles.badge}>{row.status==='review'?'در انتظار بررسی':statuses[row.status as keyof typeof statuses]||'ثبت‌شده'}</span><p>{row.role|| (row.assignee===email?'مسئولیت با شماست':'')}{row.due?' · مهلت '+labelDate(row.due):''}</p></div>
     <div><span>به‌روزرسانی</span><p>{labelDate(row.updated)}</p></div>
-    <div className={styles.rowActions}>{row.caseUrl&&<Link href={row.caseUrl}>بررسی پرونده</Link>}{mayCreate&&!row.caseUrl&&row.ticketUrl&&scienceGroups.some(item=>item.id===row.category)&&<Link href={route+'?'+new URLSearchParams({mode:'cases',new:'1',operation:row.id})}>پیوند بررسی علمی</Link>}{row.ticketUrl&&<Link href={row.ticketUrl}>{row.sources.includes('ticket')?'باز کردن تیکت و پاسخ':'باز کردن درخواست'}</Link>}</div>
+    <div className={styles.rowActions}>{row.caseUrl&&<Link href={row.caseUrl}>بررسی پرونده</Link>}{row.ticketUrl&&<Link href={row.ticketUrl}>{row.sources.includes('ticket')?'باز کردن تیکت و پاسخ':'باز کردن درخواست'}</Link>}</div>
    </li>)}</ul>
    {pages>1&&<nav className={styles.topics} aria-label="صفحات میز کار">{page>1&&<Link href={filterLink({page:String(page-1)})}>صفحه قبل</Link>}<span>{number.format(page)} از {number.format(pages)}</span>{page<pages&&<Link href={filterLink({page:String(page+1)})}>صفحه بعد</Link>}</nav>}
   </section>

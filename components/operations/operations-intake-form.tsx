@@ -1,7 +1,8 @@
 'use client';
 import {useState,type FormEvent} from 'react';
 import {communicationChannels,visitPurposes} from '../../lib/communication-policy';
-import {unifiedIntakeCategories,intakeDefaultResponsibility,intakeGroupLabel,type IntakeGroupId} from '../../lib/unified-intake-taxonomy';
+import {intakeDefaultResponsibility} from '../../lib/unified-intake-taxonomy';
+import {requestGroupLabels,ticketDeskForCategory,ticketDeskGroups,type TicketDesk} from '../../lib/scientific-center-policy';
 import {normalizeIranPhone,validOptionalEmail,validPersianContactName} from '../../lib/unified-intake-routing';
 import {memberPositionLabel} from '../../lib/ticket-staff-desk';
 import {orgRoleCatalog} from '../../lib/org-role-catalog';
@@ -14,11 +15,11 @@ export default function OperationsIntakeForm({form,setForm,user,allowed,eligible
  const [submitting,setSubmitting]=useState(false);
  const [requestKey,setRequestKey]=useState(()=>crypto.randomUUID());
  const [validation,setValidation]=useState('');
- const chosen=unifiedIntakeCategories.find(c=>c.id===form.siteCategory);
- const group:IntakeGroupId=form.unifiedGroup||chosen?.group||'services';
- const cats=unifiedIntakeCategories.filter(c=>c.group===group);
- const cat=cats.find(c=>c.id===form.siteCategory)||cats[0];
- const suggested=intakeDefaultResponsibility(cat.id,form.siteTopic);
+ const group=ticketDeskForCategory(form.siteCategory);
+ const cats=ticketDeskGroups[group];
+ const cat=cats.find(c=>c.categories.includes(form.siteCategory))||cats[0];
+ const topic=cat.topics.find(entry=>entry.title===form.siteTopic);
+ const suggested=topic?intakeDefaultResponsibility(topic.categoryId,topic.title):null;
  const mode=modeTransport(!canCall&&['phone-in','phone-out'].includes(form.communicationMode)?'email-in':form.communicationMode||'phone-in');
  const change=(part:any)=>setForm({...form,...part});
  const changeClassification=(part:any)=>change({...part,assignee:'',assignmentReason:''});
@@ -34,7 +35,7 @@ export default function OperationsIntakeForm({form,setForm,user,allowed,eligible
   const title=form.siteTopic+' — '+(form.clientName||form.phone||'درخواست جدید');
   const channel=mode.id==='messaging'?form.channel:mode.channel;
   setSubmitting(true);
-  try{const ok=await onSubmit({...form,action:'create',sourceKey:'intake:'+requestKey,unifiedCategory:cat.id,unifiedTopic:form.siteTopic,subtype:mode.direction==='visit'?form.visitPurpose:form.siteTopic,title,sourceBody:body,direction:mode.direction,channel,sourceType:channel==='phone'?'incoming':'manual',isTicket:false});if(ok){setRequestKey(crypto.randomUUID());change({clientName:'',phone:'',email:'',reference:'',organization:'',representative:'',customerRequest:'',staffResponse:'',assignee:'',due:''})}}
+  try{const ok=await onSubmit({...form,action:'create',sourceKey:'intake:'+requestKey,unifiedCategory:suggested.category,unifiedTopic:form.siteTopic,subtype:mode.direction==='visit'?form.visitPurpose:form.siteTopic,title,sourceBody:body,direction:mode.direction,channel,sourceType:channel==='phone'?'incoming':'manual',isTicket:false});if(ok){setRequestKey(crypto.randomUUID());change({clientName:'',phone:'',email:'',reference:'',organization:'',representative:'',customerRequest:'',staffResponse:'',assignee:'',due:''})}}
   finally{setSubmitting(false)}
  };
  return <form className="ops-intake-form" onSubmit={save}>
@@ -43,10 +44,10 @@ export default function OperationsIntakeForm({form,setForm,user,allowed,eligible
    <label>نوع ارتباط<select value={mode.id} onChange={e=>{const m=modeTransport(e.target.value);change({communicationMode:m.id,direction:m.direction,channel:m.channel})}}>{communicationModes.filter(m=>canCall||m.channel!=='phone').map(m=><option key={m.id} value={m.id}>{m.title}</option>)}</select></label>
    {mode.id==='messaging'&&<label>پیام‌رسان<select value={form.channel||'whatsapp'} onChange={e=>change({channel:e.target.value})}>{messengerChannels.map(id=><option value={id} key={id}>{communicationChannels.find(c=>c.id===id)?.name||id}</option>)}</select></label>}
    {mode.id==='visit'&&<label>علت مراجعه<select value={form.visitPurpose} onChange={e=>change({visitPurpose:e.target.value})}>{visitPurposes.map(v=><option key={v}>{v}</option>)}</select></label>}
-   <label>گروه درخواست<select value={group} onChange={e=>{const next=e.target.value as IntakeGroupId;changeClassification({unifiedGroup:next,siteCategory:unifiedIntakeCategories.find(c=>c.group===next)?.id||'',siteTopic:''})}}><option value="services">{intakeGroupLabel('services')}</option><option value="consultation">{intakeGroupLabel('consultation')}</option></select></label>
-   <label>دسته اصلی<select required value={cat?.id||''} onChange={e=>changeClassification({siteCategory:e.target.value,siteTopic:''})}>{cats.map(c=><option value={c.id} key={c.id}>{c.title}</option>)}</select></label>
-   <label>موضوع درخواست<select required value={form.siteTopic||''} onChange={e=>changeClassification({siteTopic:e.target.value})}><option value="">انتخاب موضوع درخواست</option>{cat?.topics.map(topic=><option value={topic.title} key={topic.title}>{topic.title}</option>)}</select></label>
-   <p className="ops-responsibility" role="status"><b>مسئولیت سازمانی: </b>{suggested?.label||([...new Set(cat.topics.map(t=>t.role))].length===1?intakeDefaultResponsibility(cat.id,cat.topics[0].title)?.label:"وابسته به موضوع")}<small> · در ارجاع خودکار، درخواست به کارتابل مسئول فعال این سمت می‌رود.</small></p>
+   <label>گروه درخواست<select value={group} onChange={e=>{const next=e.target.value as TicketDesk;changeClassification({siteCategory:ticketDeskGroups[next][0].id,siteTopic:''})}}>{Object.entries(requestGroupLabels).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
+   <label>دسته اصلی<select required value={cat.id} onChange={e=>changeClassification({siteCategory:e.target.value,siteTopic:''})}>{cats.map(c=><option value={c.id} key={c.id}>{c.title}</option>)}</select></label>
+   <label>موضوع درخواست<select required value={form.siteTopic||''} onChange={e=>changeClassification({siteTopic:e.target.value})}><option value="">انتخاب موضوع درخواست</option>{cat.topics.map(topic=><option value={topic.title} key={topic.title}>{topic.title}</option>)}</select></label>
+   <p className="ops-responsibility" role="status"><b>مسئولیت سازمانی: </b>{suggested?.label||"وابسته به موضوع"}<small> · در ارجاع خودکار، درخواست به کارتابل مسئول فعال این سمت می‌رود.</small></p>
    <label className="ops-intake-reference">شماره فاکتور / سفارش<input maxLength={160} value={form.reference} onChange={e=>change({reference:e.target.value})}/></label>
    <label>مسئول پیگیری<select disabled={!suggested} value={form.assignee||''} onChange={e=>change({assignee:e.target.value})}><option value="">ارجاع خودکار براساس موضوع</option>{suggested&&eligible({...form,subtype:form.siteTopic,category:'customers',routing:{ownerRole:'unified_pending_'+(suggested?.role||'unknown'),unifiedIntake:suggested},channel:mode.id==='messaging'?form.channel:mode.channel,sourceType:mode.channel==='phone'?'incoming':'manual'}).map(m=><option key={m.email} value={m.email}>{memberPositionLabel(m,orgRoleCatalog,organizationalCode)}</option>)}</select></label>
    {form.assignee&&<label>دلیل انتخاب مسئول پیگیری<input required minLength={4} maxLength={500} value={form.assignmentReason||''} onChange={e=>change({assignmentReason:e.target.value})} placeholder="علت ارجاع به این کارمند مجاز"/></label>}

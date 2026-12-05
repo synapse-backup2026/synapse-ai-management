@@ -1,4 +1,4 @@
-import {unifiedIntakeCategories} from './unified-intake-taxonomy.ts';
+import {intakeDefaultResponsibility,unifiedIntakeCategories} from './unified-intake-taxonomy.ts';
 
 export const scienceGroups = unifiedIntakeCategories.filter(category => category.group === 'consultation');
 export const ticketDesks = {
@@ -7,10 +7,19 @@ export const ticketDesks = {
  'ticket-finance':{title:'مدیریت تیکت‌های مالی',path:'/work/ticket-finance'},
 } as const;
 export type TicketDesk = keyof typeof ticketDesks;
+export const requestGroupLabels:Record<TicketDesk,string>={
+ science:'امور علمی',
+ 'ticket-support':'امور پشتیبانی',
+ 'ticket-finance':'امور مالی',
+};
 
 function ticketGroup(title:string, ...categories:string[]) {
  const entries=categories.map(id=>unifiedIntakeCategories.find(category=>category.id===id)!);
- const topics=entries.flatMap(entry=>entry.topics);
+ const topics=entries.flatMap(entry=>entry.topics.map(topic=>({...topic,categoryId:entry.id})));
+ if(!topics.some(topic=>/^سایر /.test(topic.title))){
+  const fallback=intakeDefaultResponsibility(categories[0],'سایر موارد');
+  if(fallback)topics.push({title:fallback.topic,role:fallback.role,categoryId:fallback.category});
+ }
  return {id:categories[0],title,categories,topics:[...new Map(topics.map(topic=>[topic.title,topic])).values()],
   roles:[...new Set(topics.map(topic=>topic.role))]};
 }

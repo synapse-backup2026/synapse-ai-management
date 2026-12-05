@@ -3,7 +3,7 @@ import {hasDataAccess} from './auth-policy';
 import {responsibilityLabel} from './unified-intake-taxonomy';
 import {isWebsiteFormId} from './ticket-sources-mapping';
 import {validateManualAssignee,manualTaskTransfer,validRecordedManualAssignment} from './operations-manual-assignment';
-import {verifiedUnifiedClassification,inferIntakeResponsibility,isUnifiedPendingPosition,unifiedRequiredAccess} from './unified-intake-routing';
+import {verifiedUnifiedClassification,inferIntakeResponsibility,resolveStoredIntake,isUnifiedPendingPosition,unifiedRequiredAccess} from './unified-intake-routing';
 import {workflowGraph,workflowFamily,workflowConflicts,workflowReady} from './workflow-records';
 import {dispatchSchemaReady as dispatchReady} from './dispatch-schema';
 import {sampleContext} from './sample-custody';
@@ -23,6 +23,7 @@ import {operationPayments} from './finance-data';
 import {scienceContext} from './science-data';
 import {ticketCommunicationVisible,ticketNoteVisible,classifyCommunication,mayReadRequest,requestRouting,requestFamilies,requestStates,partyKinds,requestLegacyCategory,mayReadRequestSource,redactRequest,mayReplyToCommunication} from './dispatch-policy';
 import {workflowMust as must,WorkflowError} from './workflow-policy';
+import {ticketDeskForCategory,ticketDesks} from './scientific-center-policy';
 import {communicationChannels} from './communication-policy';
 const now=()=>new Date().toISOString(),uid=()=>crypto.randomUUID(),short=(v:any,n=240)=>String(v??'').trim().slice(0,n),today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Dubai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const legacyState=(v:string)=>['closed','done'].includes(v)?'closed':v==='doing'?'doing':v.startsWith('waiting_')?'waiting':['ready','triage','exception','awaiting_assignment','incomplete'].includes(v)?'review':'open';
@@ -45,7 +46,7 @@ async function position(role:string,classification?:{category:string}):Promise<{
 }
 const suggestedTopics:Record<string,[string,string]>={
  A01:['service_orders','درخواست خدمات پژوهشی'], A02:['consult_before','سایر موارد'],
- A03:['service_finance','فاکتور رسمی'], A04:['service_finance','پرداخت‌ها و واریزی‌ها'],
+ A03:['service_orders','ارسال پیش‌فاکتور'], A04:['service_finance','پرداخت‌ها و واریزی‌ها'],
  A05:['service_orders','تحویل نمونه یا مواد پروژه'], A06:['consult_execution','مشاوره پذیرش نمونه'],
  A07:['service_projects','پیگیری پیشرفت پروژه'], A09:['service_results','نحوه ارسال نتایج'],
  A10:['consult_results','تفسیر نتایج'], A11:['consult_change','سایر موارد'],
@@ -54,7 +55,7 @@ const suggestedTopics:Record<string,[string,string]>={
 };
 function classifyIntake(title:string,body:string,family:string,sensitive:boolean){
  const classified=inferIntakeResponsibility(title,body);
- if(classified&&(!sensitive||['service_finance','service_admin','service_it'].includes(classified.category)||family==='A04'&&classified.category==='service_results'))return classified;
+ if(classified&&(!sensitive||['service_finance','service_admin','service_it'].includes(classified.category)||family==='A04'&&classified.category==='service_results'||classified.category==='service_orders'&&classified.topic.includes('پیش‌فاکتور')))return classified;
  const fallback=suggestedTopics[family]||(sensitive?['service_admin','سایر موارد']:['service_orders','سایر موارد']);
  return verifiedUnifiedClassification(fallback[0],fallback[1]);
 }
@@ -67,7 +68,7 @@ async function eligibleIntakePosition(target:Awaited<ReturnType<typeof position>
 async function event(request:string,u:any,action:string,body:any,conditional=false){return conditional?db().prepare('INSERT INTO staff_events(id,record_id,actor,action,body,created_at) SELECT ?,?,?,?,?,? WHERE changes()=1').bind(uid(),request,u.email,action,JSON.stringify(body),now()):eventStmt(request,u.email,action,JSON.stringify(body))}
 async function tasks(request:string){return (await db().prepare("SELECT r.*,w.details FROM staff_records r JOIN staff_work_details w ON w.record_id=r.id WHERE json_extract(w.details,'$.dispatchRequest')=?").bind(request).all()).results as any[]}
 export async function taskStatements(id:string,m:any,u:any,title:string,body:string,due:string,priority:string){const q:any[]=[];for(const role of m.roles){const baseTarget=await position(role,m.unifiedIntake),target=await eligibleIntakePosition(baseTarget,m.unifiedIntake),tid='dispatch:'+id+':'+role,eid='dispatch-assigned:'+tid+':'+target.member+':'+(m.trigger||'initial');const permitted=!m.sensitive||(m.dataRoles||[m.ownerRole]).includes(role),taskTitle=permitted?title:'اقدام مرتبط با درخواست '+id.slice(-8);const content=!permitted?'درخواست مرتبط نیازمند اقدام این سمت است؛ جزئیات محرمانه فقط در بخش مجاز.':body;
- q.push(db().prepare("UPDATE staff_work_details SET details=json_set(details,'$.progress',0,'$.completedAt','') WHERE record_id=? AND EXISTS(SELECT 1 FROM staff_records WHERE id=? AND status='done')").bind(tid,tid),db().prepare("UPDATE staff_records SET status='todo',result='',revision=revision+1,updated_at=? WHERE id=? AND status='done'").bind(now(),tid),db().prepare("INSERT OR IGNORE INTO staff_records(id,kind,title,body,assignee,reviewer,due,priority,status,ref,source_url,created_by,updated_at) VALUES(?,'task',?,?,?,?,?,?,'todo',?,?,?,?)").bind(tid,taskTitle.slice(0,180),content.slice(0,12000),target.member,OWNER,due,priority,id,(m.unifiedIntake?.group==='consultation'?'https://visionofresearch.co/work/science?operation=':'https://visionofresearch.co/operations?view=dispatch&id=')+encodeURIComponent(id),u.email,now()),db().prepare('INSERT OR IGNORE INTO staff_work_details(record_id,details) VALUES(?,?)').bind(tid,JSON.stringify({dispatchRequest:id,assigneePosition:role,assignmentRevision:target.revision,unifiedIntake:m.unifiedIntake||null,collaborators:[],progress:0,approvalRequired:false,scheduledDate:due,missingAssignment:target.missing,dispatchFamily:m.dispatchFamily||m.family})),db().prepare("INSERT OR IGNORE INTO staff_events(id,record_id,actor,action,body,created_at) VALUES(?,?,?,'dispatch-assigned',?,?)").bind(eid,tid,u.email,JSON.stringify({request:id,role,missingAssignment:target.missing,synthetic:!!m.synthetic}),now()),...(target.member?[await notification(eid,tid,target.member,'درخواست جدید: '+taskTitle,eid,now())]:[]));
+ q.push(db().prepare("UPDATE staff_work_details SET details=json_set(details,'$.progress',0,'$.completedAt','') WHERE record_id=? AND EXISTS(SELECT 1 FROM staff_records WHERE id=? AND status='done')").bind(tid,tid),db().prepare("UPDATE staff_records SET status='todo',result='',revision=revision+1,updated_at=? WHERE id=? AND status='done'").bind(now(),tid),db().prepare("INSERT OR IGNORE INTO staff_records(id,kind,title,body,assignee,reviewer,due,priority,status,ref,source_url,created_by,updated_at) VALUES(?,'task',?,?,?,?,?,?,'todo',?,?,?,?)").bind(tid,taskTitle.slice(0,180),content.slice(0,12000),target.member,OWNER,due,priority,id,(m.unifiedIntake?'https://visionofresearch.co'+ticketDesks[ticketDeskForCategory(m.unifiedIntake.category)].path+'?operation=':'https://visionofresearch.co/operations?view=dispatch&id=')+encodeURIComponent(id),u.email,now()),db().prepare('INSERT OR IGNORE INTO staff_work_details(record_id,details) VALUES(?,?)').bind(tid,JSON.stringify({dispatchRequest:id,assigneePosition:role,assignmentRevision:target.revision,unifiedIntake:m.unifiedIntake||null,collaborators:[],progress:0,approvalRequired:false,scheduledDate:due,missingAssignment:target.missing,dispatchFamily:m.dispatchFamily||m.family})),db().prepare("INSERT OR IGNORE INTO staff_events(id,record_id,actor,action,body,created_at) VALUES(?,?,?,'dispatch-assigned',?,?)").bind(eid,tid,u.email,JSON.stringify({request:id,role,missingAssignment:target.missing,synthetic:!!m.synthetic}),now()),...(target.member?[await notification(eid,tid,target.member,'درخواست جدید: '+taskTitle,eid,now())]:[]));
  if(target.missing){const executive=await position('executive_director');q.push(await notification(eid+':owner',tid,OWNER,'در انتظار انتصاب مسئول '+(m.unifiedIntake?.label||responsibilityLabel(role)||'بدون مسئول مصوب'),eid,now()));if(!m.unifiedIntake)q.push(await notification(eid+':executive',tid,executive.member,'در انتظار انتصاب مسئول '+role,eid,now()));}
  }return q;}
 function actorRole(u:any){return u.manager?'management':organizationalCode(u.username||u.organizationalUsername||'')}
@@ -105,7 +106,7 @@ export async function dispatchCreate(u:any,b:any,trusted=false,existingId='',tic
  };
  const replay=await previousSubmission();if(replay)return replay;
  const c=classifyCommunication({...b,title,sourceBody:body,partyKind:party});
- const autoRoute=(!b.family||b.autoRoute===true)&&direction==='inbound'&&party==='customer'&&!c.unsafe&&!b.centerTicket&&['gmail','phone','website','manual'].includes(channel);
+ const autoRoute=(!b.family||b.autoRoute===true)&&direction==='inbound'&&party==='customer'&&!c.unsafe&&!b.centerTicket&&['gmail','phone','website','manual','whatsapp','telegram','bale','rubika','instagram','linkedin'].includes(channel);
  const unified=b.unifiedCategory||b.unifiedTopic
   ?verifiedUnifiedClassification(String(b.unifiedCategory||''),String(b.unifiedTopic||''))
   :autoRoute?classifyIntake(title,body,c.family,c.sensitive):null;
@@ -252,21 +253,29 @@ export async function dispatchTaskChanged(id:string,u:any){if(!await dispatchRea
 async function repairQueuedIntake(){
  const actor={email:OWNER,manager:true};
  const rows=(await db().prepare(`SELECT * FROM ops_items WHERE archived_at IS NULL AND direction='inbound'
-  AND request_state IN ('awaiting_assignment','triage','incomplete','')
-  AND (channel IN ('gmail','phone','website') OR source_type IN ('gmail','incoming'))
-  AND json_extract(routing,'$.aliasOf') IS NULL AND json_extract(routing,'$.crmRoutingChecked') IS NULL
+  AND (request_state IN ('awaiting_assignment','triage','incomplete','') OR request_state='routed' AND status='open' AND json_extract(routing,'$.unifiedIntake') IS NOT NULL)
+  AND (channel IN ('gmail','phone','website','manual','whatsapp','telegram','bale','rubika','instagram','linkedin') OR source_type IN ('gmail','incoming'))
+  AND json_extract(routing,'$.aliasOf') IS NULL AND COALESCE(CAST(json_extract(routing,'$.crmRoutingChecked') AS TEXT),'')<>'3'
   ORDER BY created_at,id LIMIT 50`).all()).results as any[];
  for(const row of rows){
   const before=requestRouting(row)||{};
-  if(before.manualTaskId||before.centerTicket||before.attachmentReview||row.assignee&&before.ownerRole&&await validRecordedManualAssignment(row.id,before.ownerRole,row.assignee)){
-   await db().prepare("UPDATE ops_items SET routing=json_set(routing,'$.crmRoutingChecked',1) WHERE id=? AND revision=?").bind(row.id,row.revision).run();
+  if(before.manualTaskId||before.centerTicket||before.attachmentReview||['laboratory','contractor'].includes(before.partyKind)||before.jobId||row.assignee&&before.ownerRole&&await validRecordedManualAssignment(row.id,before.ownerRole,row.assignee)){
+   await db().prepare("UPDATE ops_items SET routing=json_set(COALESCE(NULLIF(routing,''),'{}'),'$.crmRoutingChecked',3) WHERE id=? AND revision=?").bind(row.id,row.revision).run();
    continue;
   }
-  const inferred=before.unifiedIntake?verifiedUnifiedClassification(before.unifiedIntake.category,before.unifiedIntake.topic):
-   classifyIntake(row.title,row.source_body,before.family||importedSubtypeFamily(row.subtype)||'A18',!!before.sensitive);
+  const explicit=row.source_key?.startsWith('intake:')||row.source_key?.startsWith('ticket:')||row.source_key?.startsWith('public-support:');
+  const stored=before.unifiedIntake;
+  const inferred=resolveStoredIntake(stored?.category||'',stored?.topic||'',row.title,row.subtype,explicit)
+   ||classifyIntake(row.title,row.source_body,before.family||importedSubtypeFamily(row.subtype)||'A18',!!before.sensitive);
+  const unchanged=stored?.category===inferred.category&&stored.topic===inferred.topic&&before.ownerRole===inferred.position;
+  const hasProgress=!unchanged&&row.request_state==='routed'&&(await tasks(row.id)).some(task=>!['todo','archived'].includes(task.status));
+  if(unchanged||hasProgress){
+   await db().prepare("UPDATE ops_items SET routing=json_set(routing,'$.crmRoutingChecked',3) WHERE id=? AND revision=?").bind(row.id,row.revision).run();
+   continue;
+  }
   const target=await eligibleIntakePosition(await position(inferred.position,inferred),inferred);
   const oldRoles=Array.isArray(before.roles)?before.roles:[];
-  const routing={...before,attachmentReview:false,crmRoutingChecked:1,partyKind:before.partyKind||'customer',family:before.family||'A01',
+  const routing={...before,attachmentReview:false,crmRoutingChecked:3,partyKind:before.partyKind||'customer',family:before.family||'A01',
    ownerRole:inferred.position,roles:[inferred.position],dataRoles:[inferred.position],unifiedIntake:inferred,
    sensitive:!!before.sensitive||['service_finance','service_admin','service_it'].includes(inferred.category)};
   const state=target.missing?'awaiting_assignment':'routed';
