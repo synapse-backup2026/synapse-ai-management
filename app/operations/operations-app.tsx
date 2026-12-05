@@ -1,4 +1,6 @@
 'use client';
+
+import {operationsReplyChannel} from '../../lib/operations-reply-channel';
 import ArchiveListAction,{ArchiveSelection,archiveOperation} from '../../components/workspace/archive-list-action';
 import {memberPositionLabel} from '../../lib/ticket-staff-desk';
 import {canDeleteData} from '../../lib/deletion-policy';
@@ -43,6 +45,8 @@ export default function OperationsApp({initialData,initialFilters={}}:{initialDa
  const reception=!tickets&&!history&&!isVisit&&!isOutbound&&!researcherOrders;
  const [data,setData]=useState<any>(initialData||null),[error,setError]=useState(''),[feedback,setFeedback]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(false);
  const [category,setCategory]=useState(initialFilters.category||''),[subtype,setSubtype]=useState(initialFilters.subtype||''),[query,setQuery]=useState(initialFilters.q||''),[channel,setChannel]=useState(initialFilters.channel||''),[source,setSource]=useState(initialFilters.source||''),[status,setStatus]=useState(initialFilters.status||''),[followup,setFollowup]=useState(initialFilters.followup||''),[requestType,setRequestType]=useState(initialFilters.requestType||''),[assignee,setAssignee]=useState(initialFilters.assignee||''),[intakeState,setIntakeState]=useState(initialFilters.intakeState||''),[offset,setOffset]=useState(0);
+ const portalAttempt=useRef<{request:string;body:string;key:string}|null>(null);
+ const [portalSent,setPortalSent]=useState(false);
  const [emailTarget,setEmailTarget]=useState<EmailTarget|null>(null);
  const [modal,setModal]=useState(['call','outbound','visit'].includes(initialFilters.new)?'create':''),[selected,setSelected]=useState<any>(null),[events,setEvents]=useState<any[]>([]),[communications,setCommunications]=useState<any[]>([]),[messageReady,setMessageReady]=useState(false),[form,setForm]=useState<any>(initialForm(initialData,initialFilters)),[update,setUpdate]=useState<any>({}),[comment,setComment]=useState(''),[assignmentReason,setAssignmentReason]=useState('');
  const [datePreset,setDatePreset]=useState(initialFilters.datePreset||'all'),[dateFrom,setDateFrom]=useState(initialFilters.dateFrom||tehranDay()),[dateTo,setDateTo]=useState(initialFilters.dateTo||initialFilters.dateFrom||tehranDay()),[sortOrder,setSortOrder]=useState(initialFilters.sortOrder||'desc');
@@ -72,7 +76,7 @@ export default function OperationsApp({initialData,initialFilters={}}:{initialDa
   }catch{}
  }
  function updates(item:any){return {status:item.status||'open',priority:item.priority||'normal',resolution:item.resolution||'',assignee:item.assignee||'',due:item.due||'',paymentState:item.paymentState||'unknown',...intakeFields(item),isTicket:isTicket(item)}}
- async function open(item:any){setWorkflowOpen(false);detailId.current=item.id;setSelected(item);setUpdate(updates(item));setEvents([]);setCommunications([]);setMessageReady(false);setComment('');setAssignmentReason('');setFeedback('');setModal('detail');try{const r=await fetch('/api/operations?id='+encodeURIComponent(item.id),{cache:'no-store'});const d:any=await r.json();if(!r.ok)throw Error(d.error);if(!d.selected)throw Error('درخواست پیدا نشد یا دسترسی ندارید.');if(detailId.current===item.id){setSelected(d.selected);setUpdate(updates(d.selected));setEvents(d.events);setCommunications(d.communications||[]);setMessageReady(true)}}catch(e:any){if(detailId.current===item.id)setFeedback(e.message)}}
+ async function open(item:any){setPortalSent(false);setWorkflowOpen(false);detailId.current=item.id;setSelected(item);setUpdate(updates(item));setEvents([]);setCommunications([]);setMessageReady(false);setComment('');setAssignmentReason('');setFeedback('');setModal('detail');try{const r=await fetch('/api/operations?id='+encodeURIComponent(item.id),{cache:'no-store'});const d:any=await r.json();if(!r.ok)throw Error(d.error);if(!d.selected)throw Error('درخواست پیدا نشد یا دسترسی ندارید.');if(detailId.current===item.id){setSelected(d.selected);setUpdate(updates(d.selected));setEvents(d.events);setCommunications(d.communications||[]);setMessageReady(true)}}catch(e:any){if(detailId.current===item.id)setFeedback(e.message)}}
  function create(call=false,asTicket=false){if(tickets)return;const actualChannel=call||source==='incoming'?'phone':channel||'phone';const siteCats=siteCategoriesForAuthorized(data.categories.filter((c:any)=>c.allowed));setForm({subtype:subtype||data.categories.find((c:any)=>c.allowed&&c.id!=='visits'&&c.items.length)?.items[0]||'ثبت سفارش',title:'',sourceBody:'',clientName:'',phone:'',email:'',reference:'',callDate:today(),assignee:'',due:'',direction:call?'inbound':direction,channel:(data.user.manager||hasDataAccess(data.user,'calls'))?actualChannel:'gmail',communicationMode:(data.user.manager||hasDataAccess(data.user,'calls'))?modeFromTransport(call?'inbound':direction,actualChannel):'email-in',siteCategory:'service_orders',unifiedGroup:'services',siteTopic:'',customerRequest:'',staffResponse:'',visitPurpose:visitPurposes[0],sourceType:actualChannel==='phone'?'incoming':'manual',...intakeFields({}),isTicket:asTicket&&actualChannel!=='phone'&&!isVisit});setFeedback('');setModal('create')}
  async function assignPickedMessage(){
   setBusy(true);setFeedback('');
@@ -107,6 +111,20 @@ export default function OperationsApp({initialData,initialFilters={}}:{initialDa
  const routing=selected?requestRouting(selected):null;
  const responsibility=routing?.unifiedIntake?.label||intakeResponsibleRoles.find(r=>r.id===(selected?.displayRole||selected?.sourceLabels?.intake_role||selected?.sourceLabels?.ticket_role))?.label;
  const canDraft=sourceVisible&&routing?.ownerRole&&(u.manager||organizationalCode(u.username||u.organizationalUsername||'')===routing.ownerRole)&&communicationChannels.some(c=>c.id===selected.channel);
+ const replyMode=selected?operationsReplyChannel(selected):null;
+ const canRespond=canDraft&&replyMode&&(replyMode!=='email'||selected.email);
+ async function sendPortalReply(draft?:{id:string;body:string}){
+  const body=(draft?.body||comment).trim(),request=String(selected.id);
+  if(busy||!body)return;
+  if(portalAttempt.current?.request!==request||portalAttempt.current.body!==body)portalAttempt.current={request,body,key:crypto.randomUUID()};
+  if(await save({action:'dispatch_portal_reply',id:request,body,replyId:draft?.id,key:portalAttempt.current.key})){
+   portalAttempt.current=null;
+   if(detailId.current===request){
+    setComment('');setPortalSent(true);
+    await refreshMessage(request);
+   }
+  }
+ }
  const pageSize=tickets?ticketPageSize:50;
  const phoneHref=(value:string)=>{const number=String(value||'').replace(/[۰-۹]/g,c=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace(/[٠-٩]/g,c=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(c)));return /^[+\d\s()-]{3,80}$/.test(number)?'tel:'+number.replace(/[^+\d]/g,''):''};
  const canSendEmail=!u.laboratory&&(u.manager||hasDataAccess(u,'customer_ops'));
@@ -199,12 +217,14 @@ export default function OperationsApp({initialData,initialFilters={}}:{initialDa
  {emailTarget&&<OperationsEmailComposer target={emailTarget} onClose={()=>setEmailTarget(null)} onSent={()=>{if(emailTarget.id&&selected)void open(selected);else void refresh();}}/>}
  {modal&&<div className={'modal-backdrop '+(modal==='create'?'ops-entry-backdrop':'ops-message-backdrop')} onClick={e=>{if(e.target===e.currentTarget&&!busy){detailId.current='';setModal('')}}}><section className={'modal '+(modal==='detail'?(tickets?'detail-modal ticket-detail-modal':'detail-modal'):'')} role="dialog" aria-modal="true" id={modal==='create'&&!tickets?'ops-inline-entry':undefined} aria-label={modal==='create'?(!tickets&&!isVisit&&!isOutbound?'ثبت ارتباط ورودی':'ثبت درخواست'):'جزئیات درخواست'}><div className="modal-heading"><h2>{modal==='create'?(form.isTicket?'ثبت تیکت پیام':form.direction==='visit'?'ثبت مراجعه حضوری':form.direction==='inbound'?'ثبت ارتباط ورودی':'ثبت ارتباط'):selected.title}</h2><button className="icon-button" disabled={busy} aria-label="بستن" onClick={()=>{detailId.current='';setModal('')}}><X size={20}/></button></div>
  {modal==='create'?(<OperationsIntakeForm form={form} setForm={setForm} user={u} allowed={allowed} eligible={eligible} canCall={canCall} busy={busy} feedback={feedback} onCancel={()=>setModal('')} onSubmit={async payload=>{const ok=await save(payload);if(ok)setModal('');return ok}}/>):
- <><OperationsConversation item={selected} ready={messageReady} sourceVisible={sourceVisible} communications={communications} events={events}
+ <>{portalSent&&<p className="notice" role="status">پاسخ در تیکت کارتابل پژوهشگر ثبت شد.</p>}
+ <OperationsConversation item={selected} ready={messageReady} sourceVisible={sourceVisible} communications={communications} events={events}
    responsibility={responsibility} assignedTo={assignedRole(selected.assignee)} nameOf={actorName} phoneHref={phoneHref}
    canOpenLab={sourceVisible&&(u.manager||hasDataAccess(u,'customer_ops')||hasDataAccess(u,'sample_intake')||hasDataAccess(u,'research_supervision'))}
    canDraft={!!canDraft} busy={busy} feedback={feedback} comment={comment} onComment={setComment}
    onHistory={()=>setModal('')}
-   onSendEmail={canDraft&&selected.email&&selected.direction!=='outbound'?(draft)=>setEmailTarget({id:selected.id,email:selected.email,subject:(/^re:/i.test(selected.title||'')?'':'Re: ')+String(selected.title||'درخواست').slice(0,230),body:draft?.body||comment,draftId:draft?.id}):undefined}
+   sendLabel={replyMode==='portal'?'ارسال پاسخ به کارتابل پژوهشگر':'ارسال پاسخ ایمیلی'}
+   onSendResponse={canRespond?(replyMode==='portal'?draft=>void sendPortalReply(draft):(draft)=>setEmailTarget({id:selected.id,email:selected.email,subject:(/^re:/i.test(selected.title||'')?'':'Re: ')+String(selected.title||'درخواست').slice(0,230),body:draft?.body||comment,draftId:draft?.id})):undefined}
    onReply={async draft=>{if(busy||!comment.trim())return;if(await save({action:draft?'dispatch_reply':'comment',id:selected.id,body:comment,...(draft?{delivery_status:'draft',channel:selected.channel}:{})}))await open(selected);}}
   />
   {messageReady&&canDeleteData(u)&&<button className="secondary" type="button" disabled={busy} onClick={async()=>{

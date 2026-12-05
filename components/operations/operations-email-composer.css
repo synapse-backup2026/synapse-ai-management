@@ -1,0 +1,17 @@
+.ops-email-composer{
+ position:fixed;
+ inset:0;
+ margin:auto;
+ width:min(640px, calc(100vw - 24px));
+ max-height:calc(100dvh - 28px);
+ overflow:auto;
+}
+.ops-email-composer h2{flex:1}
+.ops-email-composer fieldset{
+ display:grid;
+ gap:12px;
+ min-width:0;
+ padding:0;
+ border:0;
+}
+.ops-email-composer input[type=file]{width:100%;min-width:0}

@@ -2,7 +2,7 @@ type GmailPart={
  mimeType?:string;filename?:string;headers?:{name:string;value:string}[];parts?:GmailPart[];
  body?:{data?:string;attachmentId?:string;size?:number};
 };
-export type GmailMessage={id:string;payload?:GmailPart;snippet?:string;internalDate?:string};
+export type GmailMessage={id:string;threadId?:string;payload?:GmailPart;snippet?:string;internalDate?:string};
 export function messageHeader(message:GmailMessage,name:string){
  return message.payload?.headers?.find(header=>header.name.toLowerCase()===name.toLowerCase())?.value||'';
 }

@@ -3,13 +3,16 @@
 import {useEffect,useRef,useState} from 'react';
 import {Send} from 'lucide-react';
 import Link from 'next/link';
+import './operations-email-composer.css';
 
 export type EmailTarget={id?:string;email?:string;subject?:string;body?:string;draftId?:string};
+
+type Settings={from?:string;to?:string;subject?:string;mode?:string;ready:boolean;notice?:string;senders?:{id:string;address:string}[]};
 
 export default function OperationsEmailComposer({target,onClose,onSent}:{target:EmailTarget;onClose:()=>void;onSent:()=>void}){
  const dialog=useRef<HTMLDialogElement>(null);
  const key=useRef('');
- const [settings,setSettings]=useState<{from:string;ready:boolean}>();
+ const [settings,setSettings]=useState<Settings>();
  const [error,setError]=useState('');
  const [copyStatus,setCopyStatus]=useState('');
  const [busy,setBusy]=useState(false);
@@ -18,7 +21,7 @@ export default function OperationsEmailComposer({target,onClose,onSent}:{target:
   dialog.current?.showModal();
   const controller=new AbortController();
   fetch('/api/operations/email'+(target.id?'?request_id='+encodeURIComponent(target.id):''),{signal:controller.signal,cache:'no-store'}).then(async response=>{
-   const data=await response.json() as {from:string;ready:boolean;error?:string};
+   const data=await response.json() as Settings & {error?:string};
    if(!response.ok)throw new Error(data.error||'تنظیمات ارسال دریافت نشد.');
    setSettings(data);
   }).catch(e=>{if(!controller.signal.aborted)setError(e.message);});
@@ -48,12 +51,17 @@ export default function OperationsEmailComposer({target,onClose,onSent}:{target:
    }}>
     <fieldset disabled={busy}>
      <div className="form-grid">
-      <label>از<input dir="ltr" value={settings?.from||''} readOnly/></label>
-      <label>به<input type="email" multiple={!target.id} name="to" dir="ltr" defaultValue={target.email||''} readOnly={!!target.id} required/></label>
+      <label>از{settings?.mode==='phone'?<select name="sender_id" dir="ltr" defaultValue={settings.senders?.length===1?settings.senders[0].id:''} required>
+       <option value="">انتخاب فرستندهٔ مجاز</option>{settings.senders?.map(item=><option key={item.id} value={item.id}>{item.address}</option>)}
+      </select>:<input dir="ltr" value={settings?.from||''} readOnly/>}</label>
+      <label>به{target.id&&settings?.mode!=='phone'?
+       <input type="email" name="to" dir="ltr" value={settings?.to||''} readOnly required/>:
+       <input type="email" multiple={!target.id} name="to" dir="ltr" defaultValue={target.email||''} required/>}</label>
       {!target.id&&<><label>رونوشت (CC)<input type="email" multiple name="cc" dir="ltr" placeholder="با کاما جدا کنید"/></label>
       <label>رونوشت پنهان (BCC)<input type="email" multiple name="bcc" dir="ltr" placeholder="با کاما جدا کنید"/></label></>}
      </div>
-     <label>موضوع<input name="subject" defaultValue={target.subject||''} maxLength={240} required/></label>
+     <label>موضوع{settings?.mode==='gmail'?<input name="subject" dir="auto" value={settings.subject||''} readOnly/>:
+      <input name="subject" defaultValue={target.subject||''} maxLength={240} required/>}</label>
      <label>متن پیام<textarea name="body" rows={7} maxLength={12000} defaultValue={target.body||''} required/></label>
      <label>پیوست<input name="files" type="file" multiple accept=".pdf,.docx,.xlsx,.csv,.txt,.png,.jpg,.jpeg,.webp"/><small>حداکثر ۵ فایل و در مجموع ۸ مگابایت</small></label>
      {!settings?.ready&&<button type="button" className="secondary" onClick={async event=>{
@@ -69,7 +77,7 @@ export default function OperationsEmailComposer({target,onClose,onSent}:{target:
      <button className="primary" disabled={!settings?.ready||busy}><Send size={16}/> {busy?'در حال ارسال…':'ارسال ایمیل'}</button>
     </fieldset>
    </form>}
-  {settings&&!settings.ready&&<p role="status">تا اتصال فرستندهٔ سایت، می‌توانید متن پاسخ را بنویسید و کپی کنید.</p>}
+  {settings&&!settings.ready&&<p role="status">{settings.notice||'ابتدا فرستندهٔ سایت را فعال کنید.'}</p>}
   {error&&<p className="error-banner" role="alert">{error}</p>}
  </dialog>;
 }

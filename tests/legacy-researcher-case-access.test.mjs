@@ -45,6 +45,8 @@ test('a staff reservation grants access after activation, without copying the ca
   const outfile=join(directory,'handlers.mjs');
   await build({stdin:{contents:`
    export {GET as getHandovers,POST as postHandover} from './app/api/researcher/handovers/route';
+   export {seal} from './lib/integration-store';
+   export {gmailOrigin,gmailReplyDetails,sendGmail} from './lib/google-input';
    export {fullGmailBody} from './lib/gmail-message';
    export {dispatchCreate,dispatchWrite,authorizeOperationsEmailReply,operationsGmailKeys} from './lib/dispatch-engine';
    export {readResearcherCorrespondence} from './lib/researcher-correspondence';
@@ -54,12 +56,48 @@ test('a staff reservation grants access after activation, without copying the ca
    name:'test-bindings',setup(builder){
     builder.onResolve({filter:/^cloudflare:workers$|^next\/(headers|navigation)$/},({path})=>({path,namespace:'test-binding'}));
     builder.onLoad({filter:/.*/,namespace:'test-binding'},({path})=>({contents:path==='cloudflare:workers'?
-     'export const env={DB:globalThis.__legacyResearcherTestDb,BUCKET:globalThis.__legacyResearcherTestBucket};':
+     'export const env={DB:globalThis.__legacyResearcherTestDb,BUCKET:globalThis.__legacyResearcherTestBucket,GOOGLE_OAUTH_CLIENT_ID:"test-client",GOOGLE_OAUTH_CLIENT_SECRET:"test-secret",SYNAPSE_INTEGRATION_KEY:"test-project-key-fixture-12345678901234567890"};':
      'export function redirect(){throw Error("Unexpected redirect")} export async function headers(){return new Headers()} export async function cookies(){return {get(){return {value:globalThis.__legacyResearcherTestSession}}}}'}));
    },
   }]});
   const api=await import(pathToFileURL(outfile).href);
   const owner={manager:true,email:'ekramiihamid@gmail.com',name:'Fixture Owner'};
+  const mailbox={id:'gmail-1',channel:'gmail',method:'gmail_oauth',address:'synapticsite@gmail.com',enabled:true,revision:1,gmailSend:true};
+  mailbox.secret=await api.seal('input-source:gmail-1','fixture-refresh-token');
+  await sql.query('INSERT INTO staff_auth_settings(id,value) VALUES($1,$2)',['input-source:gmail-1',JSON.stringify(mailbox)]);
+  const fetchBefore=globalThis.fetch;
+  let gmailCalls=0;
+  globalThis.fetch=async (url,options)=>{
+   if(url==='https://oauth2.googleapis.com/token')return Response.json({access_token:'fixture-access'});
+   if(url.endsWith('/send')){
+    gmailCalls++;
+    const {threadId,raw}=JSON.parse(options.body);
+    const mime=Buffer.from(raw,'base64url').toString('utf8');
+    assert.equal(threadId,'fixture-thread');
+    assert.match(mime,/From: synapticsite@gmail\.com\r\nTo: histogenotechlab@gmail\.com/);
+    assert.match(mime,/In-Reply-To: <original@fixture.test>/);
+    assert.match(mime,/Subject: Results/);
+    assert.match(mime,/Content-Disposition: attachment; filename\*=UTF-8''sample\.txt/);
+    return Response.json({id:'1234567890aaaabb'});
+   }
+   assert.match(url,/users\/me\/messages\/1234567890abcdef\?/);
+   return Response.json({id:'1234567890abcdef',threadId:'fixture-thread',payload:{headers:[
+    {name:'From',value:'Lab <histogenotechlab@gmail.com>'},{name:'Subject',value:'Results'},
+    {name:'Message-ID',value:'<original@fixture.test>'},
+   ]}});
+  };
+  try{
+   assert.equal(await api.gmailOrigin(['gmail:histogenotechlab:1234567890abcdef','gmail:synapticsite:1234567890abcdef'],true),null);
+   const origin=await api.gmailOrigin(['gmail:synapticsite:1234567890abcdef'],true);
+   assert.equal(origin.source.address,mailbox.address);
+   const original=await api.gmailReplyDetails(origin);
+   const outbound={original,to:original.recipient,subject:original.subject,body:'انجام شد',
+    key:'c'.repeat(64),fingerprint:'fixture-content',files:[{name:'sample.txt',data:Buffer.from('fixture')}]};
+   assert.equal(await api.sendGmail(origin.source,outbound),'1234567890aaaabb');
+   assert.equal(await api.sendGmail(origin.source,outbound),'1234567890aaaabb');
+   assert.equal(gmailCalls,1);
+   await assert.rejects(api.sendGmail({...origin.source,gmailSend:false},outbound),{status:503});
+  }finally{globalThis.fetch=fetchBefore;}
   const support=await api.dispatchCreate(owner,{title:'Routine question',sourceBody:'Question',family:'A18',
    channel:'gmail',direction:'inbound',email:'mail-fixture@example.test',sourceKey:'gmail:synapticsite:1234567890abcdef'},true);
   assert.deepEqual((await api.operationsGmailKeys(owner,support.id)).slice(-1),['gmail:synapticsite:1234567890abcdef']);
@@ -161,6 +199,22 @@ test('a staff reservation grants access after activation, without copying the ca
   }
   assert.deepEqual((await api.readResearcherCorrespondence('other')).map(item=>item.id),['sent-reply','user-message']);
   assert.deepEqual(await api.readResearcherCorrespondence('recipient'),[]);
+  const phone=await api.dispatchCreate(owner,{title:'Phone inquiry',sourceBody:'Question by phone',family:'A18',
+   channel:'phone',direction:'inbound',phone:'09120000000',sourceKey:'fixture:manual-phone'},true);
+  await api.authorizeOperationsEmailReply(owner,phone.id,'Routine answer',['typed@fixture.test'],'Follow-up','',false);
+  const ticket=await api.dispatchCreate(owner,{title:'Ticket from the account',sourceBody:'Question from researcher',family:'A18',
+   channel:'website',direction:'inbound',email:'other@fixture.test',sourceKey:'fixture:researcher-ticket'},true);
+  await sql.query('UPDATE ops_items SET source_labels=$1 WHERE id=$2',
+   [JSON.stringify({ticket_researcher_form:1,researcher_account_id:'other'}),ticket.id]);
+  const portal={action:'dispatch_portal_reply',id:ticket.id,key:randomUUID(),body:'انجام شد'};
+  await assert.rejects(api.authorizeOperationsEmailReply(owner,ticket.id,'Routine answer',['other@fixture.test'],'Re: Ticket','',false),{status:409});
+  await assert.rejects(api.dispatchWrite(owner,{...portal,id:phone.id}),{status:409});
+  await api.dispatchWrite(owner,portal);
+  await api.dispatchWrite(owner,portal);
+  await assert.rejects(api.dispatchWrite(owner,{...portal,body:'اصلاح شد'}),{status:409});
+  const portalReplies=await api.readResearcherCorrespondence('other',true);
+  assert.deepEqual(portalReplies.map(({request_id,body,channel})=>[request_id,body,channel]),[[ticket.id,'انجام شد','website']]);
+  assert.deepEqual(await api.readResearcherCorrespondence('recipient',true),[]);
   const online=(await api.readResearcherCases('other'))[0];
   assert.equal(online.projects[0].id,'legacy');
   assert.ok(online.orderReport.some(([_label,value])=>value.includes('H&E')));
