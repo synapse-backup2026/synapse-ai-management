@@ -115,7 +115,7 @@ export default function OperationsApp({initialData,initialFilters={}}:{initialDa
    <div><div className="eyebrow">SYNAPSE / CUSTOMER OPERATIONS</div><h1>{heading}</h1></div>
    {!researcherOrders&&<div className={reception?'heading-buttons ops-reception-actions':'heading-buttons'} dir="rtl">
     <button type="button" className={reception?'primary ops-reception-create':'primary'} onClick={()=>create()}><Plus size={16}/>{isVisit?'ثبت مراجعه حضوری':isOutbound?'ثبت ارتباط خروجی':'ثبت ارتباط ورودی'}</button>
-    {canSendEmail&&reception&&<button type="button" className="secondary" onClick={()=>setEmailTarget({})}><Mail size={16}/>ارسال پیام</button>}
+    {canSendEmail&&(reception||isOutbound)&&<button type="button" className="secondary" onClick={()=>setEmailTarget({})}><Mail size={16}/>ارسال پیام</button>}
     {canCall&&reception&&<span className="ops-call-state"><button type="button" className="ops-call-action" disabled aria-describedby="ops-phone-status"><Phone size={16}/>ثبت خودکار تماس</button><small id="ops-phone-status">پس از اتصال تلفن</small></span>}
    </div>}
   </div>}
@@ -204,7 +204,7 @@ export default function OperationsApp({initialData,initialFilters={}}:{initialDa
    canOpenLab={sourceVisible&&(u.manager||hasDataAccess(u,'customer_ops')||hasDataAccess(u,'sample_intake')||hasDataAccess(u,'research_supervision'))}
    canDraft={!!canDraft} busy={busy} feedback={feedback} comment={comment} onComment={setComment}
    onHistory={()=>setModal('')}
-   onSendEmail={(reception||tickets||researcherOrders)&&canSendEmail&&canDraft&&selected.email?()=>setEmailTarget({id:selected.id,email:selected.email,subject:'پاسخ: '+String(selected.title||'درخواست').slice(0,230),body:comment}):undefined}
+   onSendEmail={canDraft&&selected.email&&selected.direction!=='outbound'?(draft)=>setEmailTarget({id:selected.id,email:selected.email,subject:(/^re:/i.test(selected.title||'')?'':'Re: ')+String(selected.title||'درخواست').slice(0,230),body:draft?.body||comment,draftId:draft?.id}):undefined}
    onReply={async draft=>{if(busy||!comment.trim())return;if(await save({action:draft?'dispatch_reply':'comment',id:selected.id,body:comment,...(draft?{delivery_status:'draft',channel:selected.channel}:{})}))await open(selected);}}
   />
   {messageReady&&canDeleteData(u)&&<button className="secondary" type="button" disabled={busy} onClick={async()=>{

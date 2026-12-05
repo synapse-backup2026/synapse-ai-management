@@ -5,7 +5,8 @@ import {legacyCallEvents} from './call-sheet-adapter';
 import {env} from 'cloudflare:workers';
 import {db} from './staff-server';
 import {check,setting,storeSetting,seal,unseal,stamp,audit} from './integration-store';
-import {source,ingest,InputSource,healthError} from './input-sources';
+import {source,sources,canonicalInputKey,ingest,InputSource,healthError} from './input-sources';
+import {fullGmailBody,messageHeader,type GmailMessage} from './gmail-message';
 const e=()=>env as any;
 const scope=(s:InputSource)=>s.method==='gmail_oauth'?'https://www.googleapis.com/auth/gmail.readonly':'https://www.googleapis.com/auth/spreadsheets.readonly';
 // In a reverse-proxied Hostinger deployment, the internal request URL may not match the public OAuth redirect URI.
@@ -19,6 +20,31 @@ export async function googleCallback(req:Request){const p=new URL(req.url).searc
  s!.secret=await seal('input-source:'+s!.id,token.refresh_token);s!.revision++;const written=await db().prepare("UPDATE staff_auth_settings SET value=? WHERE id=? AND json_extract(value,'$.revision')=?").bind(JSON.stringify(s),'input-source:'+s!.id,session.revision).run();check(written.meta.changes,'ابتدا منبع را ذخیره کنید؛ یا تنظیمات هم‌زمان تغییر کرده است.',409);return Response.redirect(new URL('/manage/connections?connected='+s!.id,requestOrigin(req)).href,303)}
 async function access(s:InputSource){check(googleReadiness().ready,'Secretهای OAuth گوگل یا رمزگذاری تنظیم نشده‌اند.',503);check(s.secret,'ابتدا OAuth منبع را متصل کنید.',409);return (await google('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:e().GOOGLE_OAUTH_CLIENT_ID,client_secret:e().GOOGLE_OAUTH_CLIENT_SECRET,refresh_token:await unseal('input-source:'+s.id,s.secret),grant_type:'refresh_token'})})).access_token}
 export function gmailEvent(m:any){const headers=m.payload?.headers||[],h=(name:string)=>headers.find((h:any)=>h.name.toLowerCase()===name.toLowerCase())?.value||'';let text='';const walk=(p:any)=>{if(p.mimeType==='text/plain'&&p.body?.data&&p.body.data.length<=32000){try{text+='\n'+new TextDecoder().decode(Uint8Array.from(atob(p.body.data.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))}catch{}}for(const n of p.parts||[])walk(n)};walk(m.payload||{});const from=h('From'),email=(from.match(/<([^>]+)>/)||[])[1]||from;return {eventId:String(m.id),title:h('Subject').slice(0,240),body:(text.trim()||String(m.snippet||'')).slice(0,16000),email,clientName:from.replace(/<.*>/,'').trim(),at:Number.isFinite(Number(m.internalDate))?new Date(Number(m.internalDate)).toISOString():'',url:'https://mail.google.com/mail/u/0/#all/'+m.id,attachments:(m.payload?.parts||[]).filter((p:any)=>p.filename).map((p:any)=>({name:p.filename}))}}
+
+export async function originalGmailMessage(sourceKeys:string[],full:boolean){
+ const keys=sourceKeys.map(key=>key.replace(/^legacy-route:/,''));
+ for(const key of keys){
+  const found=/^gmail:[a-z0-9._-]+:([a-f0-9]{8,40})$/i.exec(key);
+  if(!found)continue;
+  const eventId=found[1];
+  for(const s of await sources()){
+   if(!s.enabled||s.method!=='gmail_oauth'||!s.secret||!s.address)continue;
+   const legacy='gmail:mailbox-'+(await digest(s.address.toLowerCase())).slice(0,20)+':'+eventId;
+   if(key!==legacy&&key!==await canonicalInputKey(s,{eventId}))continue;
+   const headers={Authorization:'Bearer '+await access(s)};
+   const url='https://gmail.googleapis.com/gmail/v1/users/me/messages/'+encodeURIComponent(eventId);
+   const message:GmailMessage=await google(url+(full?'?format=full':'?format=metadata&metadataHeaders=Message-ID'),{headers});
+   check(message.id===eventId,'شناسه پیام اصلی با منبع ثبت‌شده مطابقت ندارد.',502);
+   const messageId=messageHeader(message,'Message-ID').trim();
+   const body=full?await fullGmailBody(message,async id=>{
+    const part=await google(url+'/attachments/'+encodeURIComponent(id),{headers});
+    return typeof part.data==='string'?part.data:'';
+   }):'';
+   return {messageId:/^<[^<>\s]+@[^<>\s]+>$/.test(messageId)&&messageId.length<=250?messageId:'',body};
+  }
+ }
+ return null;
+}
 export function sheetEvents(values:any[][]){const [heads,...rows]=values;if(!heads)return [];const keys=heads.map(v=>String(v).trim());const index=(names:string[])=>keys.findIndex(h=>names.includes(h));const id=index(['event_id','شناسه رویداد']),date=index(['date','تاریخ']),name=index(['clientName','نام']),phone=index(['phone','شماره تماس']),email=index(['email','ایمیل']),ref=index(['reference','شماره فاکتور']),title=index(['title','عنوان']),body=index(['body','توضیحات تماس گیرنده']);check(id>=0&&date>=0&&title>=0&&body>=0,'ستون‌های شناسه رویداد، تاریخ ISO، عنوان و توضیحات لازم‌اند؛ شیت اصلی خودکار تغییر نمی‌کند.',409);return rows.filter(r=>r.some(Boolean)).map(r=>({eventId:String(r[id]||''),at:String(r[date]||''),clientName:String(r[name]||''),phone:String(r[phone]||''),email:String(r[email]||''),reference:String(r[ref]||''),title:String(r[title]||''),body:String(r[body]||'')}))}
 export function googleReadiness(){return {ready:!!(e().GOOGLE_OAUTH_CLIENT_ID&&e().GOOGLE_OAUTH_CLIENT_SECRET&&typeof e().SYNAPSE_INTEGRATION_KEY==='string'&&e().SYNAPSE_INTEGRATION_KEY.length>=32),clientId:!!e().GOOGLE_OAUTH_CLIENT_ID,clientSecret:!!e().GOOGLE_OAUTH_CLIENT_SECRET,automationToken:!!e().SYNAPSE_AUTOMATION_TOKEN}}
 export async function googleLabels(s:InputSource){check(s.method==='gmail_oauth','فقط صندوق Gmail برچسب دارد.');const token=await access(s);const list=await google('https://gmail.googleapis.com/gmail/v1/users/me/labels',{headers:{Authorization:'Bearer '+token}});return {labels:(list.labels||[]).map((l:any)=>({id:l.id,name:l.name}))}}

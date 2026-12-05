@@ -1,3 +1,4 @@
+import {useEffect,useState} from 'react';
 import {ResearcherOrderReport} from '../researcher-order-report';
 import {storedResearcherOrderReport} from '../../lib/researcher-order-report';
 import {OperationHistory} from './operation-history';
@@ -12,7 +13,7 @@ type Props={
  item:any; ready:boolean; sourceVisible:boolean; communications:Message[]; events:Event[];
  responsibility?:string; assignedTo:string; nameOf:(id:string)=>string; phoneHref:(number:string)=>string;
  canOpenLab:boolean; canDraft:boolean; busy:boolean; feedback:string; comment:string;
- onSendEmail?:()=>void; onComment:(text:string)=>void; onHistory:()=>void; onReply:(draft:boolean)=>Promise<void>;
+ onSendEmail?:(draft?:{id:string;body:string})=>void; onComment:(text:string)=>void; onHistory:()=>void; onReply:(draft:boolean)=>Promise<void>;
 };
 
 const messageDate=new Intl.DateTimeFormat('fa-IR',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Tehran'});
@@ -22,16 +23,30 @@ function formatDate(value:string){
 }
 
 export default function OperationsConversation({item,ready,sourceVisible,communications,events,responsibility,assignedTo,nameOf,phoneHref,canOpenLab,canDraft,busy,feedback,comment,onComment,onHistory,onReply,onSendEmail}:Props){
+ const [mail,setMail]=useState<{id:string;body:string;available:boolean}>();
+ const gmail=ready&&sourceVisible&&item.direction!=='outbound'&&(item.channel==='gmail'||item.source_type==='gmail');
+ useEffect(()=>{
+  if(!gmail)return;
+  const controller=new AbortController();
+  const id=item.id;
+  fetch('/api/operations/original-message?id='+encodeURIComponent(id),{cache:'no-store',signal:controller.signal})
+   .then(async response=>response.ok?await response.json() as {body:string;available:boolean}:{body:'',available:false})
+   .then(result=>{if(!controller.signal.aborted)setMail({id,...result})})
+   .catch(()=>{if(!controller.signal.aborted)setMail({id,body:'',available:false})});
+  return ()=>controller.abort();
+ },[gmail,item.id]);
  if(!ready)return <p role={feedback?'alert':'status'}>{feedback||'در حال دریافت پیام…'}</p>;
  if(!sourceVisible)return <p>متن این پیام فقط برای واحد مجاز قابل مشاهده است.</p>;
 
  const report=storedResearcherOrderReport(item.sourceLabels?.scientific_order);
- const original=item.sourceBody?.trim();
+ const savedOriginal=item.sourceBody?.trim();
+ const matchingMail=mail?.id===item.id?mail:undefined;
+ const original=matchingMail?.body||savedOriginal;
  const channel=communicationChannels.find(c=>c.id===item.channel)?.name;
  const contact=item.email||item.phone;
  const source=/^https?:\/\//i.test(item.sourceUrl||'')?item.sourceUrl:'';
  const phone=phoneHref(item.phone);
- const originalIndex=communications.findIndex(message=>message.direction===(item.direction||'inbound')&&message.body?.trim()===original);
+ const originalIndex=communications.findIndex(message=>message.direction===(item.direction||'inbound')&&message.body?.trim()===savedOriginal);
  const thread=[
   ...communications.filter((message,index)=>index!==originalIndex&&message.body?.trim()).map(message=>({
    id:message.id,
@@ -56,13 +71,16 @@ export default function OperationsConversation({item,ready,sourceVisible,communi
   <div className="ops-thread" aria-label="گفتگوی پیام">
    <article className="ops-message" data-kind="original">
     <header><strong>{item.direction==='outbound'?'پیام ارسالی':'پیام اصلی'}</strong><small>{[channel,receiptDateLabel(item)].filter(Boolean).join(' · ')}</small></header>
-    {report.length>0?<ResearcherOrderReport rows={report}/>:<p dir="auto">{original||'متن پیام ثبت نشده است.'}</p>}
+    {original&&<p dir="auto">{original}</p>}
+    {report.length>0&&<ResearcherOrderReport rows={report}/>}
+    {!original&&!report.length&&<p>متن پیام ثبت نشده است.</p>}
+    {gmail&&!matchingMail&&<small role="status">در حال دریافت متن اصلی از Gmail…</small>}
+    {gmail&&matchingMail&&!matchingMail.available&&<small>نسخهٔ ثبت‌شده نمایش داده می‌شود. در صورت ناقص بودن، منبع اصلی را باز کنید.</small>}
     {item.attachments?.length>0&&<ul className="ops-message-files">{item.attachments.map((a:any,i:number)=><li key={i}>{a.id&&[1,2].includes(Number(item.sourceLabels?.ticket_v))?
      <a href={'/api/ticket-support/files?ticket_id='+encodeURIComponent(item.id)+'&file_id='+encodeURIComponent(a.id)}>{a.filename||'پیوست خصوصی'}</a>:
      a.filename||a.name||'پیوست'}</li>)}</ul>}
    </article>
    <nav className="ops-message-links" aria-label="پیوندهای پیام">
-    {onSendEmail&&<button type="button" className="secondary" disabled={busy} onClick={onSendEmail}>ارسال پاسخ ایمیلی</button>}
     {source&&<a href={source} target="_blank" rel="noopener noreferrer">باز کردن منبع اصلی ↗</a>}
     {canOpenLab&&<Link href={'/laboratories?operation='+encodeURIComponent(item.id)}>پرونده آزمایشگاهی و پذیرش نمونه</Link>}
     {contact&&<Link onClick={onHistory} href={'/operations?view=history&contact='+encodeURIComponent(contact)}>سوابق همین مشتری</Link>}
@@ -70,6 +88,8 @@ export default function OperationsConversation({item,ready,sourceVisible,communi
    {thread.map(message=><article className="ops-message" data-kind={message.kind} key={message.id}>
     <header><strong>{kinds[message.kind]} · {message.actor}</strong><small>{formatDate(message.at)}</small></header>
     <p dir="auto">{message.body}</p>
+    {message.kind==='draft'&&onSendEmail&&<button type="button" className="secondary" disabled={busy}
+     onClick={()=>onSendEmail({id:message.id,body:message.body})}>ارسال این پیش‌نویس</button>}
    </article>)}
   </div>
 
@@ -77,7 +97,8 @@ export default function OperationsConversation({item,ready,sourceVisible,communi
    <label htmlFor="ops-reply-body">{canDraft?'پاسخ به پیام':'یادداشت داخلی دربارهٔ پیام'}</label>
    <textarea id="ops-reply-body" required rows={3} maxLength={12000} value={comment} onChange={e=>onComment(e.target.value)}/>
    <div className="ops-reply-actions">
-    <button className="primary" disabled={busy||!comment.trim()}>{canDraft?'ذخیره پیش‌نویس پاسخ':'ثبت یادداشت داخلی'}</button>
+    {onSendEmail&&<button className="primary" type="button" disabled={busy||!comment.trim()} onClick={()=>onSendEmail()}>ارسال پاسخ ایمیلی</button>}
+    <button className={onSendEmail?'secondary':'primary'} disabled={busy||!comment.trim()}>{canDraft?'ذخیره پیش‌نویس پاسخ':'ثبت یادداشت داخلی'}</button>
     {canDraft&&<button className="secondary" type="button" disabled={busy||!comment.trim()} onClick={()=>void onReply(false)}>ثبت یادداشت داخلی</button>}
     {source&&<a href={source} target="_blank" rel="noopener noreferrer">پاسخ در کانال اصلی ↗</a>}
    </div>
