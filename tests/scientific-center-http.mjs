@@ -5,7 +5,7 @@ async function req(path,actor,body){
  if(body)headers['Content-Type']='application/json';
  const response=await fetch(url+path,{headers,...(body?{method:'POST',body:JSON.stringify(body)}:{})});
  const raw=await response.text();
- return {status:response.status,html:raw,json:response.headers.get('content-type')?.includes('application/json')?JSON.parse(raw):null};
+ return {status:response.status,url:response.url,html:raw,json:response.headers.get('content-type')?.includes('application/json')?JSON.parse(raw):null};
 }
 const page=await req('/work/science?category=consult_before&source=ticket','a');
 assert.equal(page.status,200);
@@ -20,6 +20,18 @@ assert.deepEqual(disclosures.map(([,attributes])=>/\sopen(?:[=\s]|$)/.test(attri
 const topicLinks=disclosures.flatMap(([, , ,topics])=>[...topics.matchAll(/href="([^"]+)"/g)].map(([,href])=>new URL(href.replaceAll('&amp;','&'),url)));
 assert.equal(topicLinks.length,28);
 assert.ok(topicLinks.every(({searchParams})=>searchParams.has('category')&&searchParams.has('topic')&&searchParams.get('source')==='ticket'));
+const support=await req('/api/operations?view=tickets','a');
+assert.equal(support.status,200);
+assert.deepEqual(support.json.items.map(item=>item.id),['real-site-ticket']);
+assert.equal(support.json.ticketSummary.all,1);
+const emailInbox=await req('/api/operations?channel=gmail','a');
+assert.equal(emailInbox.status,200);
+assert.deepEqual(emailInbox.json.items.map(item=>item.id).sort(),['gmail-message','legacy-gmail-message']);
+const oldEmailLink=await req('/operations?view=tickets&id=gmail-message','a');
+assert.ok(oldEmailLink.url.includes('/operations?channel=gmail&id=gmail-message')||
+ oldEmailLink.html.includes('/operations?channel=gmail&amp;id=gmail-message'));
+const scientificRequests=await req('/work/science?source=request','a');
+assert.match(scientificRequests.html,/id=gmail-message&amp;channel=gmail/);
 const hidden=await req('/work/science?category=consult_before','c');
 assert.doesNotMatch(hidden.html,/بررسی پروپوزال آزمایشی/);
 const action={case_id:'study-1',revision:0,action:'opinion_request',recipient:'research@fixture.invalid',body:'INTERNAL-OPINION-FIXTURE'};
