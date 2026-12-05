@@ -45,6 +45,8 @@ test('a staff reservation grants access after activation, without copying the ca
   const outfile=join(directory,'handlers.mjs');
   await build({stdin:{contents:`
    export {GET as getHandovers,POST as postHandover} from './app/api/researcher/handovers/route';
+   export {fullGmailBody} from './lib/gmail-message';
+   export {dispatchCreate,dispatchWrite,authorizeOperationsEmailReply,operationsGmailKeys} from './lib/dispatch-engine';
    export {readResearcherCorrespondence} from './lib/researcher-correspondence';
    export {writeMother,motherFile} from './lib/laboratory-mother';
    export {readResearcherCases,readResearcherSampleRegistrations,researcherResultFile,resultResearcherAccount} from './lib/researcher-cases';
@@ -57,6 +59,29 @@ test('a staff reservation grants access after activation, without copying the ca
    },
   }]});
   const api=await import(pathToFileURL(outfile).href);
+  const owner={manager:true,email:'ekramiihamid@gmail.com',name:'Fixture Owner'};
+  const support=await api.dispatchCreate(owner,{title:'Routine question',sourceBody:'Question',family:'A18',
+   channel:'gmail',direction:'inbound',email:'mail-fixture@example.test',sourceKey:'gmail:synapticsite:1234567890abcdef'},true);
+  assert.deepEqual((await api.operationsGmailKeys(owner,support.id)).slice(-1),['gmail:synapticsite:1234567890abcdef']);
+  await assert.rejects(api.authorizeOperationsEmailReply(owner,support.id,'Routine answer',['other@example.test'],'Re: Routine question','',false),{status:400});
+  await assert.rejects(api.authorizeOperationsEmailReply(owner,support.id,'مبلغ فاکتور',['mail-fixture@example.test'],'Re: Routine question','',false),{status:409});
+  await api.authorizeOperationsEmailReply(owner,support.id,'Routine answer',['mail-fixture@example.test'],'Re: Routine question','',false);
+  const sent={action:'dispatch_reply',id:support.id,channel:'gmail',body:'Routine answer',recipient:'mail-fixture@example.test',
+   delivery_status:'sent',message_id:'test-provider-id',sent_at:now,sourceUrl:'https://example.test/mail'};
+  await assert.rejects(api.dispatchWrite(owner,sent),{status:409});
+  await api.dispatchWrite(owner,sent,{from:'sender@example.test'});
+  assert.equal((await api.dispatchWrite(owner,sent,{from:'sender@example.test'})).replayed,true);
+  const newMail=await api.dispatchCreate(owner,{title:'New mail',sourceBody:'New message',email:'mail-fixture@example.test',
+   channel:'gmail',direction:'outbound',sourceKey:'ops-email:test-new-id',noContentMatch:true,delivery_status:'sent',message_id:'test-new-id'},true);
+  const records=await sql.query("SELECT delivery_status,message_id FROM ops_communications WHERE request_id IN ($1,$2) AND direction='outbound' ORDER BY message_id",[support.id,newMail.id]);
+  assert.deepEqual(records.rows,[{delivery_status:'sent',message_id:'test-new-id'},{delivery_status:'sent',message_id:'test-provider-id'}]);
+  const encode=text=>Buffer.from(text).toString('base64url');
+  const long='پیام اصلی: '+ 'الف'.repeat(25000);
+  assert.equal(await api.fullGmailBody({id:'m',payload:{mimeType:'multipart/alternative',parts:[
+   {mimeType:'text/plain',body:{attachmentId:'long'}},{mimeType:'text/html',body:{data:encode('<p>نسخه دیگر</p>')}},
+  ]}},async id=>{assert.equal(id,'long');return encode(long)}),long);
+  assert.equal(await api.fullGmailBody({id:'m',payload:{mimeType:'text/html',body:{data:encode('<style>x</style><p>سلام &amp; درود</p>')}}},async()=>''),'سلام & درود');
+
   await sql.query("INSERT INTO staff_records(id,kind,title,body,assignee,reviewer,created_by,updated_at,ref) VALUES('legacy','project','Legacy case','internal body',$1,$1,$1,$2,'INVOICE-32')",[manager.email,now]);
   const details={mother:{invoice_number:'INVOICE-32',customer:{name:'Fixture',phone:'',email:'old@fixture.test'},notes:'internal note',inventory:[
    {id:'sample1',name:'Fixture specimen',unit:'tube',events:[
