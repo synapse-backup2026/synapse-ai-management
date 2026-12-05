@@ -13,7 +13,7 @@ type Props={
  item:any; ready:boolean; sourceVisible:boolean; communications:Message[]; events:Event[];
  responsibility?:string; assignedTo:string; nameOf:(id:string)=>string; phoneHref:(number:string)=>string;
  canOpenLab:boolean; canDraft:boolean; busy:boolean; feedback:string; comment:string;
- onSendEmail?:(draft?:{id:string;body:string})=>void; onComment:(text:string)=>void; onHistory:()=>void; onReply:(draft:boolean)=>Promise<void>;
+ sendLabel?:string; onSendResponse?:(draft?:{id:string;body:string})=>void; onComment:(text:string)=>void; onHistory:()=>void; onReply:(draft:boolean)=>Promise<void>;
 };
 
 const messageDate=new Intl.DateTimeFormat('fa-IR',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Tehran'});
@@ -22,7 +22,7 @@ function formatDate(value:string){
  return Number.isFinite(stamp.getTime())?messageDate.format(stamp):'';
 }
 
-export default function OperationsConversation({item,ready,sourceVisible,communications,events,responsibility,assignedTo,nameOf,phoneHref,canOpenLab,canDraft,busy,feedback,comment,onComment,onHistory,onReply,onSendEmail}:Props){
+export default function OperationsConversation({item,ready,sourceVisible,communications,events,responsibility,assignedTo,nameOf,phoneHref,canOpenLab,canDraft,busy,feedback,comment,onComment,onHistory,onReply,onSendResponse,sendLabel}:Props){
  const [mail,setMail]=useState<{id:string;body:string;available:boolean}>();
  const gmail=ready&&sourceVisible&&item.direction!=='outbound'&&(item.channel==='gmail'||item.source_type==='gmail');
  useEffect(()=>{
@@ -88,8 +88,8 @@ export default function OperationsConversation({item,ready,sourceVisible,communi
    {thread.map(message=><article className="ops-message" data-kind={message.kind} key={message.id}>
     <header><strong>{kinds[message.kind]} · {message.actor}</strong><small>{formatDate(message.at)}</small></header>
     <p dir="auto">{message.body}</p>
-    {message.kind==='draft'&&onSendEmail&&<button type="button" className="secondary" disabled={busy}
-     onClick={()=>onSendEmail({id:message.id,body:message.body})}>ارسال این پیش‌نویس</button>}
+    {message.kind==='draft'&&onSendResponse&&<button type="button" className="secondary" disabled={busy}
+     onClick={()=>onSendResponse({id:message.id,body:message.body})}>ارسال این پیش‌نویس</button>}
    </article>)}
   </div>
 
@@ -97,8 +97,8 @@ export default function OperationsConversation({item,ready,sourceVisible,communi
    <label htmlFor="ops-reply-body">{canDraft?'پاسخ به پیام':'یادداشت داخلی دربارهٔ پیام'}</label>
    <textarea id="ops-reply-body" required rows={3} maxLength={12000} value={comment} onChange={e=>onComment(e.target.value)}/>
    <div className="ops-reply-actions">
-    {onSendEmail&&<button className="primary" type="button" disabled={busy||!comment.trim()} onClick={()=>onSendEmail()}>ارسال پاسخ ایمیلی</button>}
-    <button className={onSendEmail?'secondary':'primary'} disabled={busy||!comment.trim()}>{canDraft?'ذخیره پیش‌نویس پاسخ':'ثبت یادداشت داخلی'}</button>
+    {onSendResponse&&<button className="primary" type="button" disabled={busy||!comment.trim()} onClick={()=>onSendResponse()}>{sendLabel}</button>}
+    <button className={onSendResponse?'secondary':'primary'} disabled={busy||!comment.trim()}>{canDraft?'ذخیره پیش‌نویس پاسخ':'ثبت یادداشت داخلی'}</button>
     {canDraft&&<button className="secondary" type="button" disabled={busy||!comment.trim()} onClick={()=>void onReply(false)}>ثبت یادداشت داخلی</button>}
     {source&&<a href={source} target="_blank" rel="noopener noreferrer">پاسخ در کانال اصلی ↗</a>}
    </div>

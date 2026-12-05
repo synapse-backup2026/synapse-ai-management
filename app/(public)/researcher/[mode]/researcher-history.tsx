@@ -1,3 +1,4 @@
+import {readResearcherCorrespondence} from '../../../../lib/researcher-correspondence';
 import {ResearcherOrderReport} from '../../../../components/researcher-order-report';
 import {storedResearcherOrderReport} from '../../../../lib/researcher-order-report';
 import {db} from '../../../../lib/staff-server';
@@ -25,6 +26,7 @@ function orderSubject(row:IntakeRow){
 
 export async function ResearcherHistory({accountId,kind,archive=false}:{accountId:string;kind:'order'|'sample'|'ticket';archive?:boolean}){
  let rows:IntakeRow[];
+ const replies=new Map<string,Awaited<ReturnType<typeof readResearcherCorrespondence>>>();
  try{
   const result=await db().prepare(`
    SELECT * FROM (
@@ -51,6 +53,14 @@ export async function ResearcherHistory({accountId,kind,archive=false}:{accountI
    ${archive?'':'LIMIT 100'}
   `).bind(accountId,'researcher:'+accountId,accountId,kind).all<IntakeRow>();
   rows=result.results;
+  if(kind==='ticket'&&rows.length){
+   const messages=await readResearcherCorrespondence(accountId,true);
+   for(const message of messages.reverse()){
+    const ticket=replies.get(message.request_id)||[];
+    ticket.push(message);
+    replies.set(message.request_id,ticket);
+   }
+  }
  }catch(error){
   console.error('Unable to load researcher intake history',error);
   return <p role="alert">بارگذاری سوابق انجام نشد. صفحه را دوباره باز کنید.</p>;
@@ -74,6 +84,10 @@ export async function ResearcherHistory({accountId,kind,archive=false}:{accountI
     <td><details><summary>مشاهدهٔ جزئیات</summary>{row.subtype&&<p>{row.subtype}</p>}
      <p>کد پیگیری <bdi>{row.receipt||row.id}</bdi></p>
      {row.reference&&<p>شماره مرجع <bdi>{row.reference}</bdi></p>}
+     {replies.get(row.id)?.map(reply=><article key={reply.id}>
+      <strong>پاسخ پژوهشکده</strong> <time dateTime={reply.created_at}>{date.format(new Date(reply.created_at))}</time>
+      <p className={styles.researcherDescription} dir="auto">{reply.body}</p>
+     </article>)}
     </details></td>
    </tr>)}</tbody>
   </table>

@@ -1,3 +1,4 @@
+import {operationsReplyChannel} from './operations-reply-channel';
 import {hasDataAccess} from './auth-policy';
 import {responsibilityLabel} from './unified-intake-taxonomy';
 import {isWebsiteFormId} from './ticket-sources-mapping';
@@ -148,9 +149,12 @@ export async function operationsEmailReplyAccess(u:any,id:string){
  must(!u.laboratory&&routing?.ownerRole&&!request.archived_at&&mayReadRequestSource(u,request)&&(u.manager||actorRole(u)===routing.ownerRole),'ارسال پاسخ با مسئول اصلی درخواست است.',403);
  return {request,routing};
 }
-export async function authorizeOperationsEmailReply(u:any,id:string,text:string,to:string[],subject:string,replyId:string,hasFiles:boolean){
+export async function authorizeOperationsEmailReply(u:any,id:string,text:string,to:string[],subject:string,replyId:string,hasFiles:boolean,gmailRecipient?:string){
  const {request,routing}=await operationsEmailReplyAccess(u,id);
- must(to.length===1&&to[0]===String(request.email||'').trim().toLowerCase(),'گیرنده پاسخ باید ایمیل ثبت‌شدهٔ همین درخواست باشد.',400);
+ const mode=operationsReplyChannel(request);
+ must(mode&&mode!=='portal','پاسخ این تیکت در کارتابل پژوهشگر ثبت می‌شود.',409);
+ const recipient=gmailRecipient??String(request.email||'').trim().toLowerCase();
+ must(to.length===1&&(mode==='phone'||to[0]===recipient),'گیرنده با مخاطب ثبت‌شدهٔ پیام اصلی مطابقت ندارد.',400);
  must(!routing.attachmentReview,'پیوست ورودی هنوز بررسی نشده است.',409);
  must(routing.family!=='A09'&&!/نتیجه نهایی|گزارش نهایی|فایل نتایج/.test(text),'تحویل رسمی نتیجه از گردش تأیید و تحویل پرونده انجام می‌شود.',409);
  const sensitive=responseKind(routing,text)||responseKind(routing,subject);
@@ -183,6 +187,33 @@ export async function dispatchWrite(u:any,b:any,provider?:{from:string}){allowAc
   const p=await position(m.ownerRole),order=await writeWorkflow(u,{action:'order_save',create_key:'dispatch-order:'+r.id,researcher_id:researcher,title:r.title,current_position_id:p.id,scope_type:'institute',scope_id:'',next_action:'بررسی درخواست ثبت سفارش',follow_up_date:r.due,status:'awaiting_order_confirmation'});
   await writeWorkflow(u,{action:'order_link',order_id:order.id,revision:order.revision,target_type:'operation',target_id:r.id,reason:'اتصال درخواست پذیرش تأییدشده به پرونده مرکزی'});
   await db().batch([db().prepare('UPDATE ops_items SET routing=?,updated_at=?,revision=revision+1 WHERE id=?').bind(JSON.stringify({...m,orderId:order.id,researcherId:researcher}),now(),r.id),await event(r.id,u,'dispatch-case-linked',{order_id:order.id,researcher_id:researcher})]);return {ok:true,id:r.id,order_id:order.id};
+ }
+ if(action==='dispatch_portal_reply'){
+  await operationsEmailReplyAccess(u,r.id);
+  must(operationsReplyChannel(r)==='portal','این درخواست به کارتابل پژوهشگر متصل نیست.',409);
+  const accountId=JSON.parse(r.source_labels).researcher_account_id;
+  const text=String(b.body??'').trim(),key=String(b.key||'');
+  must(text&&text.length<=12000&&/^[a-f0-9-]{36}$/i.test(key),'متن یا شناسه پاسخ معتبر نیست.');
+  must(await db().prepare('SELECT id FROM researcher_accounts WHERE id=?').bind(accountId).first(),'حساب پژوهشگر پیدا نشد.',409);
+  must(!m.attachmentReview,'پیوست ورودی هنوز بررسی نشده است.',409);
+  must(!/نتیجه نهایی|گزارش نهایی|فایل نتایج/.test(text),'تحویل رسمی نتیجه از گردش تأیید و تحویل پرونده انجام می‌شود.',409);
+  const acknowledgement=/^(?:انجام شد|ارسال شد|اصلاح شد|فاکتور(?: شما)? اصلاح شد)[.!؟،\s]*$/.test(text);
+  if(!acknowledgement&&responseKind(m,text)){
+   must(await approvedEmailDraft(r.id,short(b.replyId,160),text),'ابتدا پیش‌نویس همین پاسخ را ثبت و در گردش کار تأیید کنید.',409);
+   must(!(await tasks(r.id)).some(task=>task.status!=='done'),'اقدام‌های وابسته به پاسخ تأییدشده هنوز کامل نشده‌اند.',409);
+  }
+  const messageId='portal:'+await digest(r.id+':'+u.email+':'+key);
+  const communication=uid();
+  const [written]=await db().batch([db().prepare(`INSERT INTO ops_communications
+   (id,request_id,source_key,direction,channel,sender,recipient,body,metadata,delivery_status,message_id,created_by,created_at)
+   VALUES(?,?,?,'outbound','website',?,?,?,?, 'sent',?,?,?) ON CONFLICT(source_key) DO NOTHING`)
+   .bind(communication,r.id,messageId,u.email,'researcher:'+accountId,text,JSON.stringify({portal_account_id:accountId}),messageId,u.email,now()),
+   await event(r.id,u,'dispatch-reply-sent',{id:communication,channel:'website'},true)]);
+  if(!written.meta.changes){
+   const prior=await db().prepare('SELECT body FROM ops_communications WHERE source_key=? AND request_id=?').bind(messageId,r.id).first<{body:string}>();
+   must(prior?.body===text,'شناسه پاسخ قبلاً برای متن دیگری استفاده شده است.',409);
+  }
+  return {ok:true,delivery_status:'sent'};
  }
  if(action==='dispatch_reply'){
   must(!u.laboratory&&(u.manager||role===m.ownerRole),'ثبت پاسخ با مسئول اصلی است.',403);must(communicationChannels.some(c=>c.id===(b.channel||r.channel)),'کانال پاسخ معتبر نیست.');const text=short(b.body,12000);must(text,'متن پاسخ لازم است.');const sent=b.delivery_status==='sent';let release:any=null;const approvalKind=responseKind(m,text),sensitive=!!approvalKind;if(sent){must(b.message_id&&b.sent_at&&Number.isFinite(Date.parse(b.sent_at))&&Date.parse(b.sent_at)<=Date.now()&&b.sourceUrl&&/^https:\/\//.test(b.sourceUrl),'ارسال واقعی به شناسه پیام، زمان و سند کانال نیاز دارد.',409);const gate=await deliveryAllowed(r,m.partyKind==='customer'&&/نتیجه نهایی|گزارش نهایی|فایل نتایج/.test(text));must(gate.ok,'تأییدهای مالی و علمی تحویل نتیجه کامل نیست.',409);release=gate.release||null;if(m.family==='A09')must(short(b.recipient,240)&&short(b.delivered_to,180)&&short(b.delivered_by,180),'گیرنده، تحویل‌دهنده و تحویل‌گیرنده واقعی نتیجه لازم است.',409);if(sensitive)must(await approvedEmailDraft(r.id,short(b.replyId,160),text),'ابتدا پیش‌نویس همین پاسخ باید توسط مسئول مجاز تأیید شود.',409);

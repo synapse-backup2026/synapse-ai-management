@@ -83,14 +83,6 @@
 .ops-reception > main .ops-reception-actions .ops-call-state { position:relative; }
 .ops-reception-actions button svg{flex-shrink:0}
 .ops-module .ops-outbound-link{display:inline-flex;margin-block:4px}
-.ops-module .ops-email-composer fieldset{
- display:grid;
- gap:12px;
- min-width:0;
- padding:0;
- border:0;
-}
-.ops-module .ops-email-composer input[type=file]{width:100%;min-width:0}
 .ops-reception > main .page-heading{margin-bottom:7px}
 .ops-reception .communication-channels{margin:5px 0;gap:5px}
 .ops-reception .communication-channels button{min-height:55px;padding:4px;gap:3px}
