@@ -326,7 +326,13 @@
 .reception-mailbox nav>a small{margin-inline-start:auto;color:#536c85}
 .reception-mailbox-sources{margin-inline-start:8px;padding-inline-start:4px;border-inline-start:1px solid #d6e2ed}
 .reception-mailbox-sources a{font-size:11px}
-.reception-mailbox-sources details>summary{padding:5px 8px;color:#536c85}
+.reception-incoming-sources{padding-block-end:6px;margin-block-end:4px;border-block-end:1px solid #c5d6e8}
+.reception-other-sources>summary{display:grid;grid-template-columns:18px minmax(0,1fr) auto 13px;align-items:center;gap:6px;min-height:26px;padding:2px 7px;border-radius:6px;list-style:none;font-size:11px}
+.reception-other-sources>summary::-webkit-details-marker{display:none}
+.reception-other-sources>summary:hover,.reception-other-sources>summary:focus-visible{background:#e8eff8}
+.reception-other-sources>summary[data-selected=true]{background:#dceafd;color:#144d90;font-weight:750}
+.reception-other-sources[open] .reception-sources-chevron{transform:rotate(180deg)}
+.reception-other-links{display:grid;gap:2px;margin-inline-start:13px;border-inline-start:1px solid #d6e2ed}
 .reception-mailbox-main{grid-area:list;min-width:0}
 .reception-mailbox-main .ops-staff-filters{margin:0 0 6px;padding:6px;gap:4px;background:transparent;box-shadow:none}
 .reception-mailbox-main .ops-staff-foot small{display:none}
@@ -364,6 +370,8 @@
 }
 .reception-search{display:flex;align-items:center;gap:6px;flex:1;min-width:0;height:var(--reception-control-height);border:1px solid #a9bfda;border-radius:8px;padding:0 8px;color:#1659ad;background:#fff}
 .reception-search input{flex:1;width:100%;min-width:0;border:0;background:transparent;padding:4px 2px;color:#183551}
+.ops-module .reception-search input:is(:focus,:focus-visible){outline:none;box-shadow:none}
+.reception-search:focus-within{border-color:#596fc4;outline:2px solid #596fc4;outline-offset:-1px}
 .reception-search svg{flex:none}
 .reception-guide{position:relative;margin:0;padding:0;background:#f8fbff}
 .reception-guide>summary{list-style:none;cursor:pointer}
