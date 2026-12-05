@@ -150,6 +150,11 @@ button[aria-disabled="true"]{opacity:.58}
 #conditionHint{color:#931f29;margin:0}
 
 @media(max-width:480px){.policy-grid,.conditions-grid{grid-template-columns:minmax(0,1fr)}}
+
+.case-sheet-table{overflow:auto}.case-sheet-table table{width:100%;border-collapse:collapse;font-size:.84rem;text-align:right}
+.case-sheet-table th,.case-sheet-table td{padding:7px;border-bottom:1px solid #dfe7ef;min-width:72px}
+.case-sheet-table th{background:#edf3fb;color:#23436d;white-space:nowrap}
+.case-sheet-table tr:hover td{background:#f2f7fc;cursor:pointer}.case-sheet-table bdi{overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -207,6 +212,7 @@ const referralsOnly=live&&new URLSearchParams(location.search).get('mode')==='re
 if(embedded)document.documentElement.dataset.embedded='';
 const researcherSubmissions=live&&new URLSearchParams(location.search).get('mode')==='researcher-submissions';
 const scopedProject=new URLSearchParams(location.search).get('project');
+const caseWizard=document.querySelector('.shell');
 const endpoint='/api/sample-intake/researcher';
 const sheetEndpoint=(referrals=false)=>{
  const params=new URLSearchParams();
@@ -217,8 +223,9 @@ const sheetEndpoint=(referrals=false)=>{
  return endpoint+(params.size?'?'+params:'');
 };
 let caseContact={};
+let caseResearcherForm=false;
 let currentRevision=0, saving=false, canCreate=!live, canEdit=!live, canRefer=!live;
-const locked=()=>live&&(referralsOnly||!canCreate||(currentRevision>0&&!canEdit));
+const locked=()=>live&&(referralsOnly||!canCreate||caseResearcherForm||(currentRevision>0&&!canEdit));
 const storageKey='synapse-sample-form-preview-v1';
 const oldAssays=[1,2,3,4,5,6];
 const form=document.querySelector('#wizard');
@@ -685,7 +692,7 @@ function destinationOptions(record){
 }
 function drawArchive(){
  const q=normal(search.value);
- const matches=records.filter(r=>normal(r.sheet.name).includes(q)||normal(r.sheet.invoice).includes(q)||normal(r.sheet.mobile||'').includes(q));
+ const matches=records.filter(r=>normal(r.sheet.name).includes(q)||normal(r.sheet.invoice).includes(q)||normal(r.sheet.mobile||'').includes(q)||normal(r.id).includes(q));
  const collator=new Intl.Collator('fa',{numeric:true});
  matches.sort((a,b)=>collator.compare(a.sheet.name,b.sheet.name)||collator.compare(a.sheet.invoice,b.sheet.invoice)||b.updatedAt.localeCompare(a.updatedAt));
  const size=10;
@@ -693,13 +700,28 @@ function drawArchive(){
  const view=matches.slice(page*size,(page+1)*size);
  let group='';
  document.querySelector('#archiveCount').textContent=fa(records.length);
+ if(scopedProject&&view.length){
+  const rowActions=record=>`<button type="button" data-open aria-label="مشاهدهٔ برگه">↗</button>
+    ${canRefer?`<select aria-label="مقصد پرونده">${destinationOptions(record)}</select>`:''}
+    ${canEdit&&!record.submittedByResearcher?'<button type="button" data-remove-sheet>حذف برگه</button>':''}`;
+  document.querySelector('#records').innerHTML=`<div class="case-sheet-table"><table><thead><tr>
+   ${['شناسه برگه نمونه','عنوان یا نوع نمونه','مقدار اظهارشده','واحد','تاریخ ثبت','ثبت‌کننده','وضعیت فرم','مشاهده'].map(label=>`<th scope="col">${label}</th>`).join('')}
+   </tr></thead><tbody>${view.flatMap(record=>record.sheet.samples.map(sample=>{
+    const amount=Number(digits(sample.count))*Number(digits(sample.amount));
+    const date=record.registeredAt&&Number.isFinite(Date.parse(record.registeredAt))?new Intl.DateTimeFormat('fa-IR-u-ca-persian',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Tehran'}).format(new Date(record.registeredAt)):'—';
+    return `<tr data-id="${safe(record.id)}"><td><bdi>${safe(record.id)}</bdi></td><td>${safe(sample.name||types[sample.type]||'—')}</td><td>${Number.isFinite(amount)?fa(amount):'—'}</td>
+     <td>${safe(units[sample.unit]||'—')}</td><td>${safe(date)}</td><td>${safe(record.submittedByResearcher?record.sheet.name:record.sheet.registeredBy||'پذیرش')}</td>
+     <td>${safe(record.destination?'ارجاع به '+record.destination:'ثبت‌شده')}</td><td>${rowActions(record)}</td></tr>`;
+   })).join('')}</tbody></table></div><div class="actions"><button type="button" data-page="-1" ${page===0?'disabled':''}>صفحهٔ قبل</button><small>${fa(page+1)} از ${fa(Math.ceil(matches.length/size))}</small><button type="button" data-page="1" ${(page+1)*size>=matches.length?'disabled':''}>صفحهٔ بعد</button></div>`;
+  return;
+ }
  document.querySelector('#records').innerHTML=view.length?view.map(record=>{
   const sheet=record.sheet, heading=sheet.name.trim(), newGroup=group!==heading;group=heading;
   return (newGroup?`<h3><bdi>${safe(heading)}</bdi></h3>`:'')+`<div class="record" data-id="${safe(record.id)}"><div><bdi>${safe(sheet.invoice||'بدون شماره فاکتور')}</bdi> <small>${sheet.mobile?'· '+safe(sheet.mobile)+' ':''}· ${fa(totalContainers(sheet))} ظرف / نمونه</small></div><div class="row"><button type="button" data-open>باز کردن</button>${canRefer?`<select aria-label="مقصد پرونده">${destinationOptions(record)}</select>`:record.destination?`<small>${safe(record.destination)}</small>`:''}${canEdit&&live?'<button type="button" data-remove-sheet>حذف برگه</button>':''}</div></div>`;
  }).join('')+`<div class="actions"><button type="button" data-page="-1" ${page===0?'disabled':''}>صفحهٔ قبل</button><small>${fa(page+1)} از ${fa(Math.ceil(matches.length/size))}</small><button type="button" data-page="1" ${(page+1)*size>=matches.length?'disabled':''}>صفحهٔ بعد</button></div>`:'<p class="hint">پرونده‌ای برای نمایش وجود ندارد.</p>';
 }
 search.addEventListener('input',()=>{page=0;drawArchive()});
-document.querySelector('#newSheet').addEventListener('click',()=>{if(saving||!canCreate||referralsOnly)return;data=newSheet();currentId=sheetId();currentRevision=0;furthest=0;openSample=0;go(0)});
+document.querySelector('#newSheet').addEventListener('click',()=>{if(saving||!canCreate||referralsOnly)return;caseWizard.hidden=false;caseResearcherForm=false;data=newSheet();currentId=sheetId();currentRevision=0;furthest=0;openSample=0;go(0)});
 document.querySelector('#records').addEventListener('click',async e=>{
  const pager=e.target.closest('[data-page]');
  if(pager){page+=Number(pager.dataset.page);drawArchive();return}
@@ -716,15 +738,18 @@ document.querySelector('#records').addEventListener('click',async e=>{
   finally{drawArchive()}
   return;
  }
- const button=e.target.closest('[data-open]');
+ const button=e.target.closest('[data-open]')||(scopedProject&&!e.target.closest('select,button,a')?e.target.closest('tr[data-id]'):null);
  if(!button)return;
  const record=records.find(r=>r.id===button.closest('[data-id]').dataset.id);
  if(!record||saving)return;
+ caseWizard.hidden=false;
+ caseResearcherForm=!!scopedProject&&record.submittedByResearcher;
  currentRevision=record.revision||0;
  data={...newSheet(),...JSON.parse(JSON.stringify(record.sheet))};
  if(!locked())data.confirmed=false;
  data.samples=data.samples.map(sample=>({...newSample(),...sample,groups:sample.groups?.length?sample.groups:['']}));
  currentId=record.id;stage=2;furthest=2;openSample=0;review=true;message.textContent='';render(true);
+ if(scopedProject)caseWizard.scrollIntoView({block:'start'});
 });
 document.querySelector('#records').addEventListener('change',async e=>{
  const select=e.target;
@@ -781,10 +806,11 @@ async function loadArchive(){
 }
 if(live){
  document.querySelector('#previewBadge').hidden=true;
- document.querySelector('#staffIntakeLink').hidden=referralsOnly;
+ document.querySelector('#staffIntakeLink').hidden=referralsOnly||!!scopedProject;
+ if(scopedProject){caseWizard.before(document.querySelector('#archive'));caseWizard.hidden=true;document.querySelector('#newSheet').textContent='ثبت فرم نمونه';}
  document.querySelector('#newSheet').hidden=true;
- document.querySelector('#archiveTitle').textContent=researcherSubmissions?'ثبت نمونه‌های ثبتی محققان':referralsOnly?'برگه‌های ارجاعی نمونه':'پرونده‌های ذخیره‌شده';
- document.querySelector('#archiveHelp').textContent='برگه‌ها با نام پژوهشگر گروه‌بندی می‌شوند. با نام، شماره تماس یا شماره فاکتور جست‌وجو کنید.';
+ document.querySelector('#archiveTitle').textContent=scopedProject?'فرم‌های ثبت نمونه':researcherSubmissions?'ثبت نمونه‌های ثبتی محققان':referralsOnly?'برگه‌های ارجاعی نمونه':'پرونده‌های ذخیره‌شده';
+ document.querySelector('#archiveHelp').textContent=scopedProject?'این فهرست، فرم‌های اظهار نمونه را نشان می‌دهد. دریافت فیزیکی در گردش و نگهداری نمونه ثبت می‌شود.':'برگه‌ها با نام پژوهشگر گروه‌بندی می‌شوند. با نام، شماره تماس یا شماره فاکتور جست‌وجو کنید.';
  if(embedded||referralsOnly||researcherSubmissions)document.querySelector('#archive').open=true;
  loadArchive();
 }

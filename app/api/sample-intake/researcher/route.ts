@@ -1,3 +1,4 @@
+import {caseSampleSheetScope} from '../../../../lib/case-sample-sheets';
 import {dispatchCreate} from '../../../../lib/dispatch-engine';
 import {digest} from '../../../../lib/staff-auth';
 import {OWNER} from '../../../../lib/staff-policy';
@@ -104,9 +105,9 @@ const payload = z.discriminatedUnion("action", [
 
 type RecordRow = {
   id: string; sheet: string; destination: string; assigned_to: string; assigned_lab_id: string;
-  revision: number; updated_at: string;
+  revision: number; updated_at: string; created_by?:string;
 };
-const fields = "id, sheet, destination, assigned_to, assigned_lab_id, revision, updated_at";
+const fields = "id, sheet, destination, assigned_to, assigned_lab_id, revision, updated_at, created_by";
 const publicRecord = (row: RecordRow, hideContact = false) => {
   const sheet = JSON.parse(row.sheet);
   if (hideContact) Object.assign(sheet, { email: "", mobile: "", org: "" });
@@ -116,7 +117,7 @@ const publicRecord = (row: RecordRow, hideContact = false) => {
     id: row.id, sheet, destination,
     destinationKey: row.assigned_lab_id ? `lab:${row.assigned_lab_id}`
       : row.assigned_to ? `staff:${row.assigned_to}` : destination === warehouse ? "warehouse" : "",
-    revision: row.revision, updatedAt: row.updated_at,
+    revision: row.revision, updatedAt: row.updated_at, registeredAt:sheet.registeredAt||sheet.acceptanceSignedAt||'', submittedByResearcher:row.created_by?.startsWith('researcher:')||false,
   };
 };
 
@@ -184,7 +185,7 @@ async function researcherSheets(request:Request,save=false){
     if(!value.success||value.data.action!=='save'||value.data.revision!==0)return json({error:'اطلاعات برگه معتبر نیست یا برگه قبلاً ثبت شده است.'},400);
     const updatedAt=new Date().toISOString();
     const {id,sheet}=value.data;
-    const signedSheet=JSON.stringify({...sheet,...contact,acceptanceVersion:1,acceptanceSignedAt:updatedAt,acceptanceSignedBy:user.email});
+    const signedSheet=JSON.stringify({...sheet,...contact,registeredAt:updatedAt,acceptanceVersion:1,acceptanceSignedAt:updatedAt,acceptanceSignedBy:user.email});
     const topic='تحویل نمونه یا مواد پروژه';
     const title='برگهٔ تحویل نمونه · '+sheet.invoice;
     await dispatchCreate({email:OWNER,manager:true,name:'پذیرش پژوهشگران'},{
@@ -218,13 +219,15 @@ export async function GET(request: Request) {
     const referralsOnly = mode === "referrals" || !canCreate;
     const submittedByResearcher = researcherSubmissions ? " AND substr(created_by,1,11)='researcher:'" : "";
     const store = db();
+    const readScope=projectId?caseSampleSheetScope:projectCondition;
+    const projectScopeArgs=projectId?[projectId,projectId,projectId]:['',''];
     const rows = user.laboratory
-      ? await store.prepare(`SELECT ${fields} FROM researcher_sample_sheets WHERE deleted_at IS NULL AND assigned_lab_id=? AND ${projectCondition}`).bind(user.laboratoryId,projectId,projectId).all<RecordRow>()
-      : await store.prepare(`SELECT ${fields} FROM researcher_sample_sheets WHERE deleted_at IS NULL AND ${projectCondition}${submittedByResearcher} AND
-          ((assigned_to<>'' AND assigned_to=?) OR
+      ? await store.prepare(`SELECT ${fields} FROM researcher_sample_sheets WHERE deleted_at IS NULL AND assigned_lab_id=? AND ${readScope}`).bind(user.laboratoryId,...projectScopeArgs).all<RecordRow>()
+      : await store.prepare(`SELECT ${fields} FROM researcher_sample_sheets WHERE deleted_at IS NULL AND ${readScope}${submittedByResearcher} AND
+          (?=1 OR (assigned_to<>'' AND assigned_to=?) OR
            (?=1 AND destination IN (?, 'انبار')) OR
            (?=0 AND (created_by=? OR ?=1)))`)
-        .bind(projectId, projectId, user.email, all ? 1 : 0, warehouse, referralsOnly ? 1 : 0, user.email, all ? 1 : 0).all<RecordRow>();
+        .bind(...projectScopeArgs,projectId&&canCreate&&!referralsOnly?1:0,user.email,all?1:0,warehouse,referralsOnly?1:0,user.email,all?1:0).all<RecordRow>();
     const [labs, staff] = all && !referralsOnly
       ? await Promise.all([store.prepare(activeLabs + " ORDER BY name").all<Target>(),
         store.prepare(indexedStaff + " ORDER BY m.name").all<Target>()])
@@ -303,8 +306,12 @@ export async function POST(request: Request) {
           if(oldCase.readonly||invoiceKey(value.sheet.invoice)!==invoiceKey(oldCase.contact?.invoice))return json({error:"تغییر ارتباط برگه با پرونده مجاز نیست."},409);
         }
       }
+      const previous=value.revision>0?await store.prepare("SELECT sheet FROM researcher_sample_sheets WHERE id=? AND deleted_at IS NULL").bind(value.id).first<{sheet:string}>():null;
+      const previousSheet=previous?JSON.parse(previous.sheet):null;
       const signedSheet = JSON.stringify({
         ...value.sheet,
+        registeredAt:previousSheet?.registeredAt||previousSheet?.acceptanceSignedAt||updatedAt,
+        registeredBy:previousSheet?.registeredBy||(!value.revision?String(user.name||'').slice(0,160):''),
         ...(linkedProject ? {projectId:linkedProject} : {}),
         acceptanceVersion: 1,
         acceptanceSignedAt: updatedAt,

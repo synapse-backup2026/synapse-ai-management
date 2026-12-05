@@ -211,12 +211,21 @@ export async function writeLaboratoryCenter(u:any,b:any,origin:string){check(u&&
    const assignments=await centerAssignments(m.draft_form?.assignments||m.center_assignments,catalog(true));
    const allowedRates=new Set(quotationServiceCatalog().filter(service=>service.approved&&service.unitPriceToman!=null).map(service=>service.tariff_id));
    const approved=new Map(approvedTariffServices().filter(rate=>allowedRates.has(rate.tariff_id)).map(rate=>[rate.tariff_id,rate]));
+   const serviceCount=assignments.reduce((sum,group)=>sum+group.services.length,0);
+   check(b.prices===undefined||Array.isArray(b.prices)&&b.prices.length===serviceCount,'تعداد مبالغ و خدمات یکسان نیست.');
+   let index=0;
    const lines=assignments.flatMap(group=>group.services.map((service:any)=>{
-    const rate=approved.get(service.tariff_id);
-    if(!rate||rate.unit!==service.unit)throw Object.assign(new Error('برای «'+service.description+'» تعرفه مصوب با واحد منطبق لازم است.'),{status:409});
-    return {id:crypto.randomUUID(),description:rate.description,area:rate.area,unit:rate.unit,
-     quantity:service.quantity,repeats:1,unit_price:rate.unitPriceToman,tariff_id:rate.tariff_id,
-     tariff_version:rate.version,rate_source:rate.source};
+    const rate=approved.get(service.tariff_id),price=b.prices?.[index++];
+    const accepted=rate&&rate.unit===service.unit?rate:null;
+    const rial=price===undefined&&accepted?accepted.unitPriceToman*10:price;
+    check(typeof rial==='number'&&Number.isSafeInteger(rial)&&rial>=0&&rial%10===0,'مبلغ ریالی هر خدمت باید معادل تومان کامل باشد.');
+    if(accepted&&rial===accepted.unitPriceToman*10)return {id:crypto.randomUUID(),description:accepted.description,
+     area:accepted.area,unit:accepted.unit,quantity:service.quantity,repeats:1,unit_price:accepted.unitPriceToman,
+     tariff_id:accepted.tariff_id,tariff_version:accepted.version,rate_source:accepted.source};
+    const code=String(service.tariff_id||'').split(':').at(-1)||'';
+    return {id:crypto.randomUUID(),description:service.description,area:laboratoryDomains.find(d=>d.id===group.domain)?.title||'',
+     unit:service.unit,quantity:service.quantity,repeats:1,unit_price:rial/10,
+     rate_source:[code,'نرخ اختصاصی مالی'].filter(Boolean).join(' / ')};
    }));
    check(lines.length<=100,'پیش‌نویس مالی حداکثر ۱۰۰ ردیف دارد.');
    const result=await writeFinance(u,{action:'document_save',kind:'invoice',number:m.invoice_number,
