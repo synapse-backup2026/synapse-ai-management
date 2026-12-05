@@ -70,6 +70,17 @@ test('responsibility views match the approved nine-role allocation',async()=>{
  const counts=Object.fromEntries(intakeResponsibleRoles.map(({id})=>[id,
   responsibilityCategories(id).reduce((n,category)=>n+responsibilityTopics(id,category).length,0)
  ]));
- assert.deepEqual(counts,{director:63,senior_research:44,technical_project:20,scientific_project:13,
+ assert.deepEqual(counts,{director:63,senior_research:44,technical_project:11,scientific_project:19,
   scientific_reception:11,finance_manager:3,accountant:4,administrative:9,it_specialist:3});
+});
+
+test('consultations route new requests through approved operational positions',async()=>{
+ const {verifiedUnifiedClassification}=await import('../lib/unified-intake-routing.ts');
+ for(const [category,topic,position] of [
+  ['consult_before','بررسی پروپوزال','scientific_manager'],
+  ['consult_before','امکان‌سنجی پروژه','research_manager'],
+  ['consult_change','تغییر محدوده پروژه','executive_director'],
+  ['consult_results','پیگیری آماده‌شدن نتایج','customer_manager'],
+ ]) assert.equal(verifiedUnifiedClassification(category,topic).position,position);
+ assert.match(verifiedUnifiedClassification('service_orders','درخواست خدمات پژوهشی').position,/^unified_pending_/);
 });

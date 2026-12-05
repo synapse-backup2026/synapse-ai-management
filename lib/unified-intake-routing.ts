@@ -11,10 +11,16 @@ export function unifiedPosition(role:IntakeRoleId):string{
  return exactApprovedPositions[role]||'unified_pending_'+role;
 }
 export const isUnifiedPendingPosition=(code:string)=>code.startsWith('unified_pending_');
+const consultationPositions:Partial<Record<IntakeRoleId,string>>={
+ senior_research:'executive_director',
+ scientific_project:'scientific_manager',
+ technical_project:'research_manager',
+ scientific_reception:'customer_manager',
+};
 export function verifiedUnifiedClassification(category:string,topic:string){
  const classification=intakeDefaultResponsibility(category,topic);
  if(!classification)throw new Error('دسته و موضوع مصوب معتبر نیست.');
- return {...classification,position:unifiedPosition(classification.role),version:2 as const};
+ return {...classification,position:(classification.group==='consultation'?consultationPositions[classification.role]:undefined)||unifiedPosition(classification.role),version:2 as const};
 }
 export function normalizeIranPhone(raw:string){
  const n=String(raw||'').replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)-(c>='۰'?1776:1632))).replace(/[\s()\-]/g,'');

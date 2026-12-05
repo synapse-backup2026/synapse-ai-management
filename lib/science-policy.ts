@@ -1,5 +1,11 @@
-import {hasAccess} from './auth-policy.ts';
+import {hasAccess,hasDataAccess} from './auth-policy.ts';
 export const canScience=(u:any)=>!!u&&!u.laboratory&&(u.manager||hasAccess(u,'results_ops')||hasAccess(u,'science_approve'));
+export function canOpenScientificCenter(user:any) {
+ if(!user||user.laboratory)return false;
+ const scientificUser=['executive','scientific','research','customer'].includes(user.username||user.organizationalUsername)||
+  ['executive_director','scientific_manager','research_manager','customer_manager'].some(role=>user.orgRoles?.includes(role));
+ return canScience(user)||(scientificUser&&['operations','results_ops','calls','billing_ops','projects'].some(scope=>hasDataAccess(user,scope)));
+}
 export const canScienceApprove=(u:any)=>canScience(u)&&(u.manager||hasAccess(u,'science_approve')&&(u.orgMode!=='managed'||u.scientificQualified&&u.orgRoles?.includes('research_manager')));
 export function canReadScience(u:any,c:any){const p=typeof c.payload==='string'?JSON.parse(c.payload):c.payload;return canScience(u)&&(u.manager||hasAccess(u,'research_supervision')||p.assignee===u.email||p.reviewer===u.email||p.collaborators?.includes(u.email))}
 export function canEditScience(u:any,c:any){const p=typeof c.payload==='string'?JSON.parse(c.payload):c.payload;return canReadScience(u,c)&&(u.manager||p.assignee===u.email||p.collaborators?.includes(u.email))}
