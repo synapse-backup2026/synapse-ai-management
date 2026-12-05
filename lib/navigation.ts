@@ -56,7 +56,7 @@ const groupDescriptions:Record<string,string>={
 };
 export function workspaceNavigation(user:any):NavGroup[]{
  const groups=navigationDefinitions(user);
- const order=['operations','work','laboratory-cases','research','laboratories','finance','management'];
+ const order=['operations','work','laboratory-cases','laboratories','research','finance','management'];
  return order.flatMap(id=>{const g=groups.find(g=>g.id===id);return g?[g]:[]});
 }
 export function routeRegistry(user:any){

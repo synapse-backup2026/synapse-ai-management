@@ -72,6 +72,10 @@
 .unified-workspace #workspace-navigation .nav-group-title{
   color:#eaf2ff;min-height:39px;padding:7px 9px;font-size:12px;
 }
+.unified-workspace #workspace-navigation a.nav-group-title{text-decoration:none}
+.unified-workspace #workspace-navigation a.nav-group-title[aria-current="page"]{
+  background:#4c87c040;color:#fff;border-radius:8px;
+}
 .unified-workspace #workspace-navigation .nav-group-title svg,
 .unified-workspace #workspace-navigation .nav-subgroup-title svg{color:#b6ccef}
 .unified-workspace #workspace-navigation .nav-group-links{gap:1px;padding-bottom:4px}

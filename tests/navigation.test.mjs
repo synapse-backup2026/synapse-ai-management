@@ -5,9 +5,9 @@ import {workspaceNavigation,activeNavigation,routeRegistry,resolveWorkspaceRoute
 const owner={email:'ekramiihamid@gmail.com',manager:true,permissions:[]};
 test('workspace keeps distinct case, research and laboratory groups and all eight finance destinations',()=>{
  const groups=workspaceNavigation(owner);
- assert.deepEqual(groups.map(g=>g.id),['operations','work','laboratory-cases','research','laboratories','finance','management']);
+ assert.deepEqual(groups.map(g=>g.id),['operations','work','laboratory-cases','laboratories','research','finance','management']);
  const research=groups.find(g=>g.id==='research');
- assert.equal(research.label,'مرکز مشاوره علمی');
+ assert.equal(research.label,'مدیریت امور علمی');
  assert.deepEqual(research.items.map(i=>i.href),['/work/science']);
  assert.deepEqual(groups.find(g=>g.id==='laboratory-cases').items.map(i=>i.href),['/laboratories','/finance/invoices','/operations?view=researcher-orders','/sample-intake?mode=researcher-submissions']);
  assert.deepEqual(groups.find(g=>g.id==='work').items.map(i=>i.href),['/staff?view=dashboard']);
