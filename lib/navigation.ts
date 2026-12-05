@@ -17,7 +17,6 @@ function navigationDefinitions(user:any):NavGroup[]{const can=(scope:string)=>ha
  },
 {id:'laboratories',label:'آزمایشگاه‌های پژوهشکده',items:laboratoryDomains.map(d=>item(d.title,'/laboratories?domain='+d.id,can('lab')||can('lab_operations')||can('sample_intake')||can('research_supervision')))},
  {id:'finance',label:'مالی و قراردادها',items:[
- item('داشبورد مالی','/finance/dashboard',can('finance_ops')),
  item('تنخواه','/finance/petty-cash',can('petty_cash')||can('finance_ops')),
  item('برآورد و پیش‌فاکتور','/finance/pricing',can('finance_ops')||can('quote_ops')),
  item('قراردادها و اصلاحیه‌ها','/finance/contracts',can('finance_ops')),
@@ -78,6 +77,7 @@ export function resolveWorkspaceRoute(path:string,query:URLSearchParams,user:any
  if(path==='/operations'&&query.get('view')==='tickets')return {label:'تیکت و پشتیبانی',group:'research',groupTitle:'تیکت‌ها و پشتیبانی',href:'/operations?view=tickets'};
  if(path==='/operations'&&query.get('view')==='dispatch')return {label:'مدیریت و پیگیری درخواست‌ها',group:'management',groupTitle:'مدیریت و راهبری پژوهشکده',href:'/operations?view=dispatch'};
  const alias=routeAliases[path];
+ if((alias||path)==='/finance/dashboard')return {label:'داشبورد مالی',group:'finance',groupTitle:'مالی و قراردادها',href:'/finance/dashboard'};
  if(alias)return registry.find(route=>route.href===alias);
  if(path==='/staff'&&query.get('view')==='cases')return {label:'پرونده‌های ارجاع‌شده',group:'work',groupTitle:'مدیریت وظایف من',href:'/staff?view=cases'};
  // Hidden resource and legacy views stay reachable with a meaningful location.
