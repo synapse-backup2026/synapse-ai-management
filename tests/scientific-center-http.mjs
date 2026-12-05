@@ -32,6 +32,11 @@ assert.ok(oldEmailLink.url.includes('/operations?channel=gmail&id=gmail-message'
  oldEmailLink.html.includes('/operations?channel=gmail&amp;id=gmail-message'));
 const scientificRequests=await req('/work/science?source=request','a');
 assert.match(scientificRequests.html,/id=gmail-message&amp;channel=gmail/);
+const consultation=await req('/work/science?category=consult_before&topic='+encodeURIComponent('بررسی پروپوزال'),'a');
+assert.equal(consultation.status,200);
+assert.doesNotMatch(consultation.html,/منابع عملیاتی/);
+assert.match(consultation.html,/id=gmail-message&amp;channel=gmail/);
+assert.match(consultation.html,/id=real-site-ticket&amp;view=tickets/);
 const hidden=await req('/work/science?category=consult_before','c');
 assert.doesNotMatch(hidden.html,/بررسی پروپوزال آزمایشی/);
 const action={case_id:'study-1',revision:0,action:'opinion_request',recipient:'research@fixture.invalid',body:'INTERNAL-OPINION-FIXTURE'};

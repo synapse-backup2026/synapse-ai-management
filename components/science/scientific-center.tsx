@@ -70,10 +70,6 @@ export function ScientificCenter({rows,query,email,mayOpenCases,mayCreate}:{rows
     </div>;
    })}</div>
   </section>
-  <section aria-labelledby="scientific-sources">
-   <h2 id="scientific-sources">منابع عملیاتی</h2>
-   <div className={styles.sources}>{scienceSources.map(item=><Link aria-current={source===item?'true':undefined} href={filterLink({source:source===item?'':item.id})} key={item.id}>{item.title}{'description' in item&&<small>{item.description}</small>}</Link>)}</div>
-  </section>
   <section aria-labelledby="scientific-communication">
    <h2 id="scientific-communication">ارتباطات و هم‌اندیشی علمی</h2>
    <div className={styles.topics}>
