@@ -5,13 +5,13 @@ export type NavItem={label:string,href:string,enabled:boolean,category?:string};
 export type NavGroup={id:string,label:string,items:NavItem[]};
 function navigationDefinitions(user:any):NavGroup[]{const can=(scope:string)=>hasAccess(user,scope);const item=(label:string,href:string,enabled=true,category?:string)=>({label,href,enabled,...(category?{category}:{})});if(user.laboratory)return [{id:'management',label:'مدیریت و راهبری پژوهشکده',items:[item('مدیریت و پیگیری درخواست‌ها','/operations?view=dispatch')]},{id:'operations',label:'پذیرش و ارتباطات',items:[item('پذیرش، ارتباط و پشتیبانی','/operations'),item('تیکت و پشتیبانی','/operations?view=tickets')]},{id:'laboratory-cases',label:'مدیریت پرونده پژوهشگران',items:[item('اطلاعات جامع پرونده پروژه‌ها','/laboratories')]},{id:'laboratories',label:'آزمایشگاه‌های پژوهشکده',items:laboratoryDomains.map(d=>item(d.title,'/laboratories?domain='+d.id))}];return [
 {id:'operations',label:'پذیرش و ارتباطات',items:[item('پذیرش، ارتباط و پشتیبانی','/operations',user.manager||['operations','calls','billing_ops','results_ops'].some(can)),item('تیکت و پشتیبانی','/operations?view=tickets',user.manager||['operations','billing_ops','results_ops'].some(can))]},
-{id:'work',label:'کارتابل و برنامه‌ریزی',items:[item('کارتابل و برنامه‌ریزی','/staff?view=dashboard')]},
+{id:'work',label:'داشبورد برنامه‌ریزی من',items:[item('داشبورد برنامه‌ریزی من','/staff?view=dashboard')]},
 {id:'research',label:'مدیریت امور علمی',items:[item('مدیریت امور علمی','/work/science',canOpenScientificCenter(user))]},
  {id:'laboratory-cases',label:'مدیریت پرونده پژوهشگران',items:[
  item('اطلاعات جامع پرونده پروژه‌ها','/laboratories',can('lab')||can('lab_operations')||can('sample_intake')||can('research_supervision')||can('finance_ops')||can('customer_ops')),
  item('پرونده‌های مالی پروژه‌ها','/finance/invoices',can('finance_ops')),
  item('سفارش‌های ثبتی محققان','/operations?view=researcher-orders',user.manager||['operations','calls','billing_ops','results_ops','administration_ops','security_ops'].some(scope=>hasDataAccess(user,scope))),
- item('ثبت نمونه‌های ثبتی محققان','/sample-intake?mode=researcher-submissions',user.manager||can('lab_operations')||['sample_intake','research_supervision'].some(scope=>hasDataAccess(user,scope))),
+ item('فرم‌های ثبت‌شده پژوهشگران','/sample-intake?mode=researcher-submissions',user.manager||can('lab_operations')||['sample_intake','research_supervision'].some(scope=>hasDataAccess(user,scope))),
  ],
  },
 {id:'laboratories',label:'آزمایشگاه‌های پژوهشکده',items:laboratoryDomains.map(d=>item(d.title,'/laboratories?domain='+d.id,can('lab')||can('lab_operations')||can('sample_intake')||can('research_supervision')))},
@@ -56,7 +56,7 @@ const groupDescriptions:Record<string,string>={
 };
 export function workspaceNavigation(user:any):NavGroup[]{
  const groups=navigationDefinitions(user);
- const order=['operations','work','laboratory-cases','laboratories','research','finance','management'];
+ const order=['operations','work','research','laboratory-cases','finance','laboratories','management'];
  return order.flatMap(id=>{const g=groups.find(g=>g.id===id);return g?[g]:[]});
 }
 export function routeRegistry(user:any){
@@ -77,7 +77,7 @@ export function resolveWorkspaceRoute(path:string,query:URLSearchParams,user:any
  if(path==='/operations'&&query.get('view')==='dispatch')return {label:'مدیریت و پیگیری درخواست‌ها',group:'management',groupTitle:'مدیریت و راهبری پژوهشکده',href:'/operations?view=dispatch'};
  const alias=routeAliases[path];
  if(alias)return registry.find(route=>route.href===alias);
- if(path==='/staff'&&query.get('view')==='cases')return {label:'پرونده‌های ارجاع‌شده',group:'work',groupTitle:'کارتابل و برنامه‌ریزی',href:'/staff?view=cases'};
+ if(path==='/staff'&&query.get('view')==='cases')return {label:'پرونده‌های ارجاع‌شده',group:'work',groupTitle:'داشبورد برنامه‌ریزی من',href:'/staff?view=cases'};
  // Hidden resource and legacy views stay reachable with a meaningful location.
  const resources:Record<string,string>={'/manage/lab':'منابع آزمایشگاه','/manage/tariffs':'بانک تعرفه و قوانین','/manage/management':'منابع مدیریت و توسعه'};
  if(resources[path])return {label:resources[path],group:'management',groupTitle:'مدیریت و راهبری پژوهشکده',href:path};

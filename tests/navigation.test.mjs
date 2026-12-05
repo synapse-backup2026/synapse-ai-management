@@ -3,14 +3,16 @@ import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
 import {workspaceNavigation,activeNavigation,routeRegistry,resolveWorkspaceRoute,workspacePreviews} from '../lib/navigation.ts';
 const owner={email:'ekramiihamid@gmail.com',manager:true,permissions:[]};
-test('workspace keeps distinct case, research and laboratory groups and all eight finance destinations',()=>{
+test('workspace uses the approved sidebar order and keeps all eight finance destinations',()=>{
  const groups=workspaceNavigation(owner);
- assert.deepEqual(groups.map(g=>g.id),['operations','work','laboratory-cases','laboratories','research','finance','management']);
+ assert.deepEqual(groups.map(g=>g.id),['operations','work','research','laboratory-cases','finance','laboratories','management']);
  const research=groups.find(g=>g.id==='research');
  assert.equal(research.label,'مدیریت امور علمی');
  assert.deepEqual(research.items.map(i=>i.href),['/work/science']);
  assert.deepEqual(groups.find(g=>g.id==='laboratory-cases').items.map(i=>i.href),['/laboratories','/finance/invoices','/operations?view=researcher-orders','/sample-intake?mode=researcher-submissions']);
  assert.deepEqual(groups.find(g=>g.id==='work').items.map(i=>i.href),['/staff?view=dashboard']);
+ assert.equal(groups.find(g=>g.id==='work').label,'داشبورد برنامه‌ریزی من');
+ assert.equal(groups.find(g=>g.id==='laboratory-cases').items.at(-1).label,'فرم‌های ثبت‌شده پژوهشگران');
  assert.ok(!groups.some(g=>g.items.some(i=>i.href==='/laboratories?view=new')));
  assert.ok(!research.items.some(i=>i.href==='/work/projects'||i.href==='/work/mail'));
  assert.deepEqual(routeRegistry(owner).filter(i=>i.group==='finance'||i.href==='/finance/invoices').map(i=>i.href),[
@@ -26,7 +28,7 @@ test('workspace keeps distinct case, research and laboratory groups and all eigh
 });
 test('active route resolves calls, dispatch, work views, laboratory domains and aliases exactly',()=>{
  assert.equal(activeNavigation('/operations',new URLSearchParams('source=incoming'),'/operations'),false);
- for(const [path,query,title]of [['/operations','source=incoming','پذیرش، ارتباط و پشتیبانی'],['/operations','view=dispatch','مدیریت و پیگیری درخواست‌ها'],['/staff','','کارتابل و برنامه‌ریزی'],['/staff','view=cases','پرونده‌های ارجاع‌شده'],['/laboratories','','اطلاعات جامع پرونده پروژه‌ها'],['/work/finance','','داشبورد مالی'],['/manage/finance','resources=1','منابع و سوابق مالی']])assert.equal(resolveWorkspaceRoute(path,new URLSearchParams(query),owner).label,title);
+ for(const [path,query,title]of [['/operations','source=incoming','پذیرش، ارتباط و پشتیبانی'],['/operations','view=dispatch','مدیریت و پیگیری درخواست‌ها'],['/staff','','داشبورد برنامه‌ریزی من'],['/staff','view=cases','پرونده‌های ارجاع‌شده'],['/laboratories','','اطلاعات جامع پرونده پروژه‌ها'],['/work/finance','','داشبورد مالی'],['/manage/finance','resources=1','منابع و سوابق مالی']])assert.equal(resolveWorkspaceRoute(path,new URLSearchParams(query),owner).label,title);
  assert.equal(activeNavigation('/staff',new URLSearchParams('view=board'),'/staff?view=plans'),false);
 });
 test('home previews expose only existing enabled destinations without granting API access',()=>{
