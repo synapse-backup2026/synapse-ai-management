@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import {ClipboardCheck,FileSearch,FlaskConical,MessagesSquare,Plus} from 'lucide-react';
+import {ChevronDown,ClipboardCheck,FileSearch,FlaskConical,MessagesSquare,Plus} from 'lucide-react';
 import {opsStatuses} from '../../lib/ops-policy';
 import {tehranDay} from '../../lib/operations-date-filter';
 import {scienceCounters,scienceGroups,scienceSources,type ScientificRow} from '../../lib/scientific-center-policy';
@@ -48,14 +48,27 @@ export function ScientificCenter({rows,query,email,mayOpenCases,mayCreate}:{rows
    <div className={styles.groups}>{scienceGroups.map((item,index)=>{
     const Icon=icons[index];
     const counts=rows?scienceCounters(rows.filter(row=>row.category===item.id),today):null;
-    return <Link key={item.id} className={styles.group} aria-current={group===item?'true':undefined}
-     href={filterLink({category:group===item?'':item.id,topic:''})}>
-     <span className={styles.groupIcon}><Icon size={20} aria-hidden="true"/></span><strong>{item.title}</strong>
-     <small>{number.format(item.topics.length)} زیرشاخه</small>
-     {counts&&<dl>{metrics.map(([key,label])=><div key={key}><dt>{label}</dt><dd>{number.format(counts[key])}</dd></div>)}</dl>}
-    </Link>;
+    const active=group===item;
+    return <div key={item.id} className={styles.group} data-active={active}>
+     <Link className={styles.groupLink} aria-current={active?'true':undefined}
+      href={filterLink({category:active?'':item.id,topic:''})}>
+      <span className={styles.groupIcon}><Icon size={20} aria-hidden="true"/></span><strong>{item.title}</strong>
+      {counts&&<dl>{metrics.map(([key,label])=><div key={key}><dt>{label}</dt><dd>{number.format(counts[key])}</dd></div>)}</dl>}
+     </Link>
+     <details className={styles.groupDetails} open={active}>
+      <summary>
+       <span>مشاهدهٔ زیرشاخه‌ها ({number.format(item.topics.length)})</span>
+       <ChevronDown size={16} aria-hidden="true"/>
+      </summary>
+      <ul className={styles.groupTopics}>
+       {item.topics.map(entry=><li key={entry.title}>
+        <Link prefetch={false} aria-current={topic===entry?'true':undefined}
+         href={filterLink({category:item.id,topic:topic===entry?'':entry.title})}>{entry.title}</Link>
+       </li>)}
+      </ul>
+     </details>
+    </div>;
    })}</div>
-   {group&&<div className={styles.topics}>{group.topics.map(item=><Link aria-current={topic===item?'true':undefined} href={filterLink({topic:topic===item?'':item.title})} key={item.title}>{item.title}</Link>)}</div>}
   </section>
   <section aria-labelledby="scientific-sources">
    <h2 id="scientific-sources">منابع عملیاتی</h2>

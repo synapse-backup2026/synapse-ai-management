@@ -7,12 +7,19 @@ async function req(path,actor,body){
  const raw=await response.text();
  return {status:response.status,html:raw,json:response.headers.get('content-type')?.includes('application/json')?JSON.parse(raw):null};
 }
-const page=await req('/work/science?category=consult_before','a');
+const page=await req('/work/science?category=consult_before&source=ticket','a');
 assert.equal(page.status,200);
 assert.match(page.html,/Scientific Management Center/);
 assert.match(page.html,/باز کردن تیکت و پاسخ/);
 assert.match(page.html,/بررسی پرونده/);
 assert.doesNotMatch(page.html,/دریافت میز کار علمی ممکن نشد/);
+const disclosures=[...page.html.matchAll(/<details([^>]*)><summary>(.*?)<\/summary>(.*?)<\/details>/gs)]
+ .filter(([, ,summary])=>summary.includes('مشاهدهٔ زیرشاخه‌ها'));
+assert.deepEqual(disclosures.map(([, , ,topics])=>(topics.match(/<li>/g)||[]).length),[7,6,7,8]);
+assert.deepEqual(disclosures.map(([,attributes])=>/\sopen(?:[=\s]|$)/.test(attributes)),[true,false,false,false]);
+const topicLinks=disclosures.flatMap(([, , ,topics])=>[...topics.matchAll(/href="([^"]+)"/g)].map(([,href])=>new URL(href.replaceAll('&amp;','&'),url)));
+assert.equal(topicLinks.length,28);
+assert.ok(topicLinks.every(({searchParams})=>searchParams.has('category')&&searchParams.has('topic')&&searchParams.get('source')==='ticket'));
 const hidden=await req('/work/science?category=consult_before','c');
 assert.doesNotMatch(hidden.html,/بررسی پروپوزال آزمایشی/);
 const action={case_id:'study-1',revision:0,action:'opinion_request',recipient:'research@fixture.invalid',body:'INTERNAL-OPINION-FIXTURE'};
