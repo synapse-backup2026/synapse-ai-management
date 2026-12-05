@@ -119,6 +119,13 @@ test('a staff reservation grants access after activation, without copying the ca
   assert.ok(reopened.items.some(item=>item.id===routed.id&&item.reply_answered===0));
   const detailsReply=await api.readOperationsData(owner,new URLSearchParams({id:routed.id}));
   assert.deepEqual(detailsReply.communications.find(message=>message.delivery_status==='sent').files,['sample.png']);
+  await sql.query('UPDATE ops_items SET routing=$1 WHERE id=$2',['{}',routed.id]);
+  const recovered=await api.dispatchWrite(owner,{
+   action:'dispatch_reply',id:routed.id,channel:'gmail',body:'پاسخ به ورودی قدیمی',
+   recipient:'auto@example.test',delivery_status:'sent',message_id:'unrouted-provider-test',
+   sent_at:now,sourceUrl:'https://example.test/mail',
+  },{from:'sender@example.test'});
+  assert.equal(recovered.delivery_status,'sent');
   const support=await api.dispatchCreate(owner,{title:'Routine question',sourceBody:'Question',family:'A18',
    channel:'gmail',direction:'inbound',email:'mail-fixture@example.test',sourceKey:'gmail:synapticsite:1234567890abcdef'},true);
   assert.deepEqual((await api.operationsGmailKeys(owner,support.id)).slice(-1),['gmail:synapticsite:1234567890abcdef']);
