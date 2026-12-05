@@ -69,6 +69,10 @@ export type ScientificRow = {
  due:string;
  created:string;
  received?:string;
+ preview?:string;
+ requestSource?:string;
+ requestChannel?:string;
+ answered?:boolean;
  awaitingAssignment?:boolean;
  updated:string;
  sources:ScienceSource[];

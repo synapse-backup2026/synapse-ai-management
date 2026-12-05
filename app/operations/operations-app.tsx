@@ -1,5 +1,6 @@
 'use client';
 
+import {CompactRequestRow,RequestMailboxLinks} from '../../components/operations/compact-request-row';
 import {operationsReplyChannel} from '../../lib/operations-reply-channel';
 import ArchiveListAction,{ArchiveSelection,archiveOperation} from '../../components/workspace/archive-list-action';
 import {memberPositionLabel} from '../../lib/ticket-staff-desk';
@@ -9,7 +10,7 @@ import {HeaderControls,TicketListSkeleton,TicketError,TicketEmpty} from '../../c
 import {ticketSourceLabel} from '../../lib/ticket-sources-mapping';
 import TicketDashboard,{TicketOverviewFrame} from '../../components/operations/ticket-dashboard';
 import {TicketCalendar,RoleSidebar,ResponsibilityArea} from '../../components/operations/ticket-v3-controls';
-import {receiptDateLabel,tehranDay} from '../../lib/operations-date-filter';
+import {tehranDay} from '../../lib/operations-date-filter';
 import {UnifiedIntakeFilters} from '../../components/operations/unified-intake-filters';
 import OperationsEmailComposer,{type EmailTarget} from '../../components/operations/operations-email-composer';
 import OperationsConversation from '../../components/operations/operations-conversation';
@@ -25,9 +26,9 @@ import {mayAssignWork} from '../../lib/work-assignment-policy';
 import {useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
 import {useSearchParams} from 'next/navigation';
-import {Phone,MessageCircle,Send,Camera,Monitor,Blocks,Building2,FolderOpen,PhoneIncoming,Plus,Search,X,ChevronLeft,Mail,FileText,Clock,ShieldCheck} from 'lucide-react';
+import {Phone,MessageCircle,Send,Camera,Monitor,Blocks,Building2,FolderOpen,Plus,Search,X,Mail,Clock,ShieldCheck} from 'lucide-react';
 import {communicationChannels,visitPurposes} from '../../lib/communication-policy';
-import {clientKinds,requestTypes,intakeStates,ticketKinds,intakeFields,isTicket} from '../../lib/intake-policy';
+import {clientKinds,requestTypes,intakeStates,intakeFields,isTicket} from '../../lib/intake-policy';
 import {canUseOps,canUseOpsCategory,requestedAccessScope} from '../../lib/ops-policy';
 const statuses:Record<string,string>={open:'جدید',doing:'در حال پیگیری',waiting:'منتظر پاسخ',review:'نیازمند بررسی',closed:'بسته‌شده'};
 const sources:Record<string,string>={gmail:'Gmail',incoming:'تماس ورودی',manual:'ثبت سامانه'};
@@ -139,10 +140,7 @@ export default function OperationsApp({initialData,initialFilters={}}:{initialDa
   </div>}
   <div className={tickets?'v3-workdesk':'v3-passthrough'} dir="rtl"><div className={tickets?'v3-main':'v3-passthrough'}>
   {tickets&&canSendEmail&&<div className="heading-buttons"><button type="button" className="secondary" onClick={()=>setEmailTarget({})}><Mail size={16}/>ارسال پیام</button></div>}
-  {(reception||isOutbound)&&<nav className="ops-mailbox-tabs" aria-label="صندوق پیام‌ها">
-   <Link className={reception?'primary':'secondary'} aria-current={reception?'page':undefined} href="/operations">ورودی‌ها</Link>
-   <Link className={isOutbound?'primary':'secondary'} aria-current={isOutbound?'page':undefined} href="/operations?direction=outbound">ارسال‌شده‌ها</Link>
-  </nav>}
+  <RequestMailboxLinks active={isOutbound?'sent':reception?'inbox':undefined}/>
   {!tickets&&source!=='incoming'&&!isVisit&&!history&&!researcherOrders&&<div className="communication-channels">{communicationChannels.filter(c=>c.id!=='linkedin'&&(!tickets||c.id!=='phone')).map(c=>{const Icon:any={mail:Mail,phone:Phone,system:Monitor,message:MessageCircle,send:Send,blocks:Blocks,instagram:Camera,linkedin:()=> <b>in</b>}[c.icon];const pending=!['gmail','phone','manual'].includes(c.id);return <button key={c.id} className={channel===c.id?'selected':''} style={{'--channel-color':c.color} as any} onClick={()=>{setChannel(channel===c.id?'':c.id);setOffset(0)}}><Icon size={19}/><b>{c.name}</b><small>{pending?'ثبت دستی · اتصال خودکار ندارد':c.id==='gmail'?'سوابق Gmail':c.id==='phone'?'ثبت و پیگیری تماس':'ثبت در سامانه'}</small></button>})}</div>}
   {!tickets&&!reception&&<section className="ops-received-date" dir="rtl" aria-label="تاریخ دریافت ورودی‌ها" style={{display:'flex',flexWrap:'wrap',alignItems:'center',gap:8,padding:'8px 0'}}><strong style={{fontSize:12}}>تاریخ دریافت</strong>{[['today','امروز'],['yesterday','دیروز'],['week','این هفته'],['month','این ماه'],['custom','انتخاب تاریخ'],['all','همه تاریخ‌ها']].map(([v,label])=><button type="button" key={v} className={datePreset===v?'primary':'secondary'} aria-pressed={datePreset===v} onClick={()=>{setDatePreset(v);setOffset(0)}}>{label}</button>)}{datePreset==='custom'&&<><label>از <input type="date" value={dateFrom} onChange={e=>{setDateFrom(e.target.value);setDateTo(e.target.value);setOffset(0)}}/></label><label>تا <input type="date" min={dateFrom} value={dateTo} onChange={e=>{setDateTo(e.target.value);setOffset(0)}}/></label></>}<label>ترتیب <select value={sortOrder} onChange={e=>{setSortOrder(e.target.value);setOffset(0)}}><option value="desc">جدیدترین</option><option value="asc">قدیمی‌ترین</option></select></label></section>}
   {!tickets&&<div className={reception?'ops-reception-controls':undefined}>
@@ -194,15 +192,27 @@ export default function OperationsApp({initialData,initialFilters={}}:{initialDa
 
 
   {tickets&&<div className="v3-list-heading"><h3>{unifiedRole==='unclassified'?'پیام‌های نیازمند تعیین حوزه':unifiedRole?'پیام‌های مرتبط با '+(intakeResponsibleRoles.find(r=>r.id===unifiedRole)?.label||'مسئولیت نامشخص'):'همه پیام‌های مرتبط'}</h3><label>تعداد در صفحه <select value={ticketPageSize} onChange={e=>{setTicketPageSize(Number(e.target.value));setOffset(0)}}><option value={5}>۵</option><option value={10}>۱۰</option></select></label></div>}
-  <section className="panel ops-list" aria-busy={loading}>{tickets&&data.items.length>0&&<div className="v3-ticket-table-head" aria-hidden="true"><span>منبع</span><span>تاریخ دریافت</span><span>موضوع و خلاصه</span><span>درخواست‌دهنده</span><span>مسئولیت و ارجاع</span><span>وضعیت</span><span>عملیات</span></div>}{tickets&&loading?<TicketListSkeleton size={ticketPageSize}/>:tickets&&error?<TicketError onRetry={()=>void refresh()}/>:data.items.length?data.items.map((item:any)=><div className={'ops-item-row'+(canDeleteData(u)?' ops-owner-archive-row':'')} key={item.id}>{(canDeleteData(u)||tickets&&assignable(item))&&<input type="checkbox" aria-label={'انتخاب '+item.title} disabled={busy||loading} checked={Object.hasOwn(picked,item.id)} onChange={e=>{setPicked(p=>{const n={...p};if(e.target.checked)n[item.id]=item.revision;else delete n[item.id];return n});setBulkResults([])}}/>}{tickets?<button className="ops-item v3-ticket-item" onClick={()=>open(item)}>
-   <span className="v3-row-source">{ticketSourceLabel(item)||communicationChannels.find(c=>c.id===item.channel)?.name||sources[item.sourceType]}</span>
-   <time className="v3-received">{receiptDateLabel(item)}</time>
-   <span className="v3-row-message"><strong>{item.title}</strong><small>{item.sourceBody||item.subtype}</small></span>
-   <span className="v3-row-requester">{[item.clientName,item.reference].filter(Boolean).join(' · ')||'—'}</span>
-   <span className="v3-row-assignee">{intakeResponsibleRoles.find(r=>r.id===(item.displayRole||item.sourceLabels?.intake_role||item.sourceLabels?.ticket_role))?.label||''}<small>{assignedRole(item.assignee)}</small></span>
-   <span className={'status-label '+item.status}>{item.request_state==='awaiting_assignment'?'در صف واحد مسئول':statuses[item.status]}{item.reply_answered!==undefined&&<small> · {Number(item.reply_answered)?'پاسخ داده شد':'نیازمند پاسخ'}</small>}</span>
-   <span className="v3-view">مشاهده <ChevronLeft size={14}/></span>
-  </button>:<button className="ops-item" onClick={()=>open(item)}><span className={'ops-source '+item.sourceType}>{item.isTicket?<MessageCircle size={19}/>:item.sourceType==='incoming'?<PhoneIncoming size={19}/>:<FileText size={19}/>}</span><div className="ops-item-content"><div><span className="kind">{item.sourceLabels?.ticket_topic||item.subtype}</span><span className={'status-label '+item.status}>{item.request_state==='awaiting_assignment'?'در صف واحد مسئول':statuses[item.status]}</span>{item.requestType!=='unknown'&&<span className="kind">{requestTypes[item.requestType]}</span>}{item.isTicket&&<span className="kind">تیکت · {ticketKinds[item.ticketKind]}</span>}</div>{!isOutbound&&item.reply_answered!==undefined&&<span className={'kind '+(Number(item.reply_answered)?'ops-replied':'')}>{Number(item.reply_answered)?'پاسخ داده شد':'نیازمند پاسخ'}</span>}<h3>{item.title}</h3>{isOutbound&&<p>{[item.sent_recipient&&'گیرنده '+item.sent_recipient,item.sent_sender&&'از '+item.sent_sender,item.sent_channel==='website'?'کارتابل پژوهشگر':item.sent_channel==='gmail'?'ایمیل':'',item.sent_at&&date(item.sent_at.slice(0,10))].filter(Boolean).join(' · ')}</p>}<p>{isOutbound?item.sent_preview:[item.clientName,item.organization,item.reference&&'فاکتور / مرجع '+item.reference,item.phone].filter(Boolean).join(' · ')||(item.sourceBody||'').slice(0,110)}</p><small>{ticketSourceLabel(item)||communicationChannels.find(c=>c.id===item.channel)?.name||sources[item.sourceType]} · {receiptDateLabel(item)} · {item.assignee?assignedRole(item.assignee):'در صف واحد مسئول'} · {intakeResponsibleRoles.find(r=>r.id===(item.displayRole||item.sourceLabels?.intake_role||item.sourceLabels?.ticket_role))?.label||''} · موعد: {date(item.due)}</small></div><ChevronLeft size={17}/></button>}{phoneHref(item.phone)&&<a className="secondary ops-item-call" href={phoneHref(item.phone)} aria-label={'تماس با '+(item.clientName||'مشتری')}><Phone size={16}/>تماس</a>}{canDeleteData(u)&&<ArchiveListAction compact rows={[item]} archive={archiveOperation} after={refresh} disabled={busy||loading}/>}</div>):tickets?<TicketEmpty onReset={reset}/>:<div className="empty-state"><FolderOpen size={32}/><h3>موردی با این فیلتر پیدا نشد</h3><p>{followup==='today'?'مورد بازی با موعد امروز ثبت نشده است.':followup==='overdue'?'مورد بازی با موعد گذشته ثبت نشده است.':followup==='unassigned'?'مورد بازی بدون مسئول ثبت نشده است.':'فیلترهای فعال بالا را بردارید یا «پاک‌کردن فیلترها» را بزنید.'}</p><button className="secondary" onClick={reset}>نمایش همه پیگیری‌ها</button></div>}</section>
+  <section className="compact-request-list" aria-busy={loading}>
+   {tickets&&loading?<TicketListSkeleton size={ticketPageSize}/>:tickets&&error?<TicketError onRetry={()=>void refresh()}/>:data.items.length?data.items.map((item:any)=>{
+    const origin=ticketSourceLabel(item)||communicationChannels.find(c=>c.id===item.channel)?.name||sources[item.sourceType]||'ثبت سامانه';
+    const role=intakeResponsibleRoles.find(r=>r.id===(item.displayRole||item.sourceLabels?.intake_role||item.sourceLabels?.ticket_role))?.label;
+    const recipient=item.sent_channel==='website'?item.email:item.sent_recipient;
+    const displayChannel=isOutbound&&item.sent_channel?item.sent_channel:item.channel;
+    return <CompactRequestRow key={item.id} title={item.title}
+     source={isOutbound&&item.sent_channel==='website'?'کارتابل پژوهشگر':isOutbound&&item.sent_channel==='gmail'?'ایمیل':origin}
+     channel={origin==='تیکت پژوهشگر'?'portal':item.sourceLabels?.ticket_source==='site'?'ticket':displayChannel}
+     responsibility={role||(item.assignee?assignedRole(item.assignee):'در صف واحد مسئول')}
+     registeredAt={isOutbound&&item.sent_at?item.sent_at:item.created_at} due={item.due}
+     status={isOutbound?'ارسال شد':item.request_state==='awaiting_assignment'?'در صف واحد مسئول':statuses[item.status]||item.status}
+     answered={isOutbound?true:item.reply_answered===undefined?undefined:Boolean(Number(item.reply_answered))}
+     name={item.clientName} phone={item.phone} email={isOutbound?recipient:item.email}
+     preview={isOutbound?item.sent_preview:item.sourceBody||item.subtype}
+     onOpen={()=>open(item)}
+     selection={(canDeleteData(u)||tickets&&assignable(item))&&<input type="checkbox" aria-label={'انتخاب '+item.title} disabled={busy||loading}
+      checked={Object.hasOwn(picked,item.id)} onChange={e=>{setPicked(p=>{const n={...p};if(e.target.checked)n[item.id]=item.revision;else delete n[item.id];return n});setBulkResults([])}}/>}
+     actions={<>{phoneHref(item.phone)&&<a href={phoneHref(item.phone)} aria-label={'تماس با '+(item.clientName||'مشتری')}>تماس</a>}
+      {canDeleteData(u)&&<ArchiveListAction compact rows={[item]} archive={archiveOperation} after={refresh} disabled={busy||loading}/>}</>}/>;
+   }):tickets?<TicketEmpty onReset={reset}/>:<div className="empty-state"><FolderOpen size={32}/><h3>موردی با این فیلتر پیدا نشد</h3><p>{followup==='today'?'مورد بازی با موعد امروز ثبت نشده است.':followup==='overdue'?'مورد بازی با موعد گذشته ثبت نشده است.':followup==='unassigned'?'مورد بازی بدون مسئول ثبت نشده است.':'فیلترهای فعال بالا را بردارید یا «پاک‌کردن فیلترها» را بزنید.'}</p><button className="secondary" onClick={reset}>نمایش همه پیگیری‌ها</button></div>}</section>
   {tickets&&(checked.length>0||bulkResults.length>0)&&<details className={tickets?'ticket-bulk-panel':'panel'} aria-label="ارجاع دستی چند درخواست"><summary>ارجاع {fa(checked.length)} تیکت انتخاب‌شده</summary><label><input type="checkbox" aria-label="انتخاب همه موارد قابل ارجاع این صفحه" disabled={busy||loading} checked={data.items.some(assignable)&&data.items.filter(assignable).every((i:any)=>Object.hasOwn(picked,i.id))} onChange={e=>{setPicked(e.target.checked?Object.fromEntries(data.items.filter(assignable).map((i:any)=>[i.id,i.revision])):{});setBulkResults([])}}/>انتخاب موارد قابل ارجاع این صفحه</label><label>گیرندهٔ تیکت‌ها<select aria-label="مسئول ارجاع چندتایی" disabled={busy||!checked.length} value={bulkAssignee} onChange={e=>setBulkAssignee(e.target.value)}><option value="">مسئول دارای دسترسی انتخاب کنید</option>{bulkMembers.map((m:any)=><option key={m.email} value={m.email}>{memberRole(m)}</option>)}</select></label><label>دلیل ارجاع دستی<input maxLength={500} value={bulkReason} onChange={e=>setBulkReason(e.target.value)} placeholder="دلیل انتخاب این مسئول"/></label><button type="button" className="primary" disabled={busy||loading||!!error||!checked.length||!bulkMembers.some((m:any)=>m.email===bulkAssignee)||checked.some((i:any)=>requestRouting(i)?.unifiedIntake)&&bulkReason.trim().length<4} onClick={()=>void assignPicked()}>ثبت ارجاع</button><p className="hint">تیکت‌های انتخاب‌شده به همین گیرنده منتقل می‌شوند.</p>{feedback&&<p role="alert">{feedback}</p>}{bulkResults.length>0&&<div role="status">{bulkResults.map((r:any)=><p key={r.id}>{r.title}: {r.ok?'ثبت شد':r.error}</p>)}</div>}</details>}
   <div className="ops-pagination"><button className="secondary" disabled={!offset||loading} onClick={()=>setOffset(Math.max(0,offset-pageSize))}>صفحه قبل</button>{!tickets&&<span>{fa(Math.floor(offset/pageSize)+1)}</span>}{tickets&&Array.from({length:Math.min(5,Math.ceil(data.total/pageSize))},(_,i)=>Math.max(0,Math.min(Math.floor(offset/pageSize)-2,Math.ceil(data.total/pageSize)-5))+i).map(p=><button type="button" className={offset===p*pageSize?'primary':'secondary'} key={p} aria-current={offset===p*pageSize?'page':undefined} disabled={loading} onClick={()=>setOffset(p*pageSize)}>{fa(p+1)}</button>)}<button className="secondary" disabled={data.nextOffset===null||loading} onClick={()=>setOffset(data.nextOffset)}>صفحه بعد</button></div>
   {tickets&&<div className="v3-date-tools">
