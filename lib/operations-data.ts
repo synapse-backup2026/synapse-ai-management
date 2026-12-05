@@ -11,7 +11,7 @@ import {opsRow} from './ops-server';
 import {operationPayments} from './finance-data';
 import {hasDataAccess} from './auth-policy';
 import {intakeMembers} from './intake-server';
-import {ticketSQL,isTicket} from './intake-policy';
+import {gmailReceptionSQL,ticketSQL,isTicket} from './intake-policy';
 import {siteTicketCategories,directTicketCategories} from './ticket-support-taxonomy';
 import {legacyCategoryForSite} from './operations-intake-ui';
 import {intakeCategory,unifiedIntakeCategories,intakeResponsibleRoles,seniorResearchMayReview} from './unified-intake-taxonomy';
@@ -27,7 +27,7 @@ export async function readOperationsData(u:any,p:URLSearchParams){
   where+=" AND (direction='outbound' OR EXISTS (SELECT 1 FROM ops_communications AS sent WHERE sent.request_id=ops_items.id AND sent.direction='outbound' AND sent.delivery_status='sent' AND sent.message_id<>''))";
  }else{where+=' AND direction=?';args.push(p.get('direction')||'inbound')}
  if(view==='tickets'){
-  where+=" AND "+ticketSQL+" AND channel='website' AND is_ticket=1"
+  where+=" AND "+ticketSQL+" AND channel='website' AND is_ticket=1 AND NOT "+gmailReceptionSQL
    +" AND json_extract(source_labels,'$.researcher_account_id') IS NOT NULL"
    +" AND json_extract(source_labels,'$.ticket_researcher_form')='1'"
    +" AND json_extract(source_labels,'$.ticket_source')='site'";
@@ -55,7 +55,9 @@ export async function readOperationsData(u:any,p:URLSearchParams){
    if(topic){if(!match.topics.some(t=>t===topic))where+=' AND 1=0';else{where+=" AND (source_body LIKE ? ESCAPE '\\' OR subtype=?)";const literal=topic.replace(/[\\%_]/g,'\\$&');args.push('%'+String.fromCharCode(10)+'موضوع درخواست: '+literal+String.fromCharCode(10)+'%',topic)}}
   }
  }
- if(p.get('channel')){where+=' AND '+channelSQL+'=?';args.push(p.get('channel'))}
+ const channel=p.get('channel');
+ if(channel==='gmail'){where+=' AND '+gmailReceptionSQL}
+ else if(channel){where+=' AND '+channelSQL+'=?';args.push(channel)}
  for(const [key,column] of [['category','category'],['subtype','subtype'],['status','status'],['source','source_type'],['requestType','request_type'],['assignee','assignee'],['intakeState',"COALESCE(NULLIF(intake_state,''),'unreviewed')"]]){const value=p.get(key);if(value&&!(view==='tickets'&&key==='status')){where+=key==='status'&&value==='awaiting_assignment'?" AND "+assignmentStateSQL:' AND '+column+'=?';if(!(key==='status'&&value==='awaiting_assignment'))args.push(value)}}
  const query=(p.get('q')||'').trim().slice(0,200);
  if(query){

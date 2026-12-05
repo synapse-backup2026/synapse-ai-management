@@ -8,12 +8,14 @@ import {filterCategorySQL,filterTopicSQL} from './operations-filter-classificati
 import {canScience,canReadScience,canOpenScientificCenter} from './science-policy';
 import {intakeResponsibleRoles,responsibilityLabel} from './unified-intake-taxonomy';
 import {attachScientificCases,scienceGroups,type ScientificRow,type ScienceSource} from './scientific-center-policy';
+import {isGmailReception} from './intake-policy';
 
 type Staff = Awaited<ReturnType<typeof workspaceUser>>;
 type ConsultationRecord = {
  id:string; title:string; client_name:string; reference:string; assignee:string;
  status:string; priority:string; due:string; created_at:string; updated_at:string;
  category:string; science_category:string; science_topic:string|null; is_ticket:number;
+ channel:string; source_type:string; source_key:string;
  source_labels:string; source_body:string;
 };
 type StudyRecord = {
@@ -30,7 +32,7 @@ async function readConsultationOperations(user:Staff):Promise<ScientificRow[]> {
  const explicitConsultation=ready?"json_extract(routing,'$.unifiedIntake.group')='consultation'":"1=0";
  const records=(await db().prepare(
   'SELECT id,title,client_name,reference,assignee,status,priority,due,created_at,updated_at,created_by,'+
-  'archived_at,category,subtype,channel,source_type,manager_only,is_ticket,source_labels'+
+  'archived_at,category,subtype,channel,source_type,source_key,manager_only,is_ticket,source_labels'+
   (ready?',routing':'')+(organization?',access_scope':'')+','+filterCategorySQL+' AS science_category,'+filterTopicSQL+' AS science_topic'+
   ' FROM ops_items WHERE ('+scope.sql+') AND ('+filterCategorySQL+' IN ('+categories.map(()=>'?').join(',')+') OR ('+structuredOrder+') OR ('+explicitConsultation+'))'
  ).bind(...scope.args,...categories).all<ConsultationRecord>()).results;
@@ -38,7 +40,8 @@ async function readConsultationOperations(user:Staff):Promise<ScientificRow[]> {
   const routing=requestRouting(row);
   let labels:{website_form?:string}={};
   try {labels=JSON.parse(row.source_labels||'{}')||{}}catch{}
-  const sources:ScienceSource[]=[labels.website_form!=='research_order'&&Number(row.is_ticket)===1?'ticket':'request'];
+  const gmail=isGmailReception(row);
+  const sources:ScienceSource[]=[!gmail&&labels.website_form!=='research_order'&&Number(row.is_ticket)===1?'ticket':'request'];
   if(routing?.family==='A03')sources.push('order');
   if(['A05','A06'].includes(routing?.family))sources.push('sample');
   if(routing?.jobId)sources.push('lab');
@@ -48,7 +51,7 @@ async function readConsultationOperations(user:Staff):Promise<ScientificRow[]> {
    category:row.science_category,topic:row.science_topic||'',assignee:row.assignee,
    role:responsibilityLabel(routing?.ownerRole||'')||intakeResponsibleRoles.find(role=>role.id===routing?.unifiedIntake?.role)?.label||'',
    status:row.status,priority:row.priority,due:row.due,created:row.created_at,updated:row.updated_at,sources,
-   ticketUrl:'/operations?'+new URLSearchParams({id:row.id,...(sources.includes('ticket')?{view:'tickets'}:{})}),
+   ticketUrl:'/operations?'+new URLSearchParams({id:row.id,...(gmail?{channel:'gmail'}:sources.includes('ticket')?{view:'tickets'}:{})}),
   };
  });
 }
