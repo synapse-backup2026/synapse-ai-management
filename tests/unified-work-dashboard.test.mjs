@@ -10,7 +10,7 @@ const mail=readFileSync('components/workspace/work-correspondence-strip.tsx','ut
 const shell=readFileSync('components/workspace/workspace-shell.tsx','utf8');
 const repair=readFileSync('components/workspace/workspace-repair.css','utf8');
 test('the staff sidebar opens one dashboard and legacy views map to its sections',()=>{
- const group=nav.split("{id:'work',label:'داشبورد برنامه‌ریزی من',items:[")[1]?.split("]}")[0]||'';
+ const group=nav.split("{id:'work',label:'مدیریت وظایف من',items:[")[1]?.split("]}")[0]||'';
  assert.equal((group.match(/item\(/g)||[]).length,1);
  assert.match(group,/staff\?view=dashboard/);
  assert.match(work,/initialView=\{requestedView\}/);

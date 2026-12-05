@@ -6,7 +6,7 @@ export type NavItem={label:string,href:string,enabled:boolean,category?:string};
 export type NavGroup={id:string,label:string,items:NavItem[]};
 function navigationDefinitions(user:any):NavGroup[]{const can=(scope:string)=>hasAccess(user,scope);const ticketAccess=user.manager||['operations','calls','billing_ops','results_ops','administration_ops','security_ops'].some(scope=>hasDataAccess(user,scope));const item=(label:string,href:string,enabled=true,category?:string)=>({label,href,enabled,...(category?{category}:{})});if(user.laboratory)return [{id:'management',label:'مدیریت و راهبری پژوهشکده',items:[item('مدیریت و پیگیری درخواست‌ها','/operations?view=dispatch')]},{id:'operations',label:'پذیرش و ارتباطات',items:[item('پذیرش، ارتباط و پشتیبانی','/operations'),item('تیکت و پشتیبانی','/operations?view=tickets')]},{id:'laboratory-cases',label:'مدیریت پرونده پژوهشگران',items:[item('اطلاعات جامع پرونده پروژه‌ها','/laboratories')]},{id:'laboratories',label:'آزمایشگاه‌های پژوهشکده',items:laboratoryDomains.map(d=>item(d.title,'/laboratories?domain='+d.id))}];return [
 {id:'operations',label:'پذیرش و ارتباطات',items:[item('پذیرش، ارتباط و پشتیبانی','/operations',user.manager||['operations','calls','billing_ops','results_ops'].some(can))]},
-{id:'work',label:'داشبورد برنامه‌ریزی من',items:[item('داشبورد برنامه‌ریزی من','/staff?view=dashboard')]},
+{id:'work',label:'مدیریت وظایف من',items:[item('مدیریت وظایف من','/staff?view=dashboard')]},
 {id:'research',label:'تیکت‌ها و پشتیبانی',items:Object.entries(ticketDesks).map(([desk,{title,path}])=>item(title,path,ticketAccess||desk==='science'&&canOpenScientificCenter(user)))},
  {id:'laboratory-cases',label:'مدیریت پرونده پژوهشگران',items:[
  item('اطلاعات جامع پرونده پروژه‌ها','/laboratories',can('lab')||can('lab_operations')||can('sample_intake')||can('research_supervision')||can('finance_ops')||can('customer_ops')),
@@ -79,7 +79,7 @@ export function resolveWorkspaceRoute(path:string,query:URLSearchParams,user:any
  if(path==='/operations'&&query.get('view')==='dispatch')return {label:'مدیریت و پیگیری درخواست‌ها',group:'management',groupTitle:'مدیریت و راهبری پژوهشکده',href:'/operations?view=dispatch'};
  const alias=routeAliases[path];
  if(alias)return registry.find(route=>route.href===alias);
- if(path==='/staff'&&query.get('view')==='cases')return {label:'پرونده‌های ارجاع‌شده',group:'work',groupTitle:'داشبورد برنامه‌ریزی من',href:'/staff?view=cases'};
+ if(path==='/staff'&&query.get('view')==='cases')return {label:'پرونده‌های ارجاع‌شده',group:'work',groupTitle:'مدیریت وظایف من',href:'/staff?view=cases'};
  // Hidden resource and legacy views stay reachable with a meaningful location.
  const resources:Record<string,string>={'/manage/lab':'منابع آزمایشگاه','/manage/tariffs':'بانک تعرفه و قوانین','/manage/management':'منابع مدیریت و توسعه'};
  if(resources[path])return {label:resources[path],group:'management',groupTitle:'مدیریت و راهبری پژوهشکده',href:path};

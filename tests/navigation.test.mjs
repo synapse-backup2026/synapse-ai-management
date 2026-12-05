@@ -15,7 +15,7 @@ test('workspace uses the approved sidebar order and keeps all eight finance dest
  ]);
  assert.deepEqual(groups.find(g=>g.id==='laboratory-cases').items.map(i=>i.href),['/laboratories','/finance/invoices','/operations?view=researcher-orders','/sample-intake?mode=researcher-submissions']);
  assert.deepEqual(groups.find(g=>g.id==='work').items.map(i=>i.href),['/staff?view=dashboard']);
- assert.equal(groups.find(g=>g.id==='work').label,'داشبورد برنامه‌ریزی من');
+ assert.equal(groups.find(g=>g.id==='work').label,'مدیریت وظایف من');
  assert.equal(groups.find(g=>g.id==='laboratory-cases').items.at(-1).label,'فرم‌های ثبت‌شده پژوهشگران');
  assert.ok(!groups.some(g=>g.items.some(i=>i.href==='/laboratories?view=new')));
  assert.ok(!research.items.some(i=>i.href==='/work/projects'||i.href==='/work/mail'));
@@ -32,7 +32,7 @@ test('workspace uses the approved sidebar order and keeps all eight finance dest
 });
 test('active route resolves calls, dispatch, work views, laboratory domains and aliases exactly',()=>{
  assert.equal(activeNavigation('/operations',new URLSearchParams('source=incoming'),'/operations'),false);
- for(const [path,query,title]of [['/operations','source=incoming','پذیرش، ارتباط و پشتیبانی'],['/operations','view=dispatch','مدیریت و پیگیری درخواست‌ها'],['/staff','','داشبورد برنامه‌ریزی من'],['/staff','view=cases','پرونده‌های ارجاع‌شده'],['/laboratories','','اطلاعات جامع پرونده پروژه‌ها'],['/work/finance','','داشبورد مالی'],['/manage/finance','resources=1','منابع و سوابق مالی']])assert.equal(resolveWorkspaceRoute(path,new URLSearchParams(query),owner).label,title);
+ for(const [path,query,title]of [['/operations','source=incoming','پذیرش، ارتباط و پشتیبانی'],['/operations','view=dispatch','مدیریت و پیگیری درخواست‌ها'],['/staff','','مدیریت وظایف من'],['/staff','view=cases','پرونده‌های ارجاع‌شده'],['/laboratories','','اطلاعات جامع پرونده پروژه‌ها'],['/work/finance','','داشبورد مالی'],['/manage/finance','resources=1','منابع و سوابق مالی']])assert.equal(resolveWorkspaceRoute(path,new URLSearchParams(query),owner).label,title);
  assert.equal(activeNavigation('/staff',new URLSearchParams('view=board'),'/staff?view=plans'),false);
 });
 test('home previews expose only existing enabled destinations without granting API access',()=>{
