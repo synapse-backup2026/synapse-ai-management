@@ -403,7 +403,9 @@ function selectCategory(title, subjects, button, id, group) {
 
 for (const [group, entries] of Object.entries(catalog)) {
   for (const [index,[title, subjects]] of entries.entries()) {
-    const button = card(title, () => selectCategory(title, subjects, button, categoryIds[group][index], group === "orders" ? "services" : "consultation"));
+    const categoryId = categoryIds[group][index];
+    if (inResearcherPanel && group === "orders" && categoryId === "service_results") continue;
+    const button = card(title, () => selectCategory(title, subjects, button, categoryId, group === "orders" ? "services" : "consultation"));
     button.setAttribute("aria-pressed", "false");
     byId(group).append(button);
   }
