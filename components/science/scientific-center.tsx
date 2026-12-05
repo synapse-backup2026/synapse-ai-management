@@ -1,3 +1,4 @@
+import {CompactRequestRow,RequestMailboxLinks} from '../operations/compact-request-row';
 import Link from 'next/link';
 import {ChevronDown,ClipboardCheck,FileSearch,FlaskConical,MessagesSquare,Plus} from 'lucide-react';
 import {opsStatuses} from '../../lib/ops-policy';
@@ -52,6 +53,7 @@ export function ScientificCenter({rows,query,email,mayOpenCases,mayCreate,mayOpe
    {mayCreate&&<Link className={styles.primary} href={route+'?mode=cases&new=1'}><Plus size={18} aria-hidden="true"/> ثبت اقدام علمی</Link>}
    </div>
   </header>
+  {mayOpenOperations&&<RequestMailboxLinks/>}
   {rows===null&&<div className={styles.error} role="alert">دریافت تیکت‌ها ممکن نشد. <Link href={route}>تلاش دوباره</Link></div>}
   {rows&&<TicketDeskOverview counts={overviewCounts} active={overview} day={day}
    filters={Object.fromEntries(overviewKeys.map(key=>[key,filterLink({overview:key==='all'?'':key,status:''})])) as Record<typeof overviewKeys[number],string>}
@@ -107,11 +109,13 @@ export function ScientificCenter({rows,query,email,mayOpenCases,mayCreate,mayOpe
     <button className={styles.primary} type="submit">اعمال فیلتر</button>
    </form>
    {rows&&!filtered.length&&<p className={styles.empty}>پرونده‌ای مطابق فیلترهای انتخابی پیدا نشد.</p>}
-   <ul className={styles.rows}>{filtered.slice((page-1)*pageSize,page*pageSize).map(row=><li key={row.id}>
-    <div><strong>{row.title}</strong><p>{[row.client,row.reference,row.topic].filter(Boolean).join(' · ')}</p></div>
-    <div><span className={styles.badge}>{row.status==='review'?'در انتظار بررسی':statuses[row.status as keyof typeof statuses]||'ثبت‌شده'}</span><p>{row.role|| (row.assignee===email?'مسئولیت با شماست':'')}{row.due?' · مهلت '+labelDate(row.due):''}</p></div>
-    <div><span>به‌روزرسانی</span><p>{labelDate(row.updated)}</p></div>
-    <div className={styles.rowActions}>{row.caseUrl&&<Link href={row.caseUrl}>بررسی پرونده</Link>}{row.ticketUrl&&<Link href={row.ticketUrl}>{row.sources.includes('ticket')?'باز کردن تیکت و پاسخ':'باز کردن درخواست'}</Link>}</div>
+   <ul className="compact-request-list">{filtered.slice((page-1)*pageSize,page*pageSize).map(row=><li key={row.id}>
+    <CompactRequestRow title={row.title} source={row.requestSource||'پروندهٔ علمی'} channel={row.requestChannel}
+     responsibility={row.role||(row.assignee===email?'مسئولیت با شماست':'')} registeredAt={row.created} due={row.due}
+     status={row.status==='review'?'در حال بررسی':statuses[row.status as keyof typeof statuses]||'ثبت‌شده'} answered={row.answered}
+     name={row.client} phone={row.phone} email={row.email} preview={row.preview||row.topic||row.reference}
+     href={row.ticketUrl||row.caseUrl} detailLabel={row.ticketUrl?(row.sources.includes('ticket')?'باز کردن تیکت و پاسخ':'باز کردن درخواست'):'بررسی پرونده'}
+     actions={row.caseUrl&&row.ticketUrl&&<Link href={row.caseUrl}>بررسی پرونده</Link>}/>
    </li>)}</ul>
    {pages>1&&<nav className={styles.topics} aria-label="صفحات میز کار">{page>1&&<Link href={filterLink({page:String(page-1)})}>صفحه قبل</Link>}<span>{number.format(page)} از {number.format(pages)}</span>{page<pages&&<Link href={filterLink({page:String(page+1)})}>صفحه بعد</Link>}</nav>}
   </section>

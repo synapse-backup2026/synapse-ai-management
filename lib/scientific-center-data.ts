@@ -1,3 +1,6 @@
+import {answeredReplySQL} from './operations-reply-status';
+import {ticketSourceLabel} from './ticket-sources-mapping';
+import {communicationChannels} from './communication-policy';
 import type {workspaceUser} from './workspace-user';
 import {db} from './staff-server';
 import {canUseOps,canSeeOps,operationsScope} from './ops-policy';
@@ -17,7 +20,7 @@ type ConsultationRecord = {
  status:string; priority:string; due:string; created_at:string; updated_at:string;
  category:string; science_category:string; science_topic:string|null; is_ticket:number;
  channel:string; source_type:string; source_key:string;
- subtype:string; source_labels:string; source_body:string; direction:string; source_at:string; phone:string; email:string; is_message?:number;
+ subtype:string; source_labels:string; source_body:string; direction:string; source_at:string; phone:string; email:string; preview?:string; reply_answered?:number; is_message?:number;
 };
 type StudyRecord = {
  id:string; number:string; payload:string; source_operation_id:string;
@@ -36,8 +39,8 @@ async function readDeskOperations(user:Staff,desk:TicketDesk,includeScientificWo
   : '';
  const records=(await db().prepare(
   'SELECT id,title,client_name,reference,assignee,status,priority,due,created_at,updated_at,created_by,'+
-  'archived_at,category,subtype,channel,source_type,source_key,manager_only,is_ticket,source_labels,direction,source_at,phone,email,'+ticketSQL+' AS is_message'+
-  (ready?',routing':'')+(organization?',access_scope':'')+','+filterCategorySQL+' AS science_category,'+filterTopicSQL+' AS science_topic'+
+  'archived_at,category,subtype,channel,source_type,source_key,manager_only,is_ticket,source_labels,direction,source_at,phone,email,'+ticketSQL+' AS is_message,substr(source_body,1,200) AS preview'+
+  (ready?',routing, CASE WHEN '+answeredReplySQL+' THEN 1 ELSE 0 END AS reply_answered':'')+(organization?',access_scope':'')+','+filterCategorySQL+' AS science_category,'+filterTopicSQL+' AS science_topic'+
   ' FROM ops_items WHERE ('+scope.sql+') AND ('+intake+scientificWork+')'
  ).bind(...scope.args,...(includeScientificWork?scienceCategories:[])).all<ConsultationRecord>()).results;
  return records.filter(row=>canSeeOps(user,row)&&mayReadRequestSource(user,row)).flatMap(row=>{
@@ -62,7 +65,9 @@ async function readDeskOperations(user:Staff,desk:TicketDesk,includeScientificWo
    phone:row.phone,email:row.email,category:resolved?.category||'',topic:resolved?.topic||row.science_topic||'',assignee:row.assignee,
    role:responsibilityLabel(routing?.ownerRole||'')||intakeResponsibleRoles.find(role=>role.id===routing?.unifiedIntake?.role)?.label||'',
    status:row.status,priority:row.priority,due:row.due,created:row.created_at,received:row.source_at||row.created_at,
-   updated:row.updated_at,sources,awaitingAssignment:!resolved||!row.assignee?.trim()||Boolean(routing?.acceptanceNeedsAssignment),
+   updated:row.updated_at,sources,preview:row.preview,answered:row.reply_answered===undefined?undefined:Boolean(Number(row.reply_answered)),
+   requestSource:ticketSourceLabel({sourceLabels:labels,channel:row.channel,sourceType:row.source_type})||communicationChannels.find(c=>c.id===row.channel)?.name,
+   requestChannel:researcherTicket?'portal':labels.ticket_source==='site'?'ticket':gmail?'gmail':row.channel,awaitingAssignment:!resolved||!row.assignee?.trim()||Boolean(routing?.acceptanceNeedsAssignment),
    ticketUrl:'/operations?'+new URLSearchParams({id:row.id,...(researcherTicket?{view:'tickets'}:gmail?{channel:'gmail',direction:row.direction}:{direction:row.direction})}),
   }];
  });

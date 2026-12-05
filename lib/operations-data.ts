@@ -1,3 +1,4 @@
+import {answeredReplySQL,lastSentReplySQL} from './operations-reply-status';
 import {ticketDeskGroups,type TicketDesk} from './scientific-center-policy';
 import {receiptRange,callDayExpression,tehranDay} from './operations-date-filter';
 import {filterCategorySQL,filterGroupSQL,filterRoleSQL,filterTopicSQL} from './operations-filter-classification';
@@ -25,9 +26,8 @@ export async function readOperationsData(u:any,p:URLSearchParams){
  const sentView=view!=='tickets'&&p.get('direction')==='outbound';
  const delivered="c.direction='outbound' AND c.delivery_status='sent' AND c.message_id<>''";
  const correlated=" FROM ops_communications c WHERE c.request_id=ops_items.id AND ";
- const lastSent="(SELECT MAX(c.created_at)"+correlated+delivered+")";
- const lastIncoming="(SELECT MAX(c.created_at)"+correlated+"c.direction='inbound')";
- const answered=routingReady?"("+lastSent+" IS NOT NULL AND "+lastSent+">=COALESCE("+lastIncoming+",ops_items.created_at))":"0=1";
+ const lastSent=lastSentReplySQL;
+ const answered=routingReady?answeredReplySQL:'0=1';
  const sentField=(field:string)=>"(SELECT "+field+correlated+delivered+" ORDER BY c.created_at DESC,c.id DESC LIMIT 1)";
  let where=permitted;const args:any[]=[...scopeArgs];
  if(view==='history'&&contact){where+=' AND (lower(email)=? OR phone=?)';args.push(contact.toLowerCase(),contact)}
