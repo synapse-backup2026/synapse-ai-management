@@ -1,8 +1,9 @@
 'use client';
 
-import {CompactRequestRow,RequestMailboxLinks} from '../../components/operations/compact-request-row';
+import {CompactRequestHeading,CompactRequestRow,RequestMailboxLinks} from '../../components/operations/compact-request-row';
+import {ReceptionMailbox} from '../../components/operations/reception-mailbox';
 import {operationsReplyChannel} from '../../lib/operations-reply-channel';
-import ArchiveListAction,{ArchiveSelection,archiveOperation} from '../../components/workspace/archive-list-action';
+import {ArchiveSelection,archiveOperation} from '../../components/workspace/archive-list-action';
 import {memberPositionLabel} from '../../lib/ticket-staff-desk';
 import {canDeleteData} from '../../lib/deletion-policy';
 import {intakeResponsibleRoles,responsibilityLabel,unifiedIntakeCategories} from '../../lib/unified-intake-taxonomy';
@@ -25,9 +26,8 @@ import {hasDataAccess} from '../../lib/auth-policy';
 import {intakePositions} from '../../lib/unified-intake-taxonomy';
 import {mayAssignWork} from '../../lib/work-assignment-policy';
 import {useEffect,useRef,useState} from 'react';
-import Link from 'next/link';
 import {useSearchParams} from 'next/navigation';
-import {Phone,MessageCircle,Send,Camera,Monitor,Blocks,Building2,FolderOpen,Plus,Search,X,Mail,Clock,ShieldCheck} from 'lucide-react';
+import {Phone,FolderOpen,Plus,X,Mail,Clock,ShieldCheck} from 'lucide-react';
 import {communicationChannels,visitPurposes} from '../../lib/communication-policy';
 import {clientKinds,requestTypes,intakeStates,intakeFields,isTicket} from '../../lib/intake-policy';
 import {canUseOps,canUseOpsCategory,requestedAccessScope} from '../../lib/ops-policy';
@@ -44,7 +44,9 @@ export default function OperationsApp({initialData,initialFilters={}}:{initialDa
  const search=useSearchParams(),urlKey=search.toString(),direction=search.get('direction')||'inbound',view=search.get('view')||'',contact=search.get('contact')||'';
  const isVisit=direction==='visit',isOutbound=direction==='outbound',tickets=view==='tickets',history=view==='history';
  const researcherOrders=view==='researcher-orders';
- const reception=!tickets&&!history&&!isVisit&&!isOutbound&&!researcherOrders;
+ const archived=search.get('archive')==='1';
+ const mailbox=!tickets&&!history&&!isVisit&&!researcherOrders;
+ const reception=mailbox&&!isOutbound&&!archived;
  const [data,setData]=useState<any>(initialData||null),[error,setError]=useState(''),[feedback,setFeedback]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(false);
  const [category,setCategory]=useState(initialFilters.category||''),[subtype,setSubtype]=useState(initialFilters.subtype||''),[query,setQuery]=useState(initialFilters.q||''),[channel,setChannel]=useState(initialFilters.channel||''),[source,setSource]=useState(initialFilters.source||''),[status,setStatus]=useState(initialFilters.status||''),[followup,setFollowup]=useState(initialFilters.followup||''),[requestType,setRequestType]=useState(initialFilters.requestType||''),[assignee,setAssignee]=useState(initialFilters.assignee||''),[intakeState,setIntakeState]=useState(initialFilters.intakeState||''),[offset,setOffset]=useState(0);
  const portalAttempt=useRef<{request:string;body:string;key:string}|null>(null);
@@ -54,22 +56,24 @@ export default function OperationsApp({initialData,initialFilters={}}:{initialDa
  const [datePreset,setDatePreset]=useState(initialFilters.datePreset||'all'),[dateFrom,setDateFrom]=useState(initialFilters.dateFrom||tehranDay()),[dateTo,setDateTo]=useState(initialFilters.dateTo||initialFilters.dateFrom||tehranDay()),[sortOrder,setSortOrder]=useState(initialFilters.sortOrder||'desc');
  const [workflowOpen,setWorkflowOpen]=useState(false);
  const [ticketPageSize,setTicketPageSize]=useState(5);
+ const listRef=useRef<HTMLElement>(null);
+ const pageSize=tickets?ticketPageSize:mailbox?12:50;
  const [opsGroup,setOpsGroup]=useState(initialFilters.opsGroup||''),[opsTopic,setOpsTopic]=useState(initialFilters.opsTopic||'');
  const [unifiedRole,setUnifiedRole]=useState(initialFilters.unifiedRole||'');
  const [unifiedGroup,setUnifiedGroup]=useState(initialFilters.unifiedGroup||''),[unifiedCategory,setUnifiedCategory]=useState(initialFilters.unifiedCategory||''),[unifiedTopic,setUnifiedTopic]=useState(initialFilters.unifiedTopic||'');
  const [picked,setPicked]=useState<Record<string,number>>({}),[bulkAssignee,setBulkAssignee]=useState(''),[bulkReason,setBulkReason]=useState(''),[bulkResults,setBulkResults]=useState<any[]>([]);
  const requestId=useRef(0),detailId=useRef(''),autoOpened=useRef('');
- const params=new URLSearchParams({datePreset,dateFrom,dateTo,sortOrder,category,subtype,q:query,source,status,channel,direction,followup,requestType,assignee,intakeState,view,contact,offset:String(offset),pageSize:tickets?String(ticketPageSize):'',opsGroup:tickets?'':opsGroup,opsTopic:tickets?'':opsTopic,unifiedGroup,unifiedCategory,unifiedTopic,unifiedRole}).toString();
- useEffect(()=>{setPicked({});setBulkResults([])},[params]);
+ const params=new URLSearchParams({datePreset,dateFrom,dateTo,sortOrder,category,subtype,q:query,source,status,channel,direction,followup,requestType,assignee,intakeState,view,contact,offset:String(offset),pageSize:tickets?String(ticketPageSize):mailbox?'12':'',archive:archived?'1':'',opsGroup:tickets?'':opsGroup,opsTopic:tickets?'':opsTopic,unifiedGroup,unifiedCategory,unifiedTopic,unifiedRole}).toString();
+ useEffect(()=>{setPicked({});setBulkResults([]);if(listRef.current)listRef.current.scrollTop=0},[params]);
  async function assignPicked(){setBusy(true);setFeedback('');try{const snapshot=data.items,items=checked.map((item:any)=>({id:item.id,revision:picked[item.id]})),r=await fetch('/api/operations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'manual_assign',items,assignee:bulkAssignee,reason:bulkReason})}),d:any=await r.json();if(!r.ok)throw Error(d.error);setBulkResults(d.results.map((v:any)=>({...v,title:snapshot.find((x:any)=>x.id===v.id)?.title||v.id})));setPicked({});await refresh()}catch(e:any){setFeedback(e.message)}finally{setBusy(false)}}
- async function refresh(){if(view==='dispatch')return;const id=++requestId.current;setLoading(true);try{const r=await fetch('/api/operations?'+params,{cache:'no-store'});const raw=await r.text();let d:any;try{d=JSON.parse(raw)}catch{throw Error('پاسخ API ناقص یا نامعتبر است (HTTP '+r.status+'). گزارش سرور بررسی شود.')}if(!r.ok)throw Error(d.error||'خطای دریافت');if(id===requestId.current){setData(d);setError('')}}catch(e:any){if(id===requestId.current)setError(e.message)}finally{if(id===requestId.current)setLoading(false)}}
+ async function refresh(){if(view==='dispatch')return;const id=++requestId.current;setLoading(true);try{const r=await fetch('/api/operations?'+params,{cache:'no-store'});const raw=await r.text();let d:any;try{d=JSON.parse(raw)}catch{throw Error('پاسخ API ناقص یا نامعتبر است (HTTP '+r.status+'). گزارش سرور بررسی شود.')}if(!r.ok)throw Error(d.error||'خطای دریافت');if(id===requestId.current){if(offset>0&&offset>=d.total)setOffset(Math.max(0,Math.ceil(d.total/pageSize)-1)*pageSize);setData(d);setError('')}}catch(e:any){if(id===requestId.current)setError(e.message)}finally{if(id===requestId.current)setLoading(false)}}
  useEffect(()=>{setDatePreset(search.get('datePreset')||'all');setDateFrom(search.get('dateFrom')||tehranDay());setDateTo(search.get('dateTo')||search.get('dateFrom')||tehranDay());setSortOrder(search.get('sortOrder')||'desc');setCategory(search.get('category')||'');setSubtype(search.get('subtype')||'');setQuery(search.get('q')||'');setChannel(search.get('channel')||'');setSource(search.get('source')||'');setStatus(search.get('status')||'');setFollowup(search.get('followup')||'');setRequestType(search.get('requestType')||'');setAssignee(search.get('assignee')||'');setIntakeState(search.get('intakeState')||'');setOpsGroup(search.get('opsGroup')||'');setOpsTopic(search.get('opsTopic')||'');setUnifiedRole(search.get('unifiedRole')||'');setUnifiedGroup(search.get('unifiedGroup')||'');setUnifiedCategory(search.get('unifiedCategory')||'');setUnifiedTopic(search.get('unifiedTopic')||'');setOffset(0)},[urlKey]);
  useEffect(()=>{++requestId.current;const timer=setTimeout(()=>{void refresh()},120);return()=>{clearTimeout(timer);++requestId.current}},[params]);
  useEffect(()=>{if(view==='dispatch'||!data||autoOpened.current===urlKey)return;const id=search.get('id'),intent=search.get('new');if(id)void open({id,title:'دریافت درخواست…',attachments:[]});else if(intent==='call'&&(data.user.manager||hasDataAccess(data.user,'calls')))create(true);else if(['request','ticket','outbound','visit'].includes(intent||''))create(false,intent==='ticket');autoOpened.current=urlKey},[urlKey,!!data]);
  async function save(body:any){setBusy(true);setFeedback('');try{const r=await fetch('/api/operations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d:any=await r.json();if(!r.ok)throw Error(d.error);await refresh();if(d.assignment_warning){setFeedback('درخواست ثبت شد اما ارجاع انتخابی کامل نشد: '+d.assignment_warning+'؛ از همین فرم دوباره تلاش کنید.');return false}return true}catch(e:any){setFeedback(e.message);return false}finally{setBusy(false)}}
  async function refreshMessage(id:string){
   try{
-   const response=await fetch('/api/operations?id='+encodeURIComponent(id),{cache:'no-store'});
+   const response=await fetch('/api/operations?id='+encodeURIComponent(id)+(archived?'&archive=1':''),{cache:'no-store'});
    const result:any=await response.json();
    if(response.ok&&result.selected&&detailId.current===id){
     setSelected(result.selected);setUpdate(updates(result.selected));
@@ -78,8 +82,8 @@ export default function OperationsApp({initialData,initialFilters={}}:{initialDa
   }catch{}
  }
  function updates(item:any){return {status:item.status||'open',priority:item.priority||'normal',resolution:item.resolution||'',assignee:item.assignee||'',due:item.due||'',paymentState:item.paymentState||'unknown',...intakeFields(item),isTicket:isTicket(item)}}
- async function open(item:any){setPortalSent(false);setWorkflowOpen(false);detailId.current=item.id;setSelected(item);setUpdate(updates(item));setEvents([]);setCommunications([]);setMessageReady(false);setComment('');setAssignmentReason('');setFeedback('');setModal('detail');try{const r=await fetch('/api/operations?id='+encodeURIComponent(item.id),{cache:'no-store'});const d:any=await r.json();if(!r.ok)throw Error(d.error);if(!d.selected)throw Error('درخواست پیدا نشد یا دسترسی ندارید.');if(detailId.current===item.id){setSelected(d.selected);setUpdate(updates(d.selected));setEvents(d.events);setCommunications(d.communications||[]);setMessageReady(true)}}catch(e:any){if(detailId.current===item.id)setFeedback(e.message)}}
- function create(call=false,asTicket=false){if(tickets)return;const actualChannel=call||source==='incoming'?'phone':channel||'phone';const siteCats=siteCategoriesForAuthorized(data.categories.filter((c:any)=>c.allowed));setForm({subtype:subtype||data.categories.find((c:any)=>c.allowed&&c.id!=='visits'&&c.items.length)?.items[0]||'ثبت سفارش',title:'',sourceBody:'',clientName:'',phone:'',email:'',reference:'',callDate:today(),assignee:'',due:'',direction:call?'inbound':direction,channel:(data.user.manager||hasDataAccess(data.user,'calls'))?actualChannel:'gmail',communicationMode:(data.user.manager||hasDataAccess(data.user,'calls'))?modeFromTransport(call?'inbound':direction,actualChannel):'email-in',siteCategory:'service_orders',unifiedGroup:'services',siteTopic:'',customerRequest:'',staffResponse:'',visitPurpose:visitPurposes[0],sourceType:actualChannel==='phone'?'incoming':'manual',...intakeFields({}),isTicket:asTicket&&actualChannel!=='phone'&&!isVisit});setFeedback('');setModal('create')}
+ async function open(item:any){setPortalSent(false);setWorkflowOpen(false);detailId.current=item.id;setSelected(item);setUpdate(updates(item));setEvents([]);setCommunications([]);setMessageReady(false);setComment('');setAssignmentReason('');setFeedback('');setModal('detail');try{const r=await fetch('/api/operations?id='+encodeURIComponent(item.id)+(archived?'&archive=1':''),{cache:'no-store'});const d:any=await r.json();if(!r.ok)throw Error(d.error);if(!d.selected)throw Error('درخواست پیدا نشد یا دسترسی ندارید.');if(detailId.current===item.id){setSelected(d.selected);setUpdate(updates(d.selected));setEvents(d.events);setCommunications(d.communications||[]);setMessageReady(true)}}catch(e:any){if(detailId.current===item.id)setFeedback(e.message)}}
+ function create(call=false,asTicket=false){if(tickets)return;const actualChannel=call||source==='incoming'?'phone':channel==='portal'||channel==='website-forms'?'website':channel||(direction==='outbound'?'gmail':'phone');const siteCats=siteCategoriesForAuthorized(data.categories.filter((c:any)=>c.allowed));setForm({subtype:subtype||data.categories.find((c:any)=>c.allowed&&c.id!=='visits'&&c.items.length)?.items[0]||'ثبت سفارش',title:'',sourceBody:'',clientName:'',phone:'',email:'',reference:'',callDate:today(),assignee:'',due:'',direction:call?'inbound':direction,channel:(data.user.manager||hasDataAccess(data.user,'calls'))?actualChannel:'gmail',communicationMode:(data.user.manager||hasDataAccess(data.user,'calls'))?modeFromTransport(call?'inbound':direction,actualChannel):'email-in',siteCategory:'service_orders',unifiedGroup:'services',siteTopic:'',customerRequest:'',staffResponse:'',visitPurpose:visitPurposes[0],sourceType:actualChannel==='phone'?'incoming':'manual',...intakeFields({}),isTicket:asTicket&&actualChannel!=='phone'&&!isVisit});setFeedback('');setModal('create')}
  async function assignPickedMessage(){
   setBusy(true);setFeedback('');
   try{
@@ -108,8 +112,8 @@ export default function OperationsApp({initialData,initialFilters={}}:{initialDa
   const matches=availableAssignees.filter((member:any)=>memberRole(member)===role.label);
   return {role,target:matches.find((member:any)=>member.email===selected?.assignee)||(matches.length===1?matches[0]:undefined),ambiguous:matches.length>1};
  });
- const heading=researcherOrders?'سفارش‌های ثبتی محققان':history?'سوابق ارتباط مشتری':tickets?'تیکت و پشتیبانی':isVisit?'دفتر مراجعات حضوری':isOutbound?'ارسال‌شده‌ها':source==='incoming'?'دفتر تماس‌های ورودی':'پذیرش، ارتباط و پشتیبانی';
- const reset=()=>{setDatePreset('all');setDateFrom(tehranDay());setDateTo(tehranDay());setSortOrder('desc');setCategory('');setSubtype('');setQuery('');setChannel('');setSource('');setStatus('');setFollowup('');setRequestType('');setAssignee('');setIntakeState('');setOpsGroup('');setOpsTopic('');setUnifiedRole('');setUnifiedGroup('');setUnifiedCategory('');setUnifiedTopic('');setOffset(0)};
+ const heading=archived?'حذف‌شده‌ها':researcherOrders?'سفارش‌های ثبتی محققان':history?'سوابق ارتباط مشتری':tickets?'تیکت و پشتیبانی':isVisit?'دفتر مراجعات حضوری':isOutbound?'ارسال‌شده‌ها':source==='incoming'?'دفتر تماس‌های ورودی':'پذیرش، ارتباط و پشتیبانی';
+ const reset=()=>{setDatePreset('all');setDateFrom(tehranDay());setDateTo(tehranDay());setSortOrder('desc');setCategory('');setSubtype('');setQuery('');setChannel(mailbox?search.get('channel')||'':'');setSource('');setStatus('');setFollowup('');setRequestType('');setAssignee('');setIntakeState('');setOpsGroup('');setOpsTopic('');setUnifiedRole('');setUnifiedGroup('');setUnifiedCategory('');setUnifiedTopic('');setOffset(0)};
  const routing=selected?requestRouting(selected):null;
  const responsibility=routing?.unifiedIntake?.label||intakeResponsibleRoles.find(r=>r.id===(selected?.displayRole||selected?.sourceLabels?.intake_role||selected?.sourceLabels?.ticket_role))?.label;
  const canDraft=sourceVisible&&mayReplyToCommunication(u,selected)&&communicationChannels.some(c=>c.id===selected.channel);
@@ -127,36 +131,44 @@ export default function OperationsApp({initialData,initialFilters={}}:{initialDa
    }
   }
  }
- const pageSize=tickets?ticketPageSize:50;
+ const chooseFollowup=(value:string)=>{setFollowup(value);setStatus('');setOffset(0)};
+ const pageCount=Math.max(1,Math.ceil(data.total/pageSize));
+ const calendarDate=datePreset==='custom'?(dateFrom===dateTo?date(dateFrom):date(dateFrom)+' تا '+date(dateTo)):({today:'امروز',yesterday:'دیروز',week:'این هفته',month:'این ماه'} as Record<string,string>)[datePreset]||'همه تاریخ‌ها';
+ const dateColumn=archived?'تاریخ حذف':isOutbound?'تاریخ ارسال':'تاریخ ثبت';
  const phoneHref=(value:string)=>{const number=String(value||'').replace(/[۰-۹]/g,c=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace(/[٠-٩]/g,c=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(c)));return /^[+\d\s()-]{3,80}$/.test(number)?'tel:'+number.replace(/[^+\d]/g,''):''};
  const canSendEmail=canUseOps(u);
- return <div className={"module-content ops-module"+(tickets?" ticket-v3":reception?" ops-reception":"")}><main>
+ return <div className={"module-content ops-module"+(tickets?" ticket-v3":mailbox?" ops-reception reception-mailbox-page":"")}><main>
   {!tickets&&<div className="page-heading">
    <div><div className="eyebrow">SYNAPSE / CUSTOMER OPERATIONS</div><h1>{heading}</h1></div>
-   {!researcherOrders&&<div className={reception?'heading-buttons ops-reception-actions':'heading-buttons'} dir="rtl">
+   {!archived&&!researcherOrders&&<div className={reception?'heading-buttons ops-reception-actions':'heading-buttons'} dir="rtl">
     <button type="button" className={reception?'primary ops-reception-create':'primary'} onClick={()=>create()}><Plus size={16}/>{isVisit?'ثبت مراجعه حضوری':isOutbound?'ثبت ارتباط خروجی':'ثبت ارتباط ورودی'}</button>
     {canSendEmail&&(reception||isOutbound)&&<button type="button" className="secondary" onClick={()=>setEmailTarget({})}><Mail size={16}/>ارسال پیام</button>}
     {canCall&&reception&&<span className="ops-call-state"><button type="button" className="ops-call-action" disabled aria-describedby="ops-phone-status"><Phone size={16}/>ثبت خودکار تماس</button><small id="ops-phone-status">پس از اتصال تلفن</small></span>}
    </div>}
   </div>}
-  <div className={tickets?'v3-workdesk':'v3-passthrough'} dir="rtl"><div className={tickets?'v3-main':'v3-passthrough'}>
+  <div className={tickets?'v3-workdesk':mailbox?'reception-mailbox-layout':'v3-passthrough'} dir="rtl">
+  {mailbox&&<ReceptionMailbox folder={archived?'trash':isOutbound?'sent':'inbox'} channel={channel} owner={canDeleteData(u)} dateLabel={calendarDate}
+   calendar={<><TicketCalendar monthPicker selected={datePreset==='today'?tehranDay():datePreset==='custom'&&dateFrom===dateTo?dateFrom:''}
+    onDay={v=>{setDatePreset('custom');setDateFrom(v);setDateTo(v);setOffset(0)}} onAll={()=>{setDatePreset('all');setOffset(0)}}/>
+   <label className="reception-date-control">بازه <select value={datePreset} onChange={event=>{setDatePreset(event.target.value);setOffset(0)}}>
+    {Object.entries({all:'همه تاریخ‌ها',today:'امروز',yesterday:'دیروز',week:'این هفته',month:'این ماه',custom:'انتخاب تاریخ'}).map(([id,label])=><option key={id} value={id}>{label}</option>)}
+   </select></label>
+   {datePreset==='custom'&&<div className="reception-date-range"><label>از <input type="date" value={dateFrom} onChange={event=>{setDateFrom(event.target.value);setDateTo(event.target.value);setOffset(0)}}/></label><label>تا <input type="date" min={dateFrom} value={dateTo} onChange={event=>{setDateTo(event.target.value);setOffset(0)}}/></label></div>}
+   <label className="reception-date-control">ترتیب <select value={sortOrder} onChange={event=>{setSortOrder(event.target.value);setOffset(0)}}><option value="desc">جدیدترین</option><option value="asc">قدیمی‌ترین</option></select></label></>}/>}
+  <div className={tickets?'v3-main':mailbox?'reception-mailbox-main':'v3-passthrough'}>
   {tickets&&canSendEmail&&<div className="heading-buttons"><button type="button" className="secondary" onClick={()=>setEmailTarget({})}><Mail size={16}/>ارسال پیام</button></div>}
-  <RequestMailboxLinks active={isOutbound?'sent':reception?'inbox':undefined}/>
-  {!tickets&&source!=='incoming'&&!isVisit&&!history&&!researcherOrders&&<div className="communication-channels">{communicationChannels.filter(c=>c.id!=='linkedin'&&(!tickets||c.id!=='phone')).map(c=>{const Icon:any={mail:Mail,phone:Phone,system:Monitor,message:MessageCircle,send:Send,blocks:Blocks,instagram:Camera,linkedin:()=> <b>in</b>}[c.icon];const pending=!['gmail','phone','manual'].includes(c.id);return <button key={c.id} className={channel===c.id?'selected':''} style={{'--channel-color':c.color} as any} onClick={()=>{setChannel(channel===c.id?'':c.id);setOffset(0)}}><Icon size={19}/><b>{c.name}</b><small>{pending?'ثبت دستی · اتصال خودکار ندارد':c.id==='gmail'?'سوابق Gmail':c.id==='phone'?'ثبت و پیگیری تماس':'ثبت در سامانه'}</small></button>})}</div>}
-  {!tickets&&!reception&&<section className="ops-received-date" dir="rtl" aria-label="تاریخ دریافت ورودی‌ها" style={{display:'flex',flexWrap:'wrap',alignItems:'center',gap:8,padding:'8px 0'}}><strong style={{fontSize:12}}>تاریخ دریافت</strong>{[['today','امروز'],['yesterday','دیروز'],['week','این هفته'],['month','این ماه'],['custom','انتخاب تاریخ'],['all','همه تاریخ‌ها']].map(([v,label])=><button type="button" key={v} className={datePreset===v?'primary':'secondary'} aria-pressed={datePreset===v} onClick={()=>{setDatePreset(v);setOffset(0)}}>{label}</button>)}{datePreset==='custom'&&<><label>از <input type="date" value={dateFrom} onChange={e=>{setDateFrom(e.target.value);setDateTo(e.target.value);setOffset(0)}}/></label><label>تا <input type="date" min={dateFrom} value={dateTo} onChange={e=>{setDateTo(e.target.value);setOffset(0)}}/></label></>}<label>ترتیب <select value={sortOrder} onChange={e=>{setSortOrder(e.target.value);setOffset(0)}}><option value="desc">جدیدترین</option><option value="asc">قدیمی‌ترین</option></select></label></section>}
-  {!tickets&&<div className={reception?'ops-reception-controls':undefined}>
-   <div className={reception?'ops-reception-right':undefined}>
-    <UnifiedIntakeFilters compact hideChips query={query} setQuery={v=>{setQuery(v);setOffset(0)}} group={unifiedGroup} setGroup={v=>{setUnifiedGroup(v);setOffset(0)}} category={unifiedCategory} setCategory={v=>{setUnifiedCategory(v);setOffset(0)}} topic={unifiedTopic} setTopic={v=>{setUnifiedTopic(v);setOffset(0)}} owner={unifiedRole} setOwner={changeRole} status={status} setStatus={v=>{setStatus(v);setOffset(0)}} members={data.members} counts={data.unifiedCounts} reset={reset}/>
-   </div>
-   {reception&&<aside className="ops-reception-calendar">
-    <TicketCalendar monthPicker selected={datePreset==='today'?tehranDay():datePreset==='custom'&&dateFrom===dateTo?dateFrom:''}
-     onDay={v=>{setDatePreset('custom');setDateFrom(v);setDateTo(v);setOffset(0)}}
-     onAll={()=>{setDatePreset('all');setOffset(0)}}/>
-   </aside>}
+  {!mailbox&&<RequestMailboxLinks/>}
+  {!tickets&&!mailbox&&<section className="ops-received-date" dir="rtl" aria-label="تاریخ دریافت ورودی‌ها" style={{display:'flex',flexWrap:'wrap',alignItems:'center',gap:8,padding:'8px 0'}}><strong style={{fontSize:12}}>تاریخ دریافت</strong>{[['today','امروز'],['yesterday','دیروز'],['week','این هفته'],['month','این ماه'],['custom','انتخاب تاریخ'],['all','همه تاریخ‌ها']].map(([v,label])=><button type="button" key={v} className={datePreset===v?'primary':'secondary'} aria-pressed={datePreset===v} onClick={()=>{setDatePreset(v);setOffset(0)}}>{label}</button>)}{datePreset==='custom'&&<><label>از <input type="date" value={dateFrom} onChange={e=>{setDateFrom(e.target.value);setDateTo(e.target.value);setOffset(0)}}/></label><label>تا <input type="date" min={dateFrom} value={dateTo} onChange={e=>{setDateTo(e.target.value);setOffset(0)}}/></label></>}<label>ترتیب <select value={sortOrder} onChange={e=>{setSortOrder(e.target.value);setOffset(0)}}><option value="desc">جدیدترین</option><option value="asc">قدیمی‌ترین</option></select></label></section>}
+  {!tickets&&<div>
+    <UnifiedIntakeFilters compact hideChips collapseFields={mailbox} query={query} setQuery={v=>{setQuery(v);setOffset(0)}} group={unifiedGroup} setGroup={v=>{setUnifiedGroup(v);setOffset(0)}} category={unifiedCategory} setCategory={v=>{setUnifiedCategory(v);setOffset(0)}} topic={unifiedTopic} setTopic={v=>{setUnifiedTopic(v);setOffset(0)}} owner={unifiedRole} setOwner={changeRole} status={status} setStatus={v=>{setStatus(v);setOffset(0)}} members={data.members} counts={data.unifiedCounts} reset={reset}/>
   </div>}
-  {!tickets&&<div className="desk-followups" aria-label="فیلتر پیگیری">
-   {reception?<button type="button" aria-pressed={!followup&&!status&&!query&&!channel&&!source&&!category&&!subtype&&!unifiedGroup&&!unifiedCategory&&!unifiedTopic&&!unifiedRole&&!requestType&&!assignee&&!intakeState&&datePreset==='all'} onClick={reset}>کل ورودی‌ها <b>{data.followups?.all_count==null?'—':fa(data.followups.all_count)}</b></button>:<span className="ops-total-count">کل ورودی‌ها <b>{data.followups?.all_count==null?'—':fa(data.followups.all_count)}</b></span>}
-   {Object.entries(followupLabels).map(([key,label])=><button key={key} type="button" aria-pressed={followup===key&&!status} className={followup===key?'primary':'secondary'} onClick={()=>{setFollowup(key);setStatus('');setOffset(0)}}>{label}{key?' · '+fa(data.followups?.[key]):''}</button>)}
+  {reception&&<div className="reception-followup-toolbar" aria-label="فیلتر پیگیری">
+   {['','unanswered','answered'].map(key=><button key={key} type="button" aria-pressed={followup===key}
+    onClick={()=>chooseFollowup(key)}>{key?followupLabels[key]:'همه پیگیری‌ها'} <b>{fa(key?data.followups?.[key]:data.followups?.all_count)}</b></button>)}
+   <select aria-label="پیگیری‌های دیگر" value={['','unanswered','answered'].includes(followup)?'':followup} onChange={event=>chooseFollowup(event.target.value)}>
+    <option value="">پیگیری‌های دیگر</option>
+    {['today','overdue','unassigned','calls_pending'].map(key=><option key={key} value={key}>{followupLabels[key]} · {fa(data.followups?.[key])}</option>)}
+   </select>
   </div>}
  {data.financialDataUnavailable&&<p className="notice" role="status">جزئیات مالی در این لحظه قابل تأیید نیست؛ وضعیت پرداخت‌ها نامشخص نمایش داده می‌شود و اطلاعات پذیرش بدون تغییر در دسترس است.</p>}
   {category==='billing'&&<div className="notice"><ShieldCheck size={18}/><p>اعلام واریز یا برچسب Gmail به معنی تأیید بانکی نیست. صورت‌حساب بانک و حسابداری داخلی در دسترس عمومی نیستند.</p></div>}
@@ -184,37 +196,33 @@ export default function OperationsApp({initialData,initialFilters={}}:{initialDa
    </div>
   </div>
   </TicketOverviewFrame>}
-  {!tickets&&<div className="intake-active-filters" aria-label="فیلترهای فعال">{[[channel,communicationChannels.find(c=>c.id===channel)?.name,()=>setChannel('')],[category,data.categories.find((c:any)=>c.id===category)?.title,()=>{setCategory('');setSubtype('')}],[subtype,subtype,()=>setSubtype('')],[query,'جستجو: '+query,()=>setQuery('')],[status,statuses[status],()=>setStatus('')],[followup,followupLabels[followup],()=>setFollowup('')],[requestType,requestTypes[requestType],()=>setRequestType('')],[assignee,assignedRole(assignee),()=>setAssignee('')],[intakeState,intakeStates[intakeState],()=>setIntakeState('')]].filter(([value])=>!!value).map(([value,label,clear]:any)=><button type="button" className="secondary" key={String(value)+'-'+label} onClick={()=>{clear();setOffset(0)}}>{label} ×</button>)}</div>
+  {!tickets&&<div className="intake-active-filters" aria-label="فیلترهای فعال">{[[mailbox?'':channel,communicationChannels.find(c=>c.id===channel)?.name,()=>setChannel('')],[category,data.categories.find((c:any)=>c.id===category)?.title,()=>{setCategory('');setSubtype('')}],[subtype,subtype,()=>setSubtype('')],[query,'جستجو: '+query,()=>setQuery('')],[status,statuses[status],()=>setStatus('')],[followup,followupLabels[followup],()=>setFollowup('')],[requestType,requestTypes[requestType],()=>setRequestType('')],[assignee,assignedRole(assignee),()=>setAssignee('')],[intakeState,intakeStates[intakeState],()=>setIntakeState('')]].filter(([value])=>!!value).map(([value,label,clear]:any)=><button type="button" className="secondary" key={String(value)+'-'+label} onClick={()=>{clear();setOffset(0)}}>{label} ×</button>)}</div>
   }
-  {canDeleteData(u)&&<ArchiveSelection rows={data.items} picked={picked} setPicked={setPicked} archive={archiveOperation} after={refresh} disabled={loading||busy||!!error}/>}
-  <p className="hint" role="status" aria-live="polite">{loading?'در حال به‌روزرسانی فهرست…':followupLabels[followup]+' · '+fa(data.total)+' مورد'}</p>{error&&<div className="error-banner">{error}</div>}
+  {!archived&&canDeleteData(u)&&<ArchiveSelection rows={data.items} picked={picked} setPicked={setPicked} archive={archiveOperation} after={refresh} disabled={loading||busy||!!error}/>}
+  <p className="hint" role="status" aria-live="polite">{loading?'در حال به‌روزرسانی فهرست…':fa(data.total)+' مورد'}</p>{error&&<div className="error-banner">{error}</div>}
 
 
 
   {tickets&&<div className="v3-list-heading"><h3>{unifiedRole==='unclassified'?'پیام‌های نیازمند تعیین حوزه':unifiedRole?'پیام‌های مرتبط با '+(intakeResponsibleRoles.find(r=>r.id===unifiedRole)?.label||'مسئولیت نامشخص'):'همه پیام‌های مرتبط'}</h3><label>تعداد در صفحه <select value={ticketPageSize} onChange={e=>{setTicketPageSize(Number(e.target.value));setOffset(0)}}><option value={5}>۵</option><option value={10}>۱۰</option></select></label></div>}
-  <section className="compact-request-list" aria-busy={loading}>
+  <section ref={listRef} className="compact-request-list" aria-busy={loading}>
+   {!!data.items.length&&<CompactRequestHeading dateLabel={dateColumn}/>}
    {tickets&&loading?<TicketListSkeleton size={ticketPageSize}/>:tickets&&error?<TicketError onRetry={()=>void refresh()}/>:data.items.length?data.items.map((item:any)=>{
     const origin=ticketSourceLabel(item)||communicationChannels.find(c=>c.id===item.channel)?.name||sources[item.sourceType]||'ثبت سامانه';
     const role=intakeResponsibleRoles.find(r=>r.id===(item.displayRole||item.sourceLabels?.intake_role||item.sourceLabels?.ticket_role))?.label;
-    const recipient=item.sent_channel==='website'?item.email:item.sent_recipient;
-    const displayChannel=isOutbound&&item.sent_channel?item.sent_channel:item.channel;
+    const displayChannel=isOutbound&&item.sent_channel?(item.sent_channel==='website'?'portal':item.sent_channel):origin==='تیکت پژوهشگر'?'portal':item.sourceLabels?.ticket_source==='site'?'ticket':item.channel;
     return <CompactRequestRow key={item.id} title={item.title}
      source={isOutbound&&item.sent_channel==='website'?'کارتابل پژوهشگر':isOutbound&&item.sent_channel==='gmail'?'ایمیل':origin}
-     channel={origin==='تیکت پژوهشگر'?'portal':item.sourceLabels?.ticket_source==='site'?'ticket':displayChannel}
-     responsibility={role||(item.assignee?assignedRole(item.assignee):'در صف واحد مسئول')}
-     registeredAt={isOutbound&&item.sent_at?item.sent_at:item.created_at} due={item.due}
-     status={isOutbound?'ارسال شد':item.request_state==='awaiting_assignment'?'در صف واحد مسئول':statuses[item.status]||item.status}
-     answered={isOutbound?true:item.reply_answered===undefined?undefined:Boolean(Number(item.reply_answered))}
-     name={item.clientName} phone={item.phone} email={isOutbound?recipient:item.email}
-     preview={isOutbound?item.sent_preview:item.sourceBody||item.subtype}
+     channel={displayChannel}
+     responsibility={data.members.find((member:any)=>member.email===item.assignee)?.name||role||(item.assignee?assignedRole(item.assignee):'در صف واحد مسئول')}
+     registeredAt={archived?item.archived_at:isOutbound&&item.sent_at?item.sent_at:item.created_at} due={archived?undefined:item.due}
+     status={archived?'حذف‌شده':isOutbound?'ارسال شد':item.request_state==='awaiting_assignment'?'در صف واحد مسئول':statuses[item.status]||item.status}
+     answered={archived?undefined:isOutbound?true:item.reply_answered===undefined?undefined:Boolean(Number(item.reply_answered))}
      onOpen={()=>open(item)}
-     selection={(canDeleteData(u)||tickets&&assignable(item))&&<input type="checkbox" aria-label={'انتخاب '+item.title} disabled={busy||loading}
-      checked={Object.hasOwn(picked,item.id)} onChange={e=>{setPicked(p=>{const n={...p};if(e.target.checked)n[item.id]=item.revision;else delete n[item.id];return n});setBulkResults([])}}/>}
-     actions={<>{phoneHref(item.phone)&&<a href={phoneHref(item.phone)} aria-label={'تماس با '+(item.clientName||'مشتری')}>تماس</a>}
-      {canDeleteData(u)&&<ArchiveListAction compact rows={[item]} archive={archiveOperation} after={refresh} disabled={busy||loading}/>}</>}/>;
+     selection={!archived&&(canDeleteData(u)||tickets&&assignable(item))&&<input type="checkbox" aria-label={'انتخاب '+item.title} disabled={busy||loading}
+      checked={Object.hasOwn(picked,item.id)} onChange={e=>{setPicked(p=>{const n={...p};if(e.target.checked)n[item.id]=item.revision;else delete n[item.id];return n});setBulkResults([])}}/>}/>;
    }):tickets?<TicketEmpty onReset={reset}/>:<div className="empty-state"><FolderOpen size={32}/><h3>موردی با این فیلتر پیدا نشد</h3><p>{followup==='today'?'مورد بازی با موعد امروز ثبت نشده است.':followup==='overdue'?'مورد بازی با موعد گذشته ثبت نشده است.':followup==='unassigned'?'مورد بازی بدون مسئول ثبت نشده است.':'فیلترهای فعال بالا را بردارید یا «پاک‌کردن فیلترها» را بزنید.'}</p><button className="secondary" onClick={reset}>نمایش همه پیگیری‌ها</button></div>}</section>
   {tickets&&(checked.length>0||bulkResults.length>0)&&<details className={tickets?'ticket-bulk-panel':'panel'} aria-label="ارجاع دستی چند درخواست"><summary>ارجاع {fa(checked.length)} تیکت انتخاب‌شده</summary><label><input type="checkbox" aria-label="انتخاب همه موارد قابل ارجاع این صفحه" disabled={busy||loading} checked={data.items.some(assignable)&&data.items.filter(assignable).every((i:any)=>Object.hasOwn(picked,i.id))} onChange={e=>{setPicked(e.target.checked?Object.fromEntries(data.items.filter(assignable).map((i:any)=>[i.id,i.revision])):{});setBulkResults([])}}/>انتخاب موارد قابل ارجاع این صفحه</label><label>گیرندهٔ تیکت‌ها<select aria-label="مسئول ارجاع چندتایی" disabled={busy||!checked.length} value={bulkAssignee} onChange={e=>setBulkAssignee(e.target.value)}><option value="">مسئول دارای دسترسی انتخاب کنید</option>{bulkMembers.map((m:any)=><option key={m.email} value={m.email}>{memberRole(m)}</option>)}</select></label><label>دلیل ارجاع دستی<input maxLength={500} value={bulkReason} onChange={e=>setBulkReason(e.target.value)} placeholder="دلیل انتخاب این مسئول"/></label><button type="button" className="primary" disabled={busy||loading||!!error||!checked.length||!bulkMembers.some((m:any)=>m.email===bulkAssignee)||checked.some((i:any)=>requestRouting(i)?.unifiedIntake)&&bulkReason.trim().length<4} onClick={()=>void assignPicked()}>ثبت ارجاع</button><p className="hint">تیکت‌های انتخاب‌شده به همین گیرنده منتقل می‌شوند.</p>{feedback&&<p role="alert">{feedback}</p>}{bulkResults.length>0&&<div role="status">{bulkResults.map((r:any)=><p key={r.id}>{r.title}: {r.ok?'ثبت شد':r.error}</p>)}</div>}</details>}
-  <div className="ops-pagination"><button className="secondary" disabled={!offset||loading} onClick={()=>setOffset(Math.max(0,offset-pageSize))}>صفحه قبل</button>{!tickets&&<span>{fa(Math.floor(offset/pageSize)+1)}</span>}{tickets&&Array.from({length:Math.min(5,Math.ceil(data.total/pageSize))},(_,i)=>Math.max(0,Math.min(Math.floor(offset/pageSize)-2,Math.ceil(data.total/pageSize)-5))+i).map(p=><button type="button" className={offset===p*pageSize?'primary':'secondary'} key={p} aria-current={offset===p*pageSize?'page':undefined} disabled={loading} onClick={()=>setOffset(p*pageSize)}>{fa(p+1)}</button>)}<button className="secondary" disabled={data.nextOffset===null||loading} onClick={()=>setOffset(data.nextOffset)}>صفحه بعد</button></div>
+  <div className="ops-pagination"><button className="secondary" disabled={!offset||loading} onClick={()=>setOffset(Math.max(0,offset-pageSize))}>صفحه قبل</button>{!tickets&&<span>صفحه {fa(Math.min(Math.floor(offset/pageSize)+1,pageCount))} از {fa(pageCount)}</span>}{tickets&&Array.from({length:Math.min(5,Math.ceil(data.total/pageSize))},(_,i)=>Math.max(0,Math.min(Math.floor(offset/pageSize)-2,Math.ceil(data.total/pageSize)-5))+i).map(p=><button type="button" className={offset===p*pageSize?'primary':'secondary'} key={p} aria-current={offset===p*pageSize?'page':undefined} disabled={loading} onClick={()=>setOffset(p*pageSize)}>{fa(p+1)}</button>)}<button className="secondary" disabled={data.nextOffset===null||loading} onClick={()=>setOffset(data.nextOffset)}>صفحه بعد</button></div>
   {tickets&&<div className="v3-date-tools">
    <details><summary>محدوده تاریخ دریافت</summary>
     <div className="v3-date-range">{[['today','امروز'],['yesterday','دیروز'],['week','این هفته'],['month','این ماه'],['custom','انتخاب تاریخ'],['all','همه تاریخ‌ها']].map(([v,label])=><button type="button" key={v} className={datePreset===v?'primary':'secondary'} aria-pressed={datePreset===v} onClick={()=>{setDatePreset(v);setOffset(0)}}>{label}</button>)}
@@ -233,13 +241,13 @@ export default function OperationsApp({initialData,initialFilters={}}:{initialDa
  <OperationsConversation item={selected} ready={messageReady} sourceVisible={sourceVisible} communications={communications} events={events}
    responsibility={responsibility} assignedTo={assignedRole(selected.assignee)} nameOf={actorName} phoneHref={phoneHref}
    canOpenLab={sourceVisible&&(u.manager||hasDataAccess(u,'customer_ops')||hasDataAccess(u,'sample_intake')||hasDataAccess(u,'research_supervision'))}
-   canDraft={!!canDraft} busy={busy} feedback={feedback} comment={comment} onComment={setComment}
+   readOnly={archived} canDraft={!!canDraft&&!archived} busy={busy} feedback={feedback} comment={comment} onComment={setComment}
    onHistory={()=>setModal('')}
    sendLabel={replyMode==='portal'?'ارسال پاسخ به کارتابل پژوهشگر':'ارسال پاسخ ایمیلی'}
-   onSendResponse={canRespond?(replyMode==='portal'?draft=>void sendPortalReply(draft):(draft)=>setEmailTarget({id:selected.id,email:selected.email,subject:(/^re:/i.test(selected.title||'')?'':'Re: ')+String(selected.title||'درخواست').slice(0,230),body:draft?.body||comment,draftId:draft?.id})):undefined}
+   onSendResponse={!archived&&canRespond?(replyMode==='portal'?draft=>void sendPortalReply(draft):(draft)=>setEmailTarget({id:selected.id,email:selected.email,subject:(/^re:/i.test(selected.title||'')?'':'Re: ')+String(selected.title||'درخواست').slice(0,230),body:draft?.body||comment,draftId:draft?.id})):undefined}
    onReply={async draft=>{if(busy||!comment.trim())return;if(await save({action:draft?'dispatch_reply':'comment',id:selected.id,body:comment,...(draft?{delivery_status:'draft',channel:selected.channel}:{})}))await open(selected);}}
   />
-  {messageReady&&canDeleteData(u)&&<button className="secondary" type="button" disabled={busy} onClick={async()=>{
+  {!mailbox&&messageReady&&canDeleteData(u)&&<button className="secondary" type="button" disabled={busy} onClick={async()=>{
    try {
     const response=await fetch('/api/operations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'archive_preview',id:selected.id})});
     const preview=await response.json() as {error?:string;documents:number;messages:number;record:{title:string;id:string;revision:number}};
@@ -252,7 +260,7 @@ export default function OperationsApp({initialData,initialFilters={}}:{initialDa
     window.alert(error instanceof Error?error.message:'بررسی ارتباط انجام نشد.');
    }
   }}>حذف از فهرست</button>}
-  {sourceVisible&&(canEdit||assignable(selected)||canDeleteData(u))&&<details className="ops-message-actions">
+  {!archived&&sourceVisible&&(canEdit||assignable(selected)||canDeleteData(u))&&<details className="ops-message-actions">
    <summary>پیگیری و ارجاع</summary>
    <form id="ops-followup-form" className="form-grid" onSubmit={async e=>{
     e.preventDefault();

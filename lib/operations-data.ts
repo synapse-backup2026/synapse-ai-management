@@ -18,19 +18,23 @@ import {siteTicketCategories,directTicketCategories} from './ticket-support-taxo
 import {legacyCategoryForSite} from './operations-intake-ui';
 import {intakeCategory,unifiedIntakeCategories,intakeResponsibleRoles,seniorResearchMayReview} from './unified-intake-taxonomy';
 export async function readOperationsData(u:any,p:URLSearchParams){
- const routingReady=await dispatchReady();const {sql:permitted,args:scopeArgs}=operationsScope(u,routingReady);
+ const archive=p.get('archive')==='1';
+ const routingReady=await dispatchReady();
+ const {sql:permitted,args:scopeArgs}=archive?operationsScope(u,routingReady,true):operationsScope(u,routingReady);
  // Legacy Hostinger databases may not yet have routing columns. Optional counters must never break page reads.
  const unassignedSQL=routingReady?"(trim(assignee)='' OR json_extract(routing,'$.acceptanceNeedsAssignment')=1)":"trim(assignee)=''";
  const assignmentStateSQL=routingReady?"request_state='awaiting_assignment'":"trim(assignee)=''";
  const view=p.get('view')||'',contact=(p.get('contact')||'').trim().slice(0,200);
- const sentView=view!=='tickets'&&p.get('direction')==='outbound';
+ const sentView=!archive&&view!=='tickets'&&p.get('direction')==='outbound';
  const delivered="c.direction='outbound' AND c.delivery_status='sent' AND c.message_id<>''";
  const correlated=" FROM ops_communications c WHERE c.request_id=ops_items.id AND ";
  const lastSent=lastSentReplySQL;
  const answered=routingReady?answeredReplySQL:'0=1';
+ const channel=p.get('channel');
  const sentField=(field:string)=>"(SELECT "+field+correlated+delivered+" ORDER BY c.created_at DESC,c.id DESC LIMIT 1)";
  let where=permitted;const args:any[]=[...scopeArgs];
- if(view==='history'&&contact){where+=' AND (lower(email)=? OR phone=?)';args.push(contact.toLowerCase(),contact)}
+ if(archive){/* The archive contains records from every direction. */}
+ else if(view==='history'&&contact){where+=' AND (lower(email)=? OR phone=?)';args.push(contact.toLowerCase(),contact)}
  else if(sentView&&routingReady){
   where+=' AND '+lastSent+' IS NOT NULL';
  }else{where+=' AND direction=?';args.push(p.get('direction')||'inbound')}
@@ -63,9 +67,12 @@ export async function readOperationsData(u:any,p:URLSearchParams){
    if(topic){if(!match.topics.some(t=>t===topic))where+=' AND 1=0';else{where+=" AND (source_body LIKE ? ESCAPE '\\' OR subtype=?)";const literal=topic.replace(/[\\%_]/g,'\\$&');args.push('%'+String.fromCharCode(10)+'موضوع درخواست: '+literal+String.fromCharCode(10)+'%',topic)}}
   }
  }
- const channel=p.get('channel');
  if(channel&&sentView&&routingReady){where+=' AND '+sentField('c.channel')+'=?';args.push(channel)}
  else if(channel==='gmail'){where+=' AND '+gmailReceptionSQL}
+ else if(channel==='portal'||channel==='website-forms'){
+  const researcherTicket="(COALESCE(json_extract(source_labels,'$.ticket_researcher_form'),'')='1' AND COALESCE(json_extract(source_labels,'$.researcher_account_id'),'')<>'')";
+  where+=" AND channel='website' AND "+(channel==='portal'?researcherTicket:'NOT '+researcherTicket);
+ }
  else if(channel){where+=' AND '+channelSQL+'=?';args.push(channel)}
  for(const [key,column] of [['category','category'],['subtype','subtype'],['status','status'],['source','source_type'],['requestType','request_type'],['assignee','assignee'],['intakeState',"COALESCE(NULLIF(intake_state,''),'unreviewed')"]]){const value=p.get(key);if(value&&!(view==='tickets'&&key==='status')){where+=key==='status'&&value==='awaiting_assignment'?" AND "+assignmentStateSQL:' AND '+column+'=?';if(!(key==='status'&&value==='awaiting_assignment'))args.push(value)}}
  const query=(p.get('q')||'').trim().slice(0,200);
@@ -85,10 +92,11 @@ export async function readOperationsData(u:any,p:URLSearchParams){
  const receivedSQL="COALESCE(NULLIF(source_at,''),created_at)";
  const range=receiptRange(p);let dateWhere='';const dateArgs:any[]=[];
  if(range?.invalid)dateWhere=' AND 1=0';
+ else if(range&&archive){dateWhere=' AND archived_at>=? AND archived_at<?';dateArgs.push(range.start,range.end)}
  else if(range&&sentView&&routingReady){dateWhere=' AND '+lastSent+'>=? AND '+lastSent+'<?';dateArgs.push(range.start,range.end)}
  else if(range){dateWhere=" AND (("+callDaySQL+" AND "+originalDay+">=? AND "+originalDay+"<=?) OR (NOT "+callDaySQL+" AND ((length("+receivedSQL+")=10 AND "+receivedSQL+">=? AND "+receivedSQL+"<=?) OR (length("+receivedSQL+")>10 AND "+receivedSQL+">=? AND "+receivedSQL+"<?))))";dateArgs.push(range.from,range.to,range.from,range.to,range.start,range.end)}
  where+=dateWhere;args.push(...dateArgs);
- const orderSQL=sentView&&routingReady?lastSent:"CASE WHEN "+callDaySQL+" THEN "+originalStamp+" ELSE "+receivedSQL+" END";
+ const orderSQL=archive?'archived_at':sentView&&routingReady?lastSent:"CASE WHEN "+callDaySQL+" THEN "+originalStamp+" ELSE "+receivedSQL+" END";
  const orderDirection=p.get('sortOrder')==='asc'?' ASC':' DESC';
  const ticketBaseWhere=where,ticketBaseArgs=[...args];
  if(view==='tickets'&&p.get('status')){if(p.get('status')==='awaiting_assignment')where+=" AND "+assignmentStateSQL;else{where+=' AND status=?';args.push(p.get('status'))}}
@@ -108,8 +116,8 @@ export async function readOperationsData(u:any,p:URLSearchParams){
  if(unifiedCategory){if(unifiedCategory==='unclassified')where+=' AND '+filterCategorySQL+' IS NULL';else if(displayCategory)filterCategories(displayCategory.categories);else if(intakeCategory(unifiedCategory))filterCategories([unifiedCategory]);else where+=' AND 1=0'}
  if(unifiedTopic){if((displayCategory?.topics||intakeCategory(unifiedCategory)?.topics)?.some(t=>t.title===unifiedTopic)){where+=' AND '+filterTopicSQL+'=?';args.push(unifiedTopic)}else where+=' AND 1=0'}
  const offset=Math.max(0,Number(p.get('offset'))||0);
- const initialPageSize=view==='tickets'?(p.get('pageSize')==='10'?10:p.get('pageSize')==='5'?5:100):50;
- const columns=(routingReady?'routing,request_state,':'')+(await organizationReady()?'access_scope,':'')+'request_type,client_kind,organization,representative,intake_state,intake_notes,is_ticket,ticket_kind,direction,channel,visit_purpose,id,source_key,category,subtype,title,substr(source_body,1,200) AS source_body,client_name,phone,email,reference,call_date,source_type,source_url,source_at,source_labels,attachments,assignee,due,status,priority,resolution,payment_state,manager_only,created_by,created_at,updated_at,revision';
+ const initialPageSize=view==='tickets'?(p.get('pageSize')==='10'?10:p.get('pageSize')==='5'?5:100):p.get('pageSize')==='12'?12:50;
+ const columns='archived_at,'+(routingReady?'routing,request_state,':'')+(await organizationReady()?'access_scope,':'')+'request_type,client_kind,organization,representative,intake_state,intake_notes,is_ticket,ticket_kind,direction,channel,visit_purpose,id,source_key,category,subtype,title,substr(source_body,1,200) AS source_body,client_name,phone,email,reference,call_date,source_type,source_url,source_at,source_labels,attachments,assignee,due,status,priority,resolution,payment_state,manager_only,created_by,created_at,updated_at,revision';
  const messageColumns=routingReady?', CASE WHEN '+answered+' THEN 1 ELSE 0 END AS reply_answered'+(sentView?
   ', '+lastSent+' AS sent_at, '+sentField('c.recipient')+' AS sent_recipient, '+sentField('c.channel')+' AS sent_channel, '+sentField('c.sender')+' AS sent_sender, '+sentField('substr(c.body,1,200)')+' AS sent_preview':''):'';
  const statements=[db().prepare('SELECT '+columns+messageColumns+(view==='tickets'?','+filterRoleSQL+' AS display_role':'')+' FROM ops_items WHERE '+where+' ORDER BY '+orderSQL+orderDirection+', id'+orderDirection+' LIMIT '+initialPageSize+' OFFSET ?').bind(...args,offset),db().prepare('SELECT COUNT(*) AS total FROM ops_items WHERE '+where).bind(...args),db().prepare('SELECT category,COUNT(*) AS total FROM ops_items WHERE '+permitted+dateWhere+' GROUP BY category').bind(...scopeArgs,...dateArgs),db().prepare("SELECT COUNT(*) AS all_count,SUM(CASE WHEN status!='closed' AND due=? THEN 1 ELSE 0 END) AS today,SUM(CASE WHEN status!='closed' AND due!='' AND due<? THEN 1 ELSE 0 END) AS overdue,SUM(CASE WHEN status!='closed' AND "+unassignedSQL+" THEN 1 ELSE 0 END) AS unassigned,SUM(CASE WHEN status!='closed' AND NOT "+answered+" THEN 1 ELSE 0 END) AS unanswered,SUM(CASE WHEN "+answered+" THEN 1 ELSE 0 END) AS answered,SUM(CASE WHEN status!='closed' AND "+channelSQL+"='phone' AND trim(resolution)='' THEN 1 ELSE 0 END) AS calls_pending FROM ops_items WHERE "+baseWhere).bind(today,today,...baseArgs),db().prepare('SELECT source,created,updated,finished_at FROM ops_sync_runs WHERE ?=1 ORDER BY finished_at DESC LIMIT 4').bind(u.manager?1:0)];
@@ -124,7 +132,7 @@ export async function readOperationsData(u:any,p:URLSearchParams){
   try{return await db().batch([statement]).then(rows=>rows[0])}
   catch(e:any){console.error('operations optional read failed',index+2,e?.code||e?.message||'unknown');return {results:[]} as any}
  }));
- const rr=[...essential,...optional];const item=selected?(rr[view==='tickets'?6:5]?.results?.[0] as any):null;const allowedItem=item&&canSeeOps(u,item)?item:null;const events=allowedItem?(await db().prepare('SELECT * FROM staff_events WHERE record_id=? ORDER BY created_at ASC LIMIT 200').bind(selected).all()).results.filter((e:any)=>ticketNoteVisible(u,e)):[];
+ const rr=[...essential,...optional];const item=selected?(rr[view==='tickets'?6:5]?.results?.[0] as any):null;const allowedItem=item&&canSeeOps(u,item,archive)?item:null;const events=allowedItem?(await db().prepare('SELECT * FROM staff_events WHERE record_id=? ORDER BY created_at ASC LIMIT 200').bind(selected).all()).results.filter((e:any)=>ticketNoteVisible(u,e)):[];
  const communications=allowedItem&&routingReady&&mayReadRequestSource(u,allowedItem)?
   (await db().prepare('SELECT id,direction,body,channel,sender,recipient,delivery_status,created_by,created_at,metadata FROM ops_communications WHERE request_id=? ORDER BY created_at,id').bind(selected).all()).results
    .filter(c=>ticketCommunicationVisible(u,c))
@@ -158,5 +166,5 @@ export async function readOperationsData(u:any,p:URLSearchParams){
   const senior=await db().prepare('SELECT COUNT(*) AS n FROM ops_items WHERE '+roleWhere+' AND '+filterCategorySQL+' IN ('+ids.map(()=>'?').join(',')+')').bind(...roleArgs,...ids).first<any>();roleCounts.senior_research=Number(senior?.n||0);
  }catch(e:any){console.error('operations role summary unavailable',e?.code||'unknown')}}
  let coverage:any=null;try{coverage=await db().prepare("SELECT MAX("+originalDay+") AS lastCallDate,MAX(source_at) AS lastSourceAt,COUNT(*) AS count FROM ops_items WHERE "+permitted+" AND source_type='incoming' AND source_key LIKE 'calls:incoming:%'").bind(...scopeArgs).first()}catch(e:any){console.error('operations coverage unavailable',e?.code||e?.message||'unknown')}
- return {coverage,roleCounts,unifiedCounts,financialDataUnavailable,manualAssignment:canManualAssignOperations(u),user:u,items:rr[0].results.filter((r:any)=>canSeeOps(u,r)).map(map),total,offset,nextOffset:offset+initialPageSize<total?offset+initialPageSize:null,counts,followups:rr[3]?.results?.[0]||{},ticketSummary:view==='tickets'?{all:Number((rr[5]?.results?.[0] as any)?.all_count||0),today:Number((rr[5]?.results?.[0] as any)?.today_count||0),new:Number((rr[5]?.results?.[0] as any)?.new_count||0),waiting:Number((rr[5]?.results?.[0] as any)?.waiting_count||0),overdue:Number((rr[5]?.results?.[0] as any)?.overdue_count||0),unassigned:Number((rr[5]?.results?.[0] as any)?.unassigned_count||0)}:null,categories:operationCategories.map(c=>({...c,allowed:u.manager||c.items.some(subtype=>canUseOpsCategory(u,{category:c.id,subtype,access_scope:requestedAccessScope(u,{category:c.id,subtype},'')})),items:c.items.filter(subtype=>u.manager||canUseOpsCategory(u,{category:c.id,subtype,access_scope:requestedAccessScope(u,{category:c.id,subtype},'')}))})),selected:allowedItem?map(allowedItem):null,communications,events:allowedItem&&!mayReadRequestSource(u,allowedItem)?events.map((e:any)=>({...e,body:'{}'})):events,members:await intakeMembers(),sync:u.manager?rr[4]?.results||[]:[]};
+ return {coverage,roleCounts,unifiedCounts,financialDataUnavailable,manualAssignment:canManualAssignOperations(u),user:u,items:(archive?rr[0].results.filter((r:any)=>canSeeOps(u,r,true)):rr[0].results.filter((r:any)=>canSeeOps(u,r))).map(map),total,offset,nextOffset:offset+initialPageSize<total?offset+initialPageSize:null,counts,followups:rr[3]?.results?.[0]||{},ticketSummary:view==='tickets'?{all:Number((rr[5]?.results?.[0] as any)?.all_count||0),today:Number((rr[5]?.results?.[0] as any)?.today_count||0),new:Number((rr[5]?.results?.[0] as any)?.new_count||0),waiting:Number((rr[5]?.results?.[0] as any)?.waiting_count||0),overdue:Number((rr[5]?.results?.[0] as any)?.overdue_count||0),unassigned:Number((rr[5]?.results?.[0] as any)?.unassigned_count||0)}:null,categories:operationCategories.map(c=>({...c,allowed:u.manager||c.items.some(subtype=>canUseOpsCategory(u,{category:c.id,subtype,access_scope:requestedAccessScope(u,{category:c.id,subtype},'')})),items:c.items.filter(subtype=>u.manager||canUseOpsCategory(u,{category:c.id,subtype,access_scope:requestedAccessScope(u,{category:c.id,subtype},'')}))})),selected:allowedItem?map(allowedItem):null,communications,events:allowedItem&&!mayReadRequestSource(u,allowedItem)?events.map((e:any)=>({...e,body:'{}'})):events,members:await intakeMembers(),sync:u.manager?rr[4]?.results||[]:[]};
 }

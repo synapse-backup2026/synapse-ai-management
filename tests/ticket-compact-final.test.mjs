@@ -18,11 +18,12 @@ test('scoped counts and status filters never mutate original tickets',()=>{
  assert.match(query,/AS overdue_count/);
  assert.match(query,/AS unassigned_count/);
  assert.match(query,/status!='closed' AND due!='' AND due<\?/);
- assert.match(query,/view==='tickets'\?\(p\.get\('pageSize'\)==='10'\?10:p\.get\('pageSize'\)==='5'\?5:100\):50/);
+ assert.match(query,/view==='tickets'\?\(p\.get\('pageSize'\)==='10'\?10:p\.get\('pageSize'\)==='5'\?5:100\)/);
+ assert.match(query,/p\.get\('pageSize'\)==='12'\?12:50/);
  assert.doesNotMatch(query,/INSERT INTO ops_items|DELETE FROM ops_items/);
 });
 test('staff desk omits noisy channel selector, retains categories, roles and history',()=>{
- assert.match(app,/!tickets&&source!=='incoming'/);
+ assert.doesNotMatch(app,/className="communication-channels"/);
  const filters=readFileSync('components/operations/ticket-v3-controls.tsx','utf8');
  assert.match(app,/<ResponsibilityArea/);
  assert.doesNotMatch(filters,/aria-label="منبع تیکت"/);
@@ -47,4 +48,16 @@ test('manual assignment projects to stable one-to-one task id with access checks
  assert.match(assignment,/mayAssignWork/);
  assert.match(assignment,/canUseOpsCategory/);
  assert.match(assignment,/operationWorkStatements\(/);
+});
+
+test('reception exposes separate folders and the archive stays owner-only',()=>{
+ const mailbox=readFileSync('components/operations/reception-mailbox.tsx','utf8');
+ const policy=readFileSync('lib/ops-policy.ts','utf8');
+ const route=readFileSync('app/api/operations/route.ts','utf8');
+ assert.match(mailbox,/folderUrl\('inbox'\)/);
+ assert.match(mailbox,/folderUrl\('sent'\)/);
+ assert.match(mailbox,/owner&&<Link href=\{folderUrl\('trash'\)\}/);
+ assert.match(route,/params\.get\('archive'\)==='1'&&!canDeleteData\(u\)/);
+ assert.match(policy,/canDeleteData\(user\)\?'archived_at IS NOT NULL':'1=0'/);
+ assert.match(app,/readOnly=\{archived\}/);
 });

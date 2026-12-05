@@ -12,7 +12,7 @@ type Event={id:string;action:string;body:string;actor:string;created_at:string};
 type Props={
  item:any; ready:boolean; sourceVisible:boolean; communications:Message[]; events:Event[];
  responsibility?:string; assignedTo:string; nameOf:(id:string)=>string; phoneHref:(number:string)=>string;
- canOpenLab:boolean; canDraft:boolean; busy:boolean; feedback:string; comment:string;
+ canOpenLab:boolean; readOnly?:boolean; canDraft:boolean; busy:boolean; feedback:string; comment:string;
  sendLabel?:string; onSendResponse?:(draft?:{id:string;body:string})=>void; onComment:(text:string)=>void; onHistory:()=>void; onReply:(draft:boolean)=>Promise<void>;
 };
 
@@ -22,9 +22,9 @@ function formatDate(value:string){
  return Number.isFinite(stamp.getTime())?messageDate.format(stamp):'';
 }
 
-export default function OperationsConversation({item,ready,sourceVisible,communications,events,responsibility,assignedTo,nameOf,phoneHref,canOpenLab,canDraft,busy,feedback,comment,onComment,onHistory,onReply,onSendResponse,sendLabel}:Props){
+export default function OperationsConversation({item,ready,sourceVisible,communications,events,responsibility,assignedTo,nameOf,phoneHref,canOpenLab,readOnly,canDraft,busy,feedback,comment,onComment,onHistory,onReply,onSendResponse,sendLabel}:Props){
  const [mail,setMail]=useState<{id:string;body:string;available:boolean}>();
- const gmail=ready&&sourceVisible&&item.direction!=='outbound'&&(item.channel==='gmail'||item.source_type==='gmail');
+ const gmail=!readOnly&&ready&&sourceVisible&&item.direction!=='outbound'&&(item.channel==='gmail'||item.source_type==='gmail');
  useEffect(()=>{
   if(!gmail)return;
   const controller=new AbortController();
@@ -81,7 +81,7 @@ export default function OperationsConversation({item,ready,sourceVisible,communi
     {!original&&!report.length&&<p>متن پیام ثبت نشده است.</p>}
     {gmail&&!matchingMail&&<small role="status">در حال دریافت متن اصلی از Gmail…</small>}
     {gmail&&matchingMail&&!matchingMail.available&&<small>نسخهٔ ثبت‌شده نمایش داده می‌شود. در صورت ناقص بودن، منبع اصلی را باز کنید.</small>}
-    {item.attachments?.length>0&&<ul className="ops-message-files">{item.attachments.map((a:any,i:number)=><li key={i}>{a.id&&[1,2].includes(Number(item.sourceLabels?.ticket_v))?
+    {item.attachments?.length>0&&<ul className="ops-message-files">{item.attachments.map((a:any,i:number)=><li key={i}>{!readOnly&&a.id&&[1,2].includes(Number(item.sourceLabels?.ticket_v))?
      <a href={'/api/ticket-support/files?ticket_id='+encodeURIComponent(item.id)+'&file_id='+encodeURIComponent(a.id)}>{a.filename||'پیوست خصوصی'}</a>:
      a.filename||a.name||'پیوست'}</li>)}</ul>}
    </article>
@@ -100,7 +100,7 @@ export default function OperationsConversation({item,ready,sourceVisible,communi
    </article>)}
   </div>
 
-  <form className="ops-reply" onSubmit={e=>{e.preventDefault();void onReply(canDraft)}}>
+  {!readOnly&&<form className="ops-reply" onSubmit={e=>{e.preventDefault();void onReply(canDraft)}}>
    <label htmlFor="ops-reply-body">{canDraft?'پاسخ به پیام':'یادداشت داخلی دربارهٔ پیام'}</label>
    <textarea id="ops-reply-body" required rows={3} maxLength={12000} value={comment} onChange={e=>onComment(e.target.value)}/>
    <div className="ops-reply-actions">
@@ -110,7 +110,7 @@ export default function OperationsConversation({item,ready,sourceVisible,communi
     {source&&<a href={source} target="_blank" rel="noopener noreferrer">پاسخ در کانال اصلی ↗</a>}
    </div>
    {feedback&&<p role="alert" className="error-banner">{feedback}</p>}
-  </form>
+  </form>}
   <OperationHistory events={events}/>
  </div>;
 }
