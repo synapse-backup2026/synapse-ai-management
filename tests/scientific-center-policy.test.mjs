@@ -40,7 +40,7 @@ test('ticket desks cover each current and historical category once and preserve 
  const execution=ticketDeskGroups.science[2];
  assert.ok(execution.topics.some(topic=>topic.title==='پیگیری پیشرفت پروژه'));
  assert.ok(execution.topics.some(topic=>topic.title==='رفع اشکال پروتکل'));
- assert.deepEqual(new Set(execution.roles),new Set(['senior_research','scientific_project']));
+ assert.deepEqual(execution.roles,['senior_research']);
  assert.deepEqual(ticketDeskGroups['ticket-support'][2].roles,['it_specialist']);
 });
 

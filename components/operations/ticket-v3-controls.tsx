@@ -1,7 +1,8 @@
 'use client';
 import {useState} from 'react';
 import {ChevronLeft,ChevronRight,ShieldCheck,CalendarDays,FlaskConical,Settings,ChartNoAxesColumn,MessageCircle,Layers,Info,Search} from 'lucide-react';
-import {intakeResponsibleRoles,responsibilityCategories,responsibilityTopics} from '../../lib/unified-intake-taxonomy';
+import {intakeResponsibleRoles,intakePositions,responsibilityByPosition,seniorResearchMayReview} from '../../lib/unified-intake-taxonomy';
+import {ticketDeskGroups,requestGroupLabels} from '../../lib/scientific-center-policy';
 import {incomingISO} from '../../lib/incoming-dates';
 import {tehranDay,validDay} from '../../lib/operations-date-filter';
 import './ticket-dashboard.css';
@@ -33,13 +34,6 @@ export function RoleSidebar({selected,counts,onSelect}:{selected:string;counts:R
  const [expanded,setExpanded]=useState(false);
  return <aside className={'v3-role-sidebar'+(expanded?' expanded':'')} dir="rtl"><h2><ShieldCheck size={17}/>فیلتر تیکت‌ها براساس مسئولیت‌های سازمانی</h2><button type="button" className="v3-role-toggle" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>نمایش مسئولیت‌ها</button><div className="v3-role-options">{[{id:'',label:'همه مسئولیت‌ها'},...intakeResponsibleRoles,{id:'unclassified',label:'نیازمند تعیین حوزه'}].map(r=><button type="button" key={r.id} aria-pressed={selected===r.id} onClick={()=>onSelect(r.id)}><span>{r.label}</span><small>{counts?fa(counts[r.id||'all']??0):'—'}</small></button>)}</div></aside>
 }
-const researchAreas=[
- {id:'orders',label:'خدمات پژوهشی',Icon:FlaskConical,categories:['service_orders']},
- {id:'projects',label:'اجرای پروژه',Icon:Settings,categories:['service_projects']},
- {id:'results',label:'نتایج',Icon:ChartNoAxesColumn,categories:['service_results']},
- {id:'consultation',label:'مشاوره تخصصی',Icon:MessageCircle,categories:['consult_before','consult_change','consult_execution','consult_results']},
-];
-
 type AreaProps={
  role:string;category:string;topic:string;group:string;query:string;status:string;sort:string;statuses:Record<string,string>;
  onCategory:(v:string)=>void;onTopic:(v:string)=>void;onQuery:(v:string)=>void;
@@ -50,16 +44,19 @@ type AreaProps={
 export function ResponsibilityArea({role,category,topic,group,query,status,sort,statuses,onStatus,onSort,onCategory,onTopic,onQuery,onArea,onSearch}:AreaProps){
  const [expanded,setExpanded]=useState(false);
  const label=intakeResponsibleRoles.find(r=>r.id===role)?.label;
- const categories=responsibilityCategories(label?role:'director');
+ const ownedTopics=(c:(typeof ticketDeskGroups.science)[number])=>c.topics.filter(t=>!label||role==='director'
+  ||role==='senior_research'&&seniorResearchMayReview(t.categoryId)
+  ||intakePositions(t.categoryId,t.title).some(position=>responsibilityByPosition[position]===role));
+ const categories=Object.entries(ticketDeskGroups).flatMap(([key,items])=>!group||key===group?items:[]).filter(c=>ownedTopics(c).length);
  const selected=categories.find(c=>c.id===category);
- const topics=selected?responsibilityTopics(label?role:'director',selected):[];
- const count=categories.reduce((n,c)=>n+responsibilityTopics(label?role:'director',c).length,0);
+ const topics=selected?ownedTopics(selected):[];
+ const count=categories.reduce((n,c)=>n+ownedTopics(c).length,0);
  return <section className="v3-responsibility" dir="rtl">
   <header className="v3-role-header"><h3><Layers size={15}/> {label?'حوزه مسئولیت '+label:role==='unclassified'?'نیازمند تعیین حوزه':'حوزه مسئولیت سازمانی'}</h3>
    <form className="v3-search-band" role="search" onSubmit={e=>{e.preventDefault();onSearch()}}><label className="v3-role-search"><input aria-label="جستجوی تیکت‌ها" placeholder="نام محقق / شماره فاکتور / موبایل / آدرس ایمیل" value={query} onChange={e=>onQuery(e.target.value)}/></label><button type="submit" aria-label="جستجو"><Search size={20}/></button></form>
    {label&&<button type="button" className="v3-role-description" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}><Info size={14}/>{expanded?'بستن شرح مسئولیت‌ها':'مشاهده شرح کامل مسئولیت‌ها'}</button>}
   </header>
-  {role==='senior_research'&&<div className="v3-topics">{researchAreas.map(({id,label,Icon,categories:ids})=><button key={id} type="button" aria-pressed={ids.length===1?category===ids[0]:group==='consultation'&&!category} onClick={()=>onArea(ids,ids.length>1?'consultation':'')}><Icon size={14}/>{label}</button>)}</div>}
+  <div className="v3-topics">{(Object.keys(ticketDeskGroups) as Array<keyof typeof ticketDeskGroups>).map(key=><button type="button" key={key} aria-pressed={group===key} onClick={()=>onArea([],group===key?'':key)}>{requestGroupLabels[key]}</button>)}</div>
   <div className="v3-role-fields v3-five-filters">
    <select aria-label="دسته اصلی" value={category} onChange={e=>onCategory(e.target.value)}><option value="">دسته اصلی</option>{categories.map(c=><option key={c.id} value={c.id}>{c.title}</option>)}</select>
    <select aria-label="موضوعات" disabled={!selected} value={topic} onChange={e=>onTopic(e.target.value)}><option value="">موضوعات</option>{topics.map(t=><option key={t.title} value={t.title}>{t.title}</option>)}</select>
@@ -74,6 +71,6 @@ export function ResponsibilityArea({role,category,topic,group,query,status,sort,
    if(!e.target.value){onCategory('');return;}
    const [id,title]=JSON.parse(e.target.value) as [string,string];
    onCategory(id);onTopic(title);
-  }}><option value="">انتخاب از تمام موضوع‌های این مسئولیت</option>{categories.map(c=><optgroup key={c.id} label={c.title}>{responsibilityTopics(role,c).map(t=><option key={t.title} value={JSON.stringify([c.id,t.title])}>{t.title}</option>)}</optgroup>)}</select></div>}
+  }}><option value="">انتخاب از تمام موضوع‌های این مسئولیت</option>{categories.map(c=><optgroup key={c.id} label={c.title}>{ownedTopics(c).map(t=><option key={t.title} value={JSON.stringify([c.id,t.title])}>{t.title}</option>)}</optgroup>)}</select></div>}
  </section>;
 }

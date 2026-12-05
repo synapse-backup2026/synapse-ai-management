@@ -24,7 +24,7 @@ test('unapproved employee mappings never randomly fall back to owner',()=>{
  assert.match(engine,/eligibleIntakePosition\(baseTarget,m\.unifiedIntake\)/);
  assert.match(engine,/unifiedIntake:m\.unifiedIntake\|\|null/);
  assert.ok(engine.includes('eligibleIntakePosition(rawP,d.unifiedIntake)'));
- assert.match(engine,/hasDataAccess\(member,unifiedRequiredAccess/);
+ assert.match(engine,/mayAccessIntakeCategory\(member,classification.category/);
 });
 test('tickets and manually classified intake share original idempotent dispatch engine',()=>{
  assert.match(api,/submitSupportTicket\(u,b\)/);
@@ -43,19 +43,19 @@ test('both views retain current source icons and use server-side filters',()=>{
  assert.match(ops,/disabled aria-describedby="ops-phone-status"/);
  for(const f of ['unifiedGroup','unifiedCategory','unifiedTopic','unifiedRole'])assert.ok(db.includes("p.get('"+f+"')"),f);
  assert.match(db,/unifiedCounts/);
- assert.match(fields,/counts\?\.\[c\.id\]/);
+ assert.match(fields,/counts\?\.\[id\]/);
 });
 test('newly routed records honor existing permissions and staff home data',()=>{
  assert.match(policy,/unifiedRequiredAccess/);
  assert.match(permit,/canUseOpsCategory/);
- assert.match(permit,/unifiedRequiredAccess/);
+ assert.match(permit,/mayAccessIntakeCategory/);
  assert.match(staff,/records:authorized/);
  assert.match(home,/readStaffData\(user\)/);
 });
 test('manual reassignment is audited and does not mutate unrelated assignments',()=>{
  const manual=read('lib/operations-manual-assignment.ts');
  assert.match(manual,/reason:String\(b\.reason/);
- assert.match(manual,/canUseOpsCategory\(target,r\)/);
+ assert.match(manual,/canUseOpsCategory\(target,\{\.\.\.r,assignee:target\.email\}\)/);
  assert.match(manual,/manualTaskTransfer/);
 });
 test('legacy tickets remain recognized; no existing database migration or destructive drop',()=>{
@@ -71,25 +71,25 @@ test('responsibility views match the approved nine-role allocation',async()=>{
  const counts=Object.fromEntries(intakeResponsibleRoles.map(({id})=>[id,
   responsibilityCategories(id).reduce((n,category)=>n+responsibilityTopics(id,category).length,0)
  ]));
- assert.deepEqual(counts,{director:63,senior_research:44,technical_project:0,scientific_project:20,
-  scientific_reception:5,finance_manager:3,accountant:4,administrative:6,it_specialist:6});
+ assert.deepEqual(counts,{director:63,senior_research:44,technical_project:0,scientific_project:0,
+  scientific_reception:5,finance_manager:6,accountant:1,administrative:6,it_specialist:6});
 });
 
 test('consultations route new requests through approved operational positions',async()=>{
  const {verifiedUnifiedClassification}=await import('../lib/unified-intake-routing.ts');
  for(const [category,topic,position] of [
-  ['consult_before','بررسی پروپوزال','scientific_manager'],
+  ['consult_before','بررسی پروپوزال','executive_director'],
   ['consult_before','امکان‌سنجی پروژه','executive_director'],
   ['consult_change','تغییر محدوده پروژه','executive_director'],
-  ['consult_results','پیگیری آماده‌شدن نتایج','scientific_manager'],
+  ['consult_results','پیگیری آماده‌شدن نتایج','executive_director'],
  ]) assert.equal(verifiedUnifiedClassification(category,topic).position,position);
  assert.equal(verifiedUnifiedClassification('service_orders','درخواست خدمات پژوهشی').position,'customer_manager');
 });
 
 test('email subject wins over unrelated keywords in the message body',async()=>{
  const {inferIntakeResponsibility}=await import('../lib/unified-intake-routing.ts');
- assert.equal(inferIntakeResponsibility('Re: ارسال نتايج','تسویه حساب و فیش واریزی').position,'scientific_manager');
- assert.equal(inferIntakeResponsibility('پیگیری','لطفاً اعلام مانده حساب را بررسی کنید').role,'accountant');
+ assert.equal(inferIntakeResponsibility('Re: ارسال نتايج','تسویه حساب و فیش واریزی').position,'executive_director');
+ assert.equal(inferIntakeResponsibility('پیگیری','لطفاً اعلام مانده حساب را بررسی کنید').role,'finance_manager');
  assert.equal(inferIntakeResponsibility('زمان دریافت نتایج','').topic,'زمان تحویل نتایج');
 });
 
@@ -101,4 +101,16 @@ test('quotation requests route to order support while official invoices and sett
  assert.equal(resolveStoredIntake('service_finance','فاکتور رسمی','پیش‌فاکتور','').category,'service_orders');
  assert.equal(resolveStoredIntake('service_finance','فاکتور رسمی','پیش‌فاکتور','',true).category,'service_finance');
  assert.equal(resolveStoredIntake('service_finance','','موضوع نامشخص',''),null);
+});
+
+test('intake subjects keep the designated first and substitute positions',async()=>{
+ const {intakePositions,intakeDefaultResponsibility}=await import('../lib/unified-intake-taxonomy.ts');
+ for(const [category,topic] of [['consult_before','بررسی پروپوزال'],['service_results','زمان تحویل نتایج']]){
+  assert.deepEqual(intakePositions(category,topic),['executive_director','scientific_manager']);
+  assert.equal(intakeDefaultResponsibility(category,topic).role,'senior_research');
+ }
+ assert.deepEqual(intakePositions('service_orders','ارسال پیش‌فاکتور'),['customer_manager','executive_director']);
+ assert.deepEqual(intakePositions('service_finance','پرداخت‌ها و واریزی‌ها'),['accountant','finance_manager']);
+ assert.deepEqual(intakePositions('service_finance','مغایرت پرداخت‌ها'),['finance_manager']);
+ assert.equal(intakeDefaultResponsibility('service_finance','اعلام مانده حساب').role,'finance_manager');
 });

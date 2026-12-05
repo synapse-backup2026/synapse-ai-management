@@ -1,3 +1,4 @@
+import {ticketDeskGroups,type TicketDesk} from './scientific-center-policy';
 import {receiptRange,callDayExpression,tehranDay} from './operations-date-filter';
 import {filterCategorySQL,filterGroupSQL,filterRoleSQL,filterTopicSQL} from './operations-filter-classification';
 import {canManualAssignOperations} from './operations-manual-assignment';
@@ -95,10 +96,17 @@ export async function readOperationsData(u:any,p:URLSearchParams){
  const today=tehranDay();
  const followup=p.get('followup');if(followup==='today'){where+=" AND status!='closed' AND due=?";args.push(today)}else if(followup==='overdue'){where+=" AND status!='closed' AND due!='' AND due<?";args.push(today)}else if(followup==='unassigned'){where+=" AND status!='closed' AND "+unassignedSQL}else if(followup==='unanswered'){where+=" AND status!='closed' AND NOT "+answered}else if(followup==='answered'){where+=' AND '+answered}else if(followup==='calls_pending'){where+=" AND status!='closed' AND "+channelSQL+"='phone' AND trim(resolution)=''"}
  // Category facets share the exact authorized result predicate, excluding only their own selection.
- if(unifiedGroup){if(['services','consultation'].includes(unifiedGroup)){where+=' AND '+filterGroupSQL+'=?';args.push(unifiedGroup)}else where+=' AND 1=0'}
+ const desk=Object.hasOwn(ticketDeskGroups,unifiedGroup)?ticketDeskGroups[unifiedGroup as TicketDesk]:null;
+ const displayCategory=Object.values(ticketDeskGroups).flat().find(c=>c.id===unifiedCategory);
+ function filterCategories(ids:string[]){
+  where+=' AND '+filterCategorySQL+' IN ('+ids.map(()=>'?').join(',')+')';
+  args.push(...ids);
+ }
+ if(desk)filterCategories(desk.flatMap(c=>c.categories));
+ else if(unifiedGroup){if(['services','consultation'].includes(unifiedGroup)){where+=' AND '+filterGroupSQL+'=?';args.push(unifiedGroup)}else where+=' AND 1=0'}
  const facetWhere=where,facetArgs=[...args];
- if(unifiedCategory){if(unifiedCategory==='unclassified')where+=' AND '+filterCategorySQL+' IS NULL';else if(intakeCategory(unifiedCategory)){where+=' AND '+filterCategorySQL+'=?';args.push(unifiedCategory)}else where+=' AND 1=0'}
- if(unifiedTopic){if(intakeCategory(unifiedCategory)?.topics.some(t=>t.title===unifiedTopic)){where+=' AND '+filterTopicSQL+'=?';args.push(unifiedTopic)}else where+=' AND 1=0'}
+ if(unifiedCategory){if(unifiedCategory==='unclassified')where+=' AND '+filterCategorySQL+' IS NULL';else if(displayCategory)filterCategories(displayCategory.categories);else if(intakeCategory(unifiedCategory))filterCategories([unifiedCategory]);else where+=' AND 1=0'}
+ if(unifiedTopic){if((displayCategory?.topics||intakeCategory(unifiedCategory)?.topics)?.some(t=>t.title===unifiedTopic)){where+=' AND '+filterTopicSQL+'=?';args.push(unifiedTopic)}else where+=' AND 1=0'}
  const offset=Math.max(0,Number(p.get('offset'))||0);
  const initialPageSize=view==='tickets'?(p.get('pageSize')==='10'?10:p.get('pageSize')==='5'?5:100):50;
  const columns=(routingReady?'routing,request_state,':'')+(await organizationReady()?'access_scope,':'')+'request_type,client_kind,organization,representative,intake_state,intake_notes,is_ticket,ticket_kind,direction,channel,visit_purpose,id,source_key,category,subtype,title,substr(source_body,1,200) AS source_body,client_name,phone,email,reference,call_date,source_type,source_url,source_at,source_labels,attachments,assignee,due,status,priority,resolution,payment_state,manager_only,created_by,created_at,updated_at,revision';
