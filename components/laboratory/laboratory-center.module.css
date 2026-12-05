@@ -389,3 +389,19 @@
 @media(max-width:640px){.filterMatrix,.caseAdditional,.caseListPage .caseMetrics{grid-template-columns:1fr}}
 @media(max-width:420px){.caseControls{grid-template-columns:1fr}}
 .advancedCases::details-content{grid-column:1/-1}
+
+.initialCaseForm{max-width:1000px;width:100%;margin-inline:auto}
+.initialCaseForm fieldset{display:grid;gap:12px}
+.initialCaseForm :is(h2,h3){margin:0 0 6px}
+.initialCaseForm .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 12px}
+.initialCaseForm :is(input:not([type=checkbox]),select,textarea){min-height:34px}
+.initialCaseForm section{padding-block-end:8px;border-block-end:1px solid #dce7f4}
+.caseTabs button{display:flex;align-items:center;justify-content:center;gap:5px}
+.caseTabs svg{flex-shrink:0}
+.invoicePicker,.invoiceLab{border:1px solid #d7e3f3;border-radius:10px;padding:10px;margin-block:8px;background:#f8fbff}
+.invoicePicker summary{cursor:pointer;color:#274f91;font-weight:700}
+.invoicePicker small{display:block;color:#526b90}
+.invoiceLab h4,.invoiceLab h5{margin:4px 0 8px;color:#213e68}
+.invoiceLab input[type=number]{min-width:72px;width:100px}
+.invoiceLab input:not([type=number]){min-width:120px}
+@media(max-width:620px){.initialCaseForm .grid{grid-template-columns:1fr}}

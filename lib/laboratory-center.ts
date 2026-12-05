@@ -1,3 +1,6 @@
+import {writeFinance} from './finance-write';
+import {approvedTariffServices,quotationServiceCatalog} from './tariff-bank';
+import {storedRequestedLaboratoryServices} from './researcher-order-report';
 import {sampleStorageRecord} from './case-sample-storage';
 import {canReceiveResearchSamples} from './researcher-sample-intake';
 import {readLabReferrals} from './lab-referrals';
@@ -10,7 +13,7 @@ import {normalizeResearchCaseMetadata} from './research-case-metadata';
 import {caseHonorific,caseIdentity,centerCaseState,centerCaseStates} from './laboratory-case-policy';
 import {laboratoryWriteGuard} from './laboratory-write-guard';
 import {canDeleteData} from './deletion-policy';
-import {laboratoryOperationContext,linkLaboratoryOperation} from './laboratory-operation-link';
+import {laboratoryOperation, laboratoryOperationContext,linkLaboratoryOperation} from './laboratory-operation-link';
 import {scienceContext} from './science-data';
 import {canReadScience,canScienceApprove} from './science-policy';
 import {writeScience} from './science-write';
@@ -98,11 +101,12 @@ function catalog(includeLegacy=false){const result:any[]=[];for(const bank of re
    requirements:r.validationRule,output:'پس از تصویب دامنه خدمت تعیین شود'});
  }
  return includeLegacy?[...safe,...historicalMolecular]:safe;}
-export async function readCaseInvoiceServices(u:any, number:string){
- check(canMother(u)&&canFinance(u),'خواندن ردیف‌های فاکتور نیازمند دسترسی مالی و ثبت پرونده است.',403);
+export async function readCaseInvoiceServices(u:any, number:string, linkedId?:string){
+ check((linkedId||canMother(u))&&canFinance(u),'خواندن ردیف‌های فاکتور نیازمند دسترسی مالی و ثبت پرونده است.',403);
  const normalized=number.trim().replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)-(c>='۰'?1776:1632)));
  check(normalized.length>0&&normalized.length<=120,'شماره فاکتور معتبر وارد کنید.');
- const documents=await rows("SELECT id,number,payload FROM finance_documents WHERE kind='invoice' AND status='issued' AND lower(number)=lower(?)",normalized);
+ const documents=linkedId?await rows("SELECT id,number,payload,status,revision FROM finance_documents WHERE kind='invoice' AND status!='cancelled' AND id=?",linkedId):
+  await rows("SELECT id,number,payload,status,revision FROM finance_documents WHERE kind='invoice' AND status='issued' AND lower(number)=lower(?)",normalized);
  const permitted=[];
  for(const doc of documents){
   const meta=await accountingDocumentMeta(doc.id);
@@ -126,7 +130,31 @@ export async function readCaseInvoiceServices(u:any, number:string){
   services.set(line.tariff_id,{tariff_id:line.tariff_id,description:service.title,unit:service.unit,quantity:quantity+(previous?.quantity??0),notes:''});
   groups.set(service.domain,services);
  }
- return {number:invoice.number,lineCount:lines.length,unmatched,assignments:[...groups].map(([domain,services])=>({domain,laboratory_id:'',instructions:'',due:'',services:[...services.values()]}))};
+ const document=JSON.parse(invoice.payload),totals=calculateDocument(document);
+ return {id:invoice.id,number:invoice.number,lineCount:lines.length,unmatched,revision:invoice.revision,
+  editablePrice:!!linkedId&&invoice.status==='draft'&&await accountingQuoteCompany(u,(await accountingDocumentMeta(invoice.id)).company_id||'','write'),
+  totals:{subtotal:totals.subtotal*10,discount:totals.discount*10,tax:totals.tax*10,total:totals.total*10,taxBps:document.tax_bps||0},
+  lines:lines.map((l:any)=>{const reference=references.get(l.tariff_id);return {id:l.id,domain:reference?.domain||'',code:reference?.code||String(l.rate_source||'').match(/^[A-Z]{2,6}-\d{2,5}/)?.[0]||'',description:l.description,unit:l.unit,quantity:Number(l.quantity)*Number(l.repeats??1),units:Number(l.quantity),repeats:Number(l.repeats??1),price:Number(l.unit_price)*10,notes:l.notes||''}}),
+  assignments:[...groups].map(([domain,services])=>({domain,laboratory_id:'',instructions:'',due:'',services:[...services.values()]}))};
+}
+
+export async function readLinkedCaseInvoice(u:any,id:string){
+ const r=await motherProject(u,id),m=r.details.mother;
+ if(!m.invoice_id||!canFinance(u))return null;
+ return readCaseInvoiceServices(u,m.invoice_number,m.invoice_id);
+}
+export async function readCaseResearcherOrders(u:any,id:string){
+ const r=await motherProject(u,id);
+ check(canMother(u),'دسترسی به سفارش‌های پژوهشگر مجاز نیست.',403);
+ const result=[];
+ for(const operationId of new Set<string>(r.details.mother.operation_ids||[])){
+  try{
+   const op=await laboratoryOperation(u,operationId);
+   const labels=parsed(op.source_labels);
+   if(labels.website_form==='research_order')result.push(...storedRequestedLaboratoryServices(labels.scientific_order));
+  }catch(e:any){if(![403,404].includes(e.status))throw e;}
+ }
+ return result;
 }
 
 export async function readLaboratoryCenter(u:any,p:URLSearchParams){check(u&&(canMother(u)||canFinance(u)||u.laboratory||hasAccess(u,'mail')||canCoordinate(u)),'دسترسی ندارید.',403);const base=canMother(u)||canFinance(u)||u.laboratory?await readMother(u,new URLSearchParams({all:'1'})):{projects:[],resources:{},user:{}};const allJobs=await rows('SELECT j.*,l.name laboratory_name,l.type laboratory_type,l.status laboratory_status FROM laboratory_jobs j JOIN laboratories l ON l.id=j.laboratory_id ORDER BY j.updated_at DESC');const jobs=allJobs.filter(j=>canReadLabJob(u,j)&&jobDomain(j));const projectIds=new Set(base.projects.map((r:any)=>r.id));const roots=projectIds.size?await rows('SELECT r.*,w.details FROM staff_records r JOIN staff_work_details w ON w.record_id=r.id WHERE r.id IN (SELECT value FROM json_each(?))',JSON.stringify([...projectIds])):[];
@@ -134,7 +162,7 @@ export async function readLaboratoryCenter(u:any,p:URLSearchParams){check(u&&(ca
  WHERE d.kind='invoice' AND d.status='issued' AND d.id IN (SELECT value FROM json_each(?))`,JSON.stringify(roots.map(r=>parsed(r.details).mother.invoice_id).filter(Boolean))):[];
  const invoiceById=new Map(linkedInvoices.map(d=>[d.id,d]));
  const caseCodes=new Map(base.projects.map((p:any)=>[p.id,p.case_code]));
- const cases=roots.map(r=>{const m=parsed(r.details).mother,js=jobs.filter(j=>jobMetadata(j).mother_project===r.id);const invoice=invoiceById.get(m.invoice_id);const invoicePayload=invoice?parsed(invoice.payload):null;const financial=invoice?{id:invoice.id,number:invoice.number,received:Number(invoice.paid_rial),total:calculateDocument(invoicePayload).total*10,minimum:Number(invoicePayload.execution_min||0)*10}:null;const state=r.status==='done'?'تکمیل‌شده':!js.length?'منتظر ارجاع':js.some(j=>j.status==='doing')?'در حال اجرا':m.waiting_reason||'منتظر نمونه';return {financial,record_status:r.status,created_at:r.created_at,review_state:m.review?.state||'',review:m.review||{},has_assignments:!!m.center_assignments?.length,waiting_reason:m.waiting_reason||'',archived:m.archived||null,archived_entities:m.archived_entities||[],draft_form:u.laboratory?undefined:m.draft_form,research_project:u.laboratory?undefined:m.research_project||null,assignments:u.laboratory?undefined:m.center_assignments||[],id:r.id,code:caseCodes.get(r.id)||'LC-'+r.id.slice(-10),legacyCode:'LC-'+r.id.slice(-10),title:r.title,invoice_number:m.invoice_number,customer:u.laboratory?{name:js[0]?.client||''}:m.customer,assignee:r.assignee,revision:r.revision,updated_at:r.updated_at,status:state,description:u.laboratory?'':m.description||'',domains:[...new Set(js.length?js.map(j=>jobDomain(j)?.id):(m.center_assignments||[]).map((a:any)=>a.domain))],can_approve:!!u.manager&&!!m.center_assignments?.length&&!m.dispatch_approval&&!m.center_assignments.some((a:any)=>inquiryOnlyLabService(a.services)),operation_ids:u.laboratory?[]:m.operation_ids||[],management_approved:!!m.dispatch_approval};});
+ const cases=roots.map(r=>{const m=parsed(r.details).mother,js=jobs.filter(j=>jobMetadata(j).mother_project===r.id);const invoice=invoiceById.get(m.invoice_id);const invoicePayload=invoice?parsed(invoice.payload):null;const financial=invoice?{id:invoice.id,number:invoice.number,received:Number(invoice.paid_rial),total:calculateDocument(invoicePayload).total*10,minimum:Number(invoicePayload.execution_min||0)*10}:null;const state=r.status==='done'?'تکمیل‌شده':!js.length?'منتظر ارجاع':js.some(j=>j.status==='doing')?'در حال اجرا':m.waiting_reason||'منتظر نمونه';return {financial,record_status:r.status,created_at:r.created_at,review_state:m.review?.state||'',review:m.review||{},has_assignments:!!m.center_assignments?.length,waiting_reason:m.waiting_reason||'',archived:m.archived||null,archived_entities:m.archived_entities||[],draft_form:u.laboratory?undefined:m.draft_form,research_project:u.laboratory?undefined:m.research_project||null,assignments:u.laboratory?undefined:m.center_assignments||[],id:r.id,code:caseCodes.get(r.id)||'LC-'+r.id.slice(-10),legacyCode:'LC-'+r.id.slice(-10),title:r.title,invoice_number:m.invoice_number,customer:u.laboratory?{name:js[0]?.client||''}:m.customer,assignee:r.assignee,revision:r.revision,updated_at:r.updated_at,status:state,description:u.laboratory?'':m.description||'',notes:u.laboratory?'':m.notes||'',domains:[...new Set(js.length?js.map(j=>jobDomain(j)?.id):(m.center_assignments||[]).map((a:any)=>a.domain))],can_approve:!!u.manager&&!!m.center_assignments?.length&&!m.dispatch_approval&&!m.center_assignments.some((a:any)=>inquiryOnlyLabService(a.services)),operation_ids:u.laboratory?[]:m.operation_ids||[],management_approved:!!m.dispatch_approval};});
  const evidence=jobs.filter(j=>canReadLabEvidence(u,j)).map(j=>j.id),records=evidence.length?await rows("SELECT * FROM laboratory_records WHERE job_id IN (SELECT value FROM json_each(?)) AND kind IN ('result','result_draft') ORDER BY created_at,version",JSON.stringify(evidence)):[];const files=evidence.length?await rows('SELECT id,job_id,file_name,mime,size,created_at FROM laboratory_files WHERE job_id IN (SELECT value FROM json_each(?))',JSON.stringify(evidence)):[];
  const requests=(await rows("SELECT * FROM ops_items WHERE json_type(routing,'$.centerTicket')='object' ORDER BY updated_at DESC")).filter(r=>mayReadRequest(u,r));const reqIds=requests.map(r=>r.id);const messages=reqIds.length?await rows('SELECT * FROM ops_communications WHERE request_id IN (SELECT value FROM json_each(?)) ORDER BY created_at,rowid',JSON.stringify(reqIds)):[];
  const tasks=reqIds.length?await rows("SELECT r.id,json_extract(w.details,'$.dispatchRequest') request_id FROM staff_records r JOIN staff_work_details w ON w.record_id=r.id WHERE json_extract(w.details,'$.dispatchRequest') IN (SELECT value FROM json_each(?))",JSON.stringify(reqIds)):[];const ticketFiles=tasks.length?await rows('SELECT id,record_id,file_name,mime,size,created_by,created_at FROM staff_work_files WHERE record_id IN (SELECT value FROM json_each(?))',JSON.stringify(tasks.map(t=>t.id))):[];
@@ -142,7 +170,8 @@ export async function readLaboratoryCenter(u:any,p:URLSearchParams){check(u&&(ca
  const safeJobs=await Promise.all(jobs.map(async j=>({...executionJob(j,{...u,manager:false}),client:j.client,assignee:j.assignee,project_id:jobMetadata(j).mother_project||'',domain:jobDomain(j)?.id,services:(jobMetadata(j).services||[]).map((s:any)=>({description:s.description,quantity:s.quantity,unit:s.unit,notes:s.notes||'',tariff_id:s.tariff_id})),can_execute:canExecuteLabJob(u,j),readiness:await jobReadiness(u,j),accepted_by:j.accepted_by||''})));
  const science=await Promise.all((await rows("SELECT * FROM science_cases WHERE json_extract(payload,'$.review_mode')='laboratory_consolidation'")).filter(c=>canReadScience(u,c)).map(async c=>{c.payload=parsed(c.payload);const x=await scienceContext(c);return {id:c.id,number:c.number,project_id:c.payload.project_id,revision:c.revision,status:c.status,blockers:x.blockers,approval_current:x.approval_current};}));
  for(const c of cases)c.status=centerCaseState(c,safeJobs.filter(j=>j.project_id===c.id),inventory.filter(i=>i.project_id===c.id),science);
- const principals=[...new Set([...cases.map(c=>c.assignee),...jobs.map(j=>j.assignee),...requests.map(r=>r.created_by)])];const memberRows=canMother(u)&&!u.laboratory?await rows('SELECT m.email id,m.name,a.username FROM staff_members m LEFT JOIN staff_accounts a ON a.member_id=m.email WHERE m.active=1 ORDER BY m.name'):principals.length?await rows('SELECT m.email id,m.name,a.username FROM staff_members m LEFT JOIN staff_accounts a ON a.member_id=m.email WHERE m.email IN (SELECT value FROM json_each(?))',JSON.stringify(principals)):[];const members=memberRows.map((m:any)=>{const role_code=m.id===OWNER?'management':organizationalCode(m.username||'')||'';return {id:m.id,name:m.name,role_code,role_title:role_code?roleTitle(role_code):''}});if(!members.some((m:any)=>m.id===OWNER))members.push({id:OWNER,name:'رئیس پژوهشکده',role_code:'management',role_title:'رئیس پژوهشکده'});return {sampleReferrals:await readLabReferrals(u,p.get('domain'),jobs),operation:p.get('operation')?await laboratoryOperationContext(u,p.get('operation')!):null,members,science,user:{can_filter_finance:canFinance(u),can_archive:canDeleteData(u),email:u.email,name:u.name,manager:!!u.manager,laboratory:!!u.laboratory,laboratory_id:u.laboratoryId||'',can_create:canMother(u),can_coordinate:canCoordinate(u)},case_states:centerCaseStates,domains:laboratoryDomains,cases,jobs:safeJobs,inventory,records:records.map(r=>({...r,payload:parsed(r.payload)})),files,services:catalog(),catalog_status:'فهرست خدمات از مرجع موجود؛ نمایش خدمت تأیید تعرفه نیست. همگام‌سازی زنده Google Sheets در این صفحه فعال نیست.',resources:{...base.resources,catalog:undefined,order_options:undefined},tickets:requests.map(r=>({id:r.id,title:r.title,priority:r.priority,status:r.request_state==='closed'?'closed':r.request_state==='waiting_internal'?'waiting':'open',revision:r.revision,created_by:r.created_by,created_at:r.created_at,updated_at:r.updated_at,...requestRouting(r).centerTicket})),messages:messages.filter(m=>ticketCommunicationVisible(u,m)).map(m=>({...m,metadata:parsed(m.metadata)})),ticket_files:ticketFiles.map(f=>({...f,request_id:tasks.find(t=>t.id===f.record_id)?.request_id})),legacy_inquiries:(await rows('SELECT id,laboratory_id,title,area,scope,due,status,reply_notes FROM laboratory_inquiries')).filter(i=>u.manager||canCoordinate(u)||u.laboratory&&i.laboratory_id===u.laboratoryId)};
+ const rates=canFinance(u)?Object.fromEntries(quotationServiceCatalog().filter(service=>service.approved&&service.unitPriceToman!=null).map(service=>[service.tariff_id,service.unitPriceToman!*10])):{};
+ const principals=[...new Set([...cases.map(c=>c.assignee),...jobs.map(j=>j.assignee),...requests.map(r=>r.created_by)])];const memberRows=canMother(u)&&!u.laboratory?await rows('SELECT m.email id,m.name,a.username FROM staff_members m LEFT JOIN staff_accounts a ON a.member_id=m.email WHERE m.active=1 ORDER BY m.name'):principals.length?await rows('SELECT m.email id,m.name,a.username FROM staff_members m LEFT JOIN staff_accounts a ON a.member_id=m.email WHERE m.email IN (SELECT value FROM json_each(?))',JSON.stringify(principals)):[];const members=memberRows.map((m:any)=>{const role_code=m.id===OWNER?'management':organizationalCode(m.username||'')||'';return {id:m.id,name:m.name,role_code,role_title:role_code?roleTitle(role_code):''}});if(!members.some((m:any)=>m.id===OWNER))members.push({id:OWNER,name:'رئیس پژوهشکده',role_code:'management',role_title:'رئیس پژوهشکده'});return {service_rates:rates,sampleReferrals:await readLabReferrals(u,p.get('domain'),jobs),operation:p.get('operation')?await laboratoryOperationContext(u,p.get('operation')!):null,members,science,user:{can_filter_finance:canFinance(u),can_archive:canDeleteData(u),email:u.email,name:u.name,manager:!!u.manager,laboratory:!!u.laboratory,laboratory_id:u.laboratoryId||'',can_create:canMother(u),can_coordinate:canCoordinate(u)},case_states:centerCaseStates,domains:laboratoryDomains,cases,jobs:safeJobs,inventory,records:records.map(r=>({...r,payload:parsed(r.payload)})),files,services:catalog(),catalog_status:'فهرست خدمات از مرجع موجود؛ نمایش خدمت تأیید تعرفه نیست. همگام‌سازی زنده Google Sheets در این صفحه فعال نیست.',resources:{...base.resources,catalog:undefined,order_options:undefined},tickets:requests.map(r=>({id:r.id,title:r.title,priority:r.priority,status:r.request_state==='closed'?'closed':r.request_state==='waiting_internal'?'waiting':'open',revision:r.revision,created_by:r.created_by,created_at:r.created_at,updated_at:r.updated_at,...requestRouting(r).centerTicket})),messages:messages.filter(m=>ticketCommunicationVisible(u,m)).map(m=>({...m,metadata:parsed(m.metadata)})),ticket_files:ticketFiles.map(f=>({...f,request_id:tasks.find(t=>t.id===f.record_id)?.request_id})),legacy_inquiries:(await rows('SELECT id,laboratory_id,title,area,scope,due,status,reply_notes FROM laboratory_inquiries')).filter(i=>u.manager||canCoordinate(u)||u.laboratory&&i.laboratory_id===u.laboratoryId)};
 }
 // Read-only reasons from the same permit and custody engines used by writes. No activation here.
 async function jobReadiness(u:any,j:any){
@@ -166,9 +195,75 @@ async function draft(u:any,b:any){const j=await jobFor(u,String(b.job_id||''),tr
   let url:URL|undefined;try{url=new URL(String(link))}catch{}
   check(url?.protocol==='https:'&&!url.username&&!url.password,'لینک HTTPS معتبر لازم است.');
  }check(d.sample_ids.every((id:string)=>m.inventory?.some((i:any)=>i.id===id&&i.destinations.includes(j.laboratory_id))),'نمونه متعلق به همین سفارش نیست.');for(const a of d.assets){check(!m.archived_entities?.some((e:any)=>e.kind==='file'&&e.id===a.id),'فایل بایگانی است؛ ابتدا بازیابی یا فایل دیگری انتخاب شود.',409);check(['raw','images','spreadsheet','graphpad','analysis','report','other'].includes(a.section)&&await db().prepare('SELECT id FROM laboratory_files WHERE id=? AND job_id=? AND laboratory_id=?').bind(a.id,j.id,j.laboratory_id).first(),'فایل همین سفارش و بخش معتبر لازم است.');}check(Object.hasOwn(datasetStates,b.state),'وضعیت معتبر انتخاب شود.');const id='dataset:'+await digest(j.id+':'+b.key),prior=await db().prepare('SELECT * FROM laboratory_records WHERE id=?').bind(id).first<any>();if(prior){check(JSON.stringify(parsed(prior.payload).dataset)===JSON.stringify(d)&&parsed(prior.payload).state===b.state,'شناسه برای نسخه متفاوت استفاده شده است.',409);return {ok:true,id,replayed:true};}check(Number(b.job_revision)===j.revision&&Number(b.work_version)===j.work_version,'نسخه سفارش تغییر کرده است.',409);const datasetId=String(b.dataset_id||id),last=await db().prepare("SELECT * FROM laboratory_records WHERE job_id=? AND kind='result_draft' AND json_extract(payload,'$.dataset_id')=? ORDER BY version DESC LIMIT 1").bind(j.id,datasetId).first<any>();check(!b.dataset_id||last,'مجموعه داده پیدا نشد.',404);const v=await db().prepare("SELECT COALESCE(MAX(version),0)+1 n FROM laboratory_records WHERE job_id=? AND kind='result_draft'").bind(j.id).first<any>(),ts=stamp(),payload={dataset_id:datasetId,dataset_version:last?parsed(last.payload).dataset_version+1:1,work_version:j.work_version,laboratory_id:j.laboratory_id,state:b.state,dataset:d};await db().batch([db().prepare('UPDATE laboratory_jobs SET revision=revision+1,updated_at=? WHERE id=? AND revision=?').bind(ts,j.id,j.revision),db().prepare("INSERT INTO laboratory_records(id,job_id,kind,version,payload,author_name,created_by,created_at,updated_at) VALUES(?,CASE WHEN changes()=1 THEN ? ELSE NULL END,'result_draft',?,?,?,?,?,?)").bind(id,j.id,v.n,JSON.stringify(payload),u.name,u.email,ts,ts)]);return {ok:true,id,dataset_id:datasetId};}
-export async function writeLaboratoryCenter(u:any,b:any,origin:string){check(u&&(u.manager||u.laboratory||canMother(u)||hasAccess(u,'mail')),'دسترسی ندارید.',403);check(!u.laboratory||u.laboratoryStatus==='active','مجری غیرفعال است.',403);check(typeof b.key==='string'&&b.key.length>0&&b.key.length<=160,'شناسه پایدار لازم است.');
- if(['case_draft_save','case_finalize','case_review','case_project_metadata_update','case_archive','case_restore','case_entity_archive','case_entity_restore'].includes(b.action)){if(b.action==='case_finalize'&&b.operation_id){const source=await laboratoryOperationContext(u,String(b.operation_id));check(!source.linked_project_id||source.linked_project_id===b.id,'درخواست به پرونده دیگری متصل است.',409);if(!source.linked_project_id){check(Number(b.operation_revision)===source.revision,'درخواست پذیرش تغییر کرده است؛ بازخوانی کنید.',409);check(b.identity_confirmed===true&&typeof b.identity_reason==='string'&&b.identity_reason.trim().length>=10&&b.identity_reason.length<=2000,'تطبیق مستند هویت و فاکتور لازم است.');}}const result=await caseAction(u,b,catalog(true),origin);if(b.action==='case_finalize'&&b.operation_id)await linkLaboratoryOperation(u,{...b,id:result!.id,confirm_invoice:b.invoice_number});return result;}
+export async function writeLaboratoryCenter(u:any,b:any,origin:string){check(u&&(u.manager||u.laboratory||canMother(u)||hasAccess(u,'mail')||['case_invoice_draft','case_invoice_price'].includes(b.action)&&canFinance(u)),'دسترسی ندارید.',403);check(!u.laboratory||u.laboratoryStatus==='active','مجری غیرفعال است.',403);check(typeof b.key==='string'&&b.key.length>0&&b.key.length<=160,'شناسه پایدار لازم است.');
+ if(['case_draft_save','case_services_save','case_finalize','case_review','case_project_metadata_update','case_archive','case_restore','case_entity_archive','case_entity_restore'].includes(b.action)){if(b.action==='case_finalize'&&b.operation_id){const source=await laboratoryOperationContext(u,String(b.operation_id));check(!source.linked_project_id||source.linked_project_id===b.id,'درخواست به پرونده دیگری متصل است.',409);if(!source.linked_project_id){check(Number(b.operation_revision)===source.revision,'درخواست پذیرش تغییر کرده است؛ بازخوانی کنید.',409);check(b.identity_confirmed===true&&typeof b.identity_reason==='string'&&b.identity_reason.trim().length>=10&&b.identity_reason.length<=2000,'تطبیق مستند هویت و فاکتور لازم است.');}}const result=await caseAction(u,b,catalog(true),origin);if(b.action==='case_finalize'&&b.operation_id)await linkLaboratoryOperation(u,{...b,id:result!.id,confirm_invoice:b.invoice_number});return result;}
  if(b.action==='case_link_operation')return linkLaboratoryOperation(u,b);
+ if(b.action==='case_invoice_draft'){
+  check(canFinance(u),'تهیه پیش‌نویس فاکتور با امور مالی مجاز است.',403);
+  const r=await motherProject(u,String(b.id||'')),m=r.details.mother;
+  check(!m.archived&&r.status!=='done'&&!m.invoice_id&&Number(b.revision)===r.revision,'نسخه جاری پرونده فعال و بدون سند متصل لازم است.',409);
+  check(b.tax_bps===0||b.tax_bps===1000,'شمول مالیات را مشخص کنید.');
+  check(m.invoice_number,'شماره فاکتور پیش از تهیه سند لازم است.');
+  const existing=await rows("SELECT id,payload FROM finance_documents WHERE kind='invoice' AND status!='cancelled' AND lower(number)=lower(?)",m.invoice_number);
+  check(!existing.length||existing.length===1&&parsed(existing[0].payload).project_id===r.id,'سند مالی موجود را از امور مالی به پرونده متصل کنید.',409);
+  let invoiceId=existing[0]?.id;
+  if(!invoiceId){
+   const assignments=await centerAssignments(m.draft_form?.assignments||m.center_assignments,catalog(true));
+   const allowedRates=new Set(quotationServiceCatalog().filter(service=>service.approved&&service.unitPriceToman!=null).map(service=>service.tariff_id));
+   const approved=new Map(approvedTariffServices().filter(rate=>allowedRates.has(rate.tariff_id)).map(rate=>[rate.tariff_id,rate]));
+   const lines=assignments.flatMap(group=>group.services.map((service:any)=>{
+    const rate=approved.get(service.tariff_id);
+    if(!rate||rate.unit!==service.unit)throw Object.assign(new Error('برای «'+service.description+'» تعرفه مصوب با واحد منطبق لازم است.'),{status:409});
+    return {id:crypto.randomUUID(),description:rate.description,area:rate.area,unit:rate.unit,
+     quantity:service.quantity,repeats:1,unit_price:rate.unitPriceToman,tariff_id:rate.tariff_id,
+     tariff_version:rate.version,rate_source:rate.source};
+   }));
+   check(lines.length<=100,'پیش‌نویس مالی حداکثر ۱۰۰ ردیف دارد.');
+   const result=await writeFinance(u,{action:'document_save',kind:'invoice',number:m.invoice_number,
+    payload:{client:m.customer.name,contact:m.customer.phone,project_id:r.id,reference:m.invoice_number,tax_bps:b.tax_bps,lines}},origin);
+   invoiceId=result.id;
+  }
+  return writeMother(u,{action:'mother_link_invoice',id:r.id,revision:r.revision,invoice_id:invoiceId,key:b.key},origin);
+ }
+ if(b.action==='case_invoice_price'){
+  check(canFinance(u),'ویرایش فاکتور نیازمند دسترسی مالی است.',403);
+  const r=await motherProject(u,String(b.id||'')),m=r.details.mother;
+  check(!m.archived&&r.status!=='done'&&m.invoice_id,'پرونده فعال و فاکتور متصل لازم است.',409);
+  const doc=await db().prepare("SELECT * FROM finance_documents WHERE id=? AND kind='invoice' AND status='draft'").bind(m.invoice_id).first<any>();
+  check(doc&&Number(b.invoice_revision)===doc.revision,'فقط پیش‌نویس فاکتور متصل با نسخه فعلی قابل ویرایش است.',409);
+  const value=Number(b.price);
+  check(Number.isSafeInteger(value)&&value>=0&&value%10===0,'مبلغ ریالی باید معادل تومان کامل باشد.');
+  const quantity=Number(b.quantity);
+  check(Number.isSafeInteger(quantity)&&quantity>=1&&quantity<=100000,'تعداد ردیف نامعتبر است.');
+  const payload=parsed(doc.payload);
+  check(payload.lines.some((line:any)=>line.id===b.line_id),'ردیف فاکتور یافت نشد.',404);
+  return writeFinance(u,{action:'document_save',kind:'invoice',id:doc.id,revision:doc.revision,
+   payload:{...payload,lines:payload.lines.map((line:any)=>{
+    if(line.id!==b.line_id)return line;
+    if(line.unit_price===value/10)return {...line,quantity};
+    const code=String(line.tariff_id||'').split(':').at(-1)||'';
+    return {...line,quantity,unit_price:value/10,tariff_id:'',tariff_version:'',
+     rate_source:[code,'نرخ اختصاصی مالی',line.rate_source].filter(Boolean).join(' / ')};
+   })}},origin);
+ }
+ if(b.action==='case_initial_register'){
+  check(canMother(u),'ثبت با پذیرش یا مسئول مجاز است.',403);
+  const identity=caseIdentity(b),researchProject=normalizeResearchCaseMetadata(b);
+  if(researchProject.responsibility_person&&researchProject.responsibility_person!==OWNER)
+   check(await db().prepare('SELECT email FROM staff_members WHERE email=? AND active=1').bind(researchProject.responsibility_person).first(),'مسئول انتخاب‌شده کارمند فعال نیست.');
+  if(b.operation_id){
+   const source=await laboratoryOperationContext(u,String(b.operation_id));
+   if(source.linked_project_id)return {ok:true,id:source.linked_project_id,replayed:true};
+   check(Number(b.operation_revision)===source.revision&&b.identity_confirmed===true&&typeof b.identity_reason==='string'&&b.identity_reason.trim().length>=10&&b.identity_reason.length<=2000,'تطبیق مستند هویت و فاکتور لازم است.');
+  }
+  const form={...researchProject,invoice_number:identity.invoice,customer_name:identity.name,customer_phone:identity.phone,customer_email:identity.email,
+   customer_honorific:caseHonorific(b.customer_honorific),organization:String(b.organization||'').slice(0,240),title:identity.title,
+   description:String(b.description||'').slice(0,12000),notes:String(b.notes||'').slice(0,12000),assignments:[]};
+  const created=await writeMother(u,{...form,action:'mother_create',department:'سایر خدمات آزمایشگاهی'},origin,
+   {researchProject,honorific:form.customer_honorific,description:form.description,form});
+  if(b.operation_id)await linkLaboratoryOperation(u,{...b,id:created.id,confirm_invoice:identity.invoice});
+  return {ok:true,id:created.id,replayed:created.replayed};
+ }
  if(b.action==='case_create'){
  if(b.operation_id){const source=await laboratoryOperationContext(u,String(b.operation_id));if(source.linked_project_id)return {ok:true,id:source.linked_project_id,replayed:true};check(Number(b.operation_revision)===source.revision,'درخواست پذیرش تغییر کرده است؛ بازخوانی کنید.',409);check(b.identity_confirmed===true&&typeof b.identity_reason==='string'&&b.identity_reason.trim().length>=10&&b.identity_reason.length<=2000,'تطبیق هویت و فاکتور با توضیح لازم است.');}
  check(canMother(u),'ثبت با پذیرش یا مسئول مجاز است.',403);check(!b.approve||u.manager,'مجوز شروع با مدیریت است.',403);const researchMeta=normalizeResearchCaseMetadata(b);if(researchMeta.responsibility_person&&researchMeta.responsibility_person!==OWNER)check(!!await db().prepare('SELECT email FROM staff_members WHERE email=? AND active=1').bind(researchMeta.responsibility_person).first(),'مسئول انتخاب‌شده کارمند فعال نیست.');const identity=caseIdentity(b);b={...b,title:identity.title};const assignments=await centerAssignments(b.assignments,catalog());
@@ -177,7 +272,7 @@ export async function writeLaboratoryCenter(u:any,b:any,origin:string){check(u&&
  if(b.approve)return writeLaboratoryCenter(u,{action:'case_approve',id:created.id,key:b.key+':approve'},origin);return {ok:true,id:created.id,awaiting_management:true};
  }
  if(b.action==='case_approve'){check(u.manager,'مجوز شروع با مدیریت است.',403);let r=await motherProject(u,String(b.id));check(!r.details.mother.archived&&!['draft','changes','rejected','reject'].includes(r.details.mother.review?.state),'پرونده ابتدا تکمیل و برای تأیید ارسال شود.',409);const a=r.details.mother.center_assignments;check(a?.length,'ارجاع‌های پرونده ثبت نشده‌اند.',409);check(!a.some((x:any)=>inquiryOnlyLabService(x.services)),'خدمات MIC فعلاً فقط قابل استعلام‌اند؛ بدون تأیید فنی و مالی سفارش اجرایی ایجاد نمی‌شود.',409);if(!r.details.mother.dispatch_approval){r.details.mother.dispatch_approval={by:u.email,at:stamp()};await saveMotherAction(u,r,[],'dispatch-approved',b.key);}const ids=[];for(const x of a){r=await motherProject(u,r.id);const result=await writeMother(u,{action:'mother_job_create',id:r.id,revision:r.revision,key:'center-job:'+x.domain,department:x.department,laboratory_id:x.laboratory_id,services:x.services,due:x.due},origin);const j=await jobFor(u,result.id);const notes=parsed(j.notes);if(notes.center_domain!==x.domain){notes.center_domain=x.domain;const contact=await resolveWorkflowOwner('research_manager');await db().prepare('UPDATE laboratory_jobs SET notes=?,instructions=?,scientific_contact=?,revision=revision+1,updated_at=? WHERE id=? AND revision=?').bind(JSON.stringify(notes),x.instructions||j.instructions,contact.owner?.id||OWNER,stamp(),j.id,j.revision).run();}ids.push(j.id);}return {ok:true,id:r.id,jobs:ids};}
- if(b.action==='case_update'){const r=await motherProject(u,String(b.id));check(!r.details.mother.archived,'پرونده بایگانی است.',409);check(canMother(u)&&(u.manager||canCoordinate(u)||r.created_by===u.email||r.assignee===u.email)&&r.status!=='done','ویرایش پرونده مجاز نیست.',403);check(Number(b.revision)===r.revision,'نسخه تغییر کرده است.',409);check(!b.waiting_reason||caseStates.includes(b.waiting_reason),'وضعیت معتبر نیست.');r.details.mother.description=String(b.description||'').slice(0,12000);if(b.customer_honorific!==undefined)r.details.mother.customer.honorific=caseHonorific(b.customer_honorific);if(b.waiting_reason!==undefined)r.details.mother.waiting_reason=b.waiting_reason||'';await saveMotherAction(u,r,[],'center-updated',b.key);return {ok:true};}
+ if(b.action==='case_update'){const r=await motherProject(u,String(b.id));check(!r.details.mother.archived,'پرونده بایگانی است.',409);check(canMother(u)&&(u.manager||canCoordinate(u)||r.created_by===u.email||r.assignee===u.email)&&r.status!=='done','ویرایش پرونده مجاز نیست.',403);check(Number(b.revision)===r.revision,'نسخه تغییر کرده است.',409);check(!b.waiting_reason||caseStates.includes(b.waiting_reason),'وضعیت معتبر نیست.');r.details.mother.description=String(b.description||'').slice(0,12000);if(b.notes!==undefined)r.details.mother.notes=String(b.notes).slice(0,12000);if(b.customer_honorific!==undefined)r.details.mother.customer.honorific=caseHonorific(b.customer_honorific);if(b.waiting_reason!==undefined)r.details.mother.waiting_reason=b.waiting_reason||'';await saveMotherAction(u,r,[],'center-updated',b.key);return {ok:true};}
  if(['sample_storage','sample_move','sample_complete_handover','sample_remainder'].includes(b.action)){
  const r=await motherProject(u,String(b.id));
  const m=r.details.mother,item=m.inventory?.find((i:any)=>i.id===b.item_id);
