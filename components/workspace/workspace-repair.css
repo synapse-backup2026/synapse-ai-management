@@ -39,7 +39,6 @@
 
 @media(max-width:1000px){.home-route #workspace-navigation:not(.open){visibility:hidden}.home-route #workspace-navigation.open{visibility:visible}}
 
-
 /* 2026-11-23: compact, single-scroll, consistent workspace navigation.
    All navigation and account permissions remain owned by existing handlers. */
 .unified-workspace #workspace-navigation.unified-sidebar{
@@ -151,6 +150,3 @@
  .reference-work-route #workspace-navigation.unified-sidebar{position:fixed;left:0;right:auto;width:min(305px,90vw);z-index:60}
  .reference-work-route .unified-page>main.work-app{padding:7px 9px 15px!important;min-width:0}
 }
-
-.reference-work-route #workspace-navigation .nav-group-title.wrd-work-active{background:linear-gradient(110deg,#35b6dc,#247bbb)!important;border:1px solid #63dcf2;border-radius:12px;box-shadow:inset 0 0 10px #ffffff41,0 0 8px #3bbce86b;color:#fff!important;font-weight:800}
-.reference-work-route #workspace-navigation .nav-group-title.wrd-work-active svg{color:#fff!important}
