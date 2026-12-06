@@ -405,3 +405,8 @@
 .invoiceLab input[type=number]{min-width:72px;width:100px}
 .invoiceLab input:not([type=number]){min-width:120px}
 @media(max-width:620px){.initialCaseForm .grid{grid-template-columns:1fr}}
+
+.paymentProgress{display:grid;gap:6px;padding:8px 12px;border:1px solid #d7e3ef;border-radius:8px}
+.paymentProgress>div{position:relative;padding-block-end:14px}
+.paymentProgress progress{width:100%;height:13px;accent-color:#078569;display:block}
+.paymentProgress span{position:absolute;inset-inline-start:50%;top:0;padding-top:12px;border-inline-start:2px solid #a56816;font-size:.75rem;color:#795400}

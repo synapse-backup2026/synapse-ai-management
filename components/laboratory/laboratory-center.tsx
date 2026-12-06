@@ -273,6 +273,7 @@ export default function LaboratoryCenter({initialData,initialQuery={}}:any){cons
  ];
  const closeNested=()=>selected?.selected?.id?setModal({kind:'case',id:selected.selected.id}):setModal(null);
  return <main className={styles.center+(!domain&&!newPage&&!initialQuery.operation?' '+styles.caseListPage:'')}><header className={styles.heading+(!domain&&!newPage?' '+styles.caseHeading:'')}><div><h1>{domain?.title||'مدیریت یکپارچه پرونده‌ها و پروژه‌ها'}</h1><p>{domain?'سفارش‌ها، نمونه‌ها، نتایج و مکاتبات همین حوزه؛ بدون نمایش مبالغ.':'اجرای عملیات پژوهشی / مرجع واحد پرونده و پروژه'}</p></div>{!domain&&!newPage&&!initialQuery.operation&&data.user.can_create&&<a className="primary" href="/laboratories?view=new">+ ثبت پرونده پروژه‌های جدید</a>}</header>{note&&<p className={styles.notice} role="status">{note}</p>}{error&&<p className="error-banner" role="alert">{error}</p>}
+ {!domain&&!newPage&&!initialQuery.operation&&!!data.senior_reports?.length&&<SeniorConsolidationDesk reports={data.senior_reports} send={send}/>}
  {initialQuery.operation&&data.operation?<OperationLaboratoryEntry data={data} send={send} openCase={openCase}/>:newPage&&!domain?<><CaseCreate data={data} send={send} done={openCase}/><RegisteredCaseHistory cases={data.cases} openCase={openCase}/></>:!domain?<><section className={styles.caseControls} aria-label="جست‌وجو و فیلتر پرونده‌ها">
  <label className={styles.caseSearch}><Search size={18}/><input aria-label="جست‌وجوی پرونده‌ها" placeholder="شماره پرونده، فاکتور، نام محقق، موبایل یا ایمیل" value={q} onChange={e=>{setQ(e.target.value);setCasePage(1)}}/></label>
  <details className={styles.advancedCases}><summary><Filter size={17}/> فیلترهای پیشرفته <ChevronDown size={16}/></summary>
@@ -410,7 +411,7 @@ const caseTabDefinitions=[
  ['گردش و نگهداری نمونه',Package],['امور مالی پرونده',Wallet],
  ['مستندات و نتایج',FolderArchive],['ارتباطات پرونده',MessagesSquare],
 ] as const;
-function CaseDetail({data,selected,send,openCase,close,setModal,refresh,initialTab=0,onTabChange}:any){const p=selected.selected,c=data.cases.find((c:any)=>c.id===p.id),tab=initialTab,setTab=onTabChange,jobs=data.jobs.filter((j:any)=>j.project_id===p.id),items=data.inventory.filter((i:any)=>i.project_id===p.id),records=data.records.filter((r:any)=>jobs.some((j:any)=>j.id===r.job_id));if(!c)return <Modal title="پرونده" close={close}><p>پرونده در دسترس نیست؛ فهرست را بازخوانی کنید.</p></Modal>;const act=(b:any)=>send({key:crypto.randomUUID(),...b,id:p.id,revision:p.revision}).then(()=>openCase(p.id));const contact=c.customer||{};
+function CaseDetail({data,selected,send,openCase,close,setModal,refresh,initialTab=0,onTabChange}:any){const p=selected.selected,c=data.cases.find((c:any)=>c.id===p.id),tab=initialTab,setTab=onTabChange,jobs=data.jobs.filter((j:any)=>j.project_id===p.id),items=data.inventory.filter((i:any)=>i.project_id===p.id),records=data.records.filter((r:any)=>jobs.some((j:any)=>j.id===r.job_id));if(!c)return <Modal title="پرونده" close={close}><p>پرونده در دسترس نیست؛ فهرست را بازخوانی کنید.</p></Modal>;const act=(b:any)=>send({key:crypto.randomUUID(),...b,id:p.id,revision:p.revision}).then(async(result:any)=>{await openCase(p.id);return result});const contact=c.customer||{};
  async function sendMother(body:any){
   const response=await fetch('/api/lab-operations?view=mother',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,id:p.id,revision:p.revision})});
   const result:any=await response.json();
@@ -454,8 +455,9 @@ function CaseDetail({data,selected,send,openCase,close,setModal,refresh,initialT
   {!data.user.laboratory&&<ResearcherSampleFormFrame projectId={p.id}/>}
  </section>}
  {tab===3&&<CaseSampleBoard project={p} record={c} items={items} data={data} resources={selected.resources} send={act} sendMother={sendMother}/>}
- {tab===4&&<section className={styles.caseModule}><h3>خلاصه مالی | فاکتور {c.invoice_number||'—'}</h3>{data.user.laboratory?<p>اطلاعات مالی برای حساب آزمایشگاه قابل دسترسی نیست.</p>:<CaseFinance project={p} resources={selected.resources} send={sendMother} refresh={()=>openCase(p.id)}/>}</section>}
- {tab===5&&<section className={styles.caseModule}><h3>داده‌ها و نتایج | فاکتور {c.invoice_number||'—'}</h3><div className={styles.resultCards}>{resultSections.map(([id,title])=><div key={id}><strong>{title}</strong>{jobs.map((job:any)=><button key={job.id} type="button" className="secondary" onClick={()=>setModal({kind:'dataset',id:job.id,assetSection:id})}>{job.work_code}</button>)}<CaseResultAttachment manager={data.user.manager} project={p} section={id} title={title} refresh={()=>openCase(p.id)}/></div>)}</div><CaseResultLetterhead project={p} refresh={()=>openCase(p.id)}/><Table heads={['سفارش','عنوان','نسخه','وضعیت','زمان','مشاهده']} rows={records.map((r:any)=>[jobs.find((j:any)=>j.id===r.job_id)?.work_code,r.payload.title||r.payload.dataset?.title,r.payload.dataset_version||r.version,r.kind==='result'?'گزارش مجری؛ تأیید علمی مستقل':datasetStates[r.payload.state],time(r.updated_at),<button className="secondary" onClick={()=>setModal({kind:'dataset',id:r.job_id})}>پرونده نتیجه</button>])}/>{data.user.can_coordinate&&!c.archived&&<details><summary>گزارش تجمیعی و یک تأیید نهایی مسئول فنی</summary><Form button="ارسال گزارش تجمیعی برای بررسی علمی" send={(b:any)=>act({...b,action:'consolidate'})}><Field label="عنوان گزارش تجمیعی" name="report_title" required/><Area label="خلاصه گزارش" name="summary" required/><Field label="لینک HTTPS گزارش تجمیعی" name="url" required type="url"/></Form></details>}{data.science.filter((s:any)=>s.project_id===p.id).map((s:any)=><p key={s.id}><a href="/work/science">{s.number}</a> · {s.approval_current?'تأیید نهایی معتبر':s.status} · {s.blockers.join(' ')}</p>)}</section>}
+ {tab===4&&<section className={styles.caseModule}><h3>امور مالی پرونده | فاکتور {c.invoice_number||'—'}</h3>{data.user.laboratory?<p>اطلاعات مالی برای حساب آزمایشگاه قابل دسترسی نیست.</p>:<CaseFinance project={p} resources={selected.resources} send={sendMother} refresh={()=>openCase(p.id)}/>}</section>}
+ {tab===5&&<CaseResults project={p} record={c} jobs={jobs} records={records} data={data} act={act}
+  sendMother={sendMother} openDataset={(id:string,assetSection?:string)=>setModal({kind:'dataset',id,assetSection})} refresh={()=>openCase(p.id)}/>}
 {tab===6&&<section className={styles.caseModule}><h3>مکاتبات داخلی | فاکتور {c.invoice_number||'—'}</h3><button disabled={!!c.archived} className="primary" onClick={()=>setModal({kind:'ticket-new',type:'ticket',project_id:p.id})}>ثبت مکاتبه داخلی</button>{c.operation_ids?.map((id:string)=><p key={id}><a href={'/operations?id='+encodeURIComponent(id)}>درخواست پذیرش مرتبط</a></p>)}<Table heads={['نوع ارتباط','موضوع','تاریخ ثبت','گیرنده','وضعیت','گفتگو']} rows={data.tickets.filter((t:any)=>t.project_id===p.id).map((t:any)=>[t.kind==='inquiry'?'استعلام':'تیکت',t.title,time(t.created_at),t.target,ticketState[t.status],<button className="secondary" onClick={()=>setModal({kind:'ticket',id:t.id})}>بازکردن گفتگو</button>])}/>{(selected.events||[]).map((e:any)=><p key={e.id}>{e.action} · {time(e.created_at)}</p>)}</section>}
 </Modal>}
 const rialDigits=(value:string)=>value.replace(/[۰-۹٠-٩]/g,d=>String(d.charCodeAt(0)-(d>='۰'?1776:1632))).replace(/[٬,\s]/g,'');
@@ -853,9 +855,148 @@ function CaseSampleBoard({project,record,items,data,resources,send,sendMother}:a
  </section>
 }
 const resultAccept='.pdf,.doc,.docx,.xls,.xlsx,.xlsm,.csv,.tsv,.txt,.png,.jpg,.jpeg,.webp,.gif,.bmp,.tif,.tiff,.zip,.pptx,.pzfx,.prism,.pzf';
-function CaseResultAttachment({project,section,title,refresh,manager,invoice=false}:any){
+const resultTabs=[
+ {title:'داده‌های خام (Raw Data)',sections:['raw']},
+ {title:'تصاویر و میکروگراف‌ها',sections:['images']},
+ {title:'فایل‌های Excel و GraphPad Prism',sections:['spreadsheet','graphpad']},
+ {title:'تحلیل‌های آماری و نمودارها',sections:['analysis']},
+ {title:'گزارش‌های علمی PDF و Word',sections:['report']},
+ {title:'سایر مستندات',sections:['other']},
+ {title:'گزارش تجمیعی نهایی',sections:[]},
+];
+
+function SeniorConsolidationDesk({reports,send}:any){
+ return <section className={styles.caseModule} dir="rtl"><h3>بررسی گزارش‌های تجمیعی پرونده‌ها</h3>
+  {reports.map((entry:any)=><details key={entry.id} className={styles.caseAttachment}>
+   <summary>{entry.report.title} · {entry.number} · {entry.review?.decision==='approved'?'تأییدشده':entry.review?.decision==='changes'?'نیازمند اصلاح':'در انتظار بررسی'}</summary>
+   <p>{entry.report.summary}</p>
+   <div className={styles.actions}>
+    {entry.report.file_id&&<a href={'/api/science/files?id='+encodeURIComponent(entry.report.file_id)+'&senior_review='+encodeURIComponent(entry.report_id)}>پیوست گزارش</a>}
+    {entry.report.url&&<a href={entry.report.url} target="_blank" rel="noreferrer">مجموعه داده‌ها</a>}
+   </div>
+   {entry.review&&<p>{entry.author_name} · {time(entry.created_at)} · {entry.review.note}</p>}
+   <Form compact button="ثبت تصمیم مدیر ارشد پژوهشی" send={(body:any)=>send({...body,action:'consolidation_review',id:entry.project_id,
+    case_id:entry.id,science_revision:entry.revision,report_id:entry.report_id,stage:'senior'})}>
+    <label>تصمیم<select name="decision"><option value="approved">تأییدشده</option><option value="changes">نیازمند اصلاح</option></select></label>
+    <Area label="توضیحات بررسی" name="note" maxLength={4000} required/>
+   </Form>
+  </details>)}
+ </section>;
+}
+function CaseResults({project,record,jobs,records,data,act,openDataset,refresh,sendMother}:any){
+ const [active,setActive]=useState(0);
+ const scientific=data.science.filter((entry:any)=>entry.project_id===project.id);
+ const laboratories=data.resources.laboratories;
+ const documents=(project.documents||[]).filter((file:any)=>['result_attachment','result_link'].includes(file.kind)&&file.can_download);
+ const labName=(id:string)=>laboratories.find((lab:any)=>lab.id===id)?.name||'—';
+ const versions=records.flatMap((entry:any)=>{
+  const dataset=entry.payload.dataset;
+  if(!dataset)return [];
+  const job=jobs.find((item:any)=>item.id===entry.job_id);
+  const fields={job_id:entry.job_id,laboratory:job?.laboratory_id,author:entry.author_name,date:entry.created_at,status:datasetStates[entry.payload.state]};
+  return [
+   ...(dataset.assets||[]).map((asset:any)=>{
+    const file=data.files.find((item:any)=>item.id===asset.id);
+    return {...fields,id:entry.id+':'+asset.id,identity:asset.id,section:asset.section,title:file?.file_name||asset.description,
+     notes:asset.description,size:file?.size,url:file?'/api/laboratories/files?id='+encodeURIComponent(file.id):''};
+   }),
+   ...Object.entries(dataset.section_urls||{}).filter(([,url])=>typeof url==='string'&&url.startsWith('https://')).map(([section,url])=>
+    ({...fields,id:entry.id+':'+section,identity:entry.job_id+':'+section+':'+url,section,title:dataset.title||job?.work_code,url})),
+  ];
+ });
+ const current=[...new Map<string,any>(versions.map((item:any)=>[item.identity,item])).values()];
+ const selected=resultTabs[active];
+ return <section className={styles.caseModule} dir="rtl">
+  <h3>مستندات و نتایج</h3>
+  <nav className={styles.tabs} aria-label="دسته‌بندی مستندات">{resultTabs.map((tab,index)=>{
+   const count=index===6?scientific.filter((item:any)=>item.report).length:[...documents,...current].filter(item=>tab.sections.includes(item.section)).length;
+   return <button key={tab.title} type="button" className={active===index?'primary':'secondary'} aria-pressed={active===index} onClick={()=>setActive(index)}>
+    <FileText size={14} aria-hidden="true"/> {tab.title} ({fa(count)})</button>;
+  })}</nav>
+  {selected.sections.flatMap(section=>{
+   const title=resultSections.find(([id])=>id===section)?.[1];
+   const assets=current.filter(item=>item.section===section);
+   return <section key={section}><h4>{title}</h4>
+    <CaseResultAttachment project={project} section={section} title={title} refresh={refresh} manager={data.user.manager} laboratories={laboratories} sendMother={sendMother} canReview={data.user.can_coordinate}/>
+    {!!assets.length&&<Table heads={['عنوان','آزمایشگاه','توضیحات','تاریخ ثبت','ثبت‌کننده','حجم','وضعیت بررسی','مشاهده']}
+     rows={assets.map(item=>[item.title,labName(item.laboratory),item.notes||'—',time(item.date),item.author||'—',
+      item.size?fa(item.size)+' بایت':'—',item.status||'در انتظار بررسی',item.url?<a href={item.url} target="_blank" rel="noreferrer">مشاهده</a>:'—'])}/>}
+    {!!jobs.length&&<div className={styles.actions}>{jobs.map((job:any)=><button key={job.id} type="button" className="secondary"
+     onClick={()=>openDataset(job.id,section)}>{job.work_code} · فایل یا لینک سفارش</button>)}</div>}
+   </section>;
+  })}
+  <details><summary>نسخه‌ها و سوابق نتایج سفارش‌ها</summary>
+   <CaseResultLetterhead project={project} refresh={refresh}/>
+   <Table heads={['سفارش','عنوان','نسخه','وضعیت','زمان','مشاهده']} rows={records.map((item:any)=>[
+    jobs.find((job:any)=>job.id===item.job_id)?.work_code,item.payload.title||item.payload.dataset?.title,item.payload.dataset_version||item.version,
+    item.kind==='result'?'گزارش مجری؛ تأیید علمی مستقل':datasetStates[item.payload.state],time(item.updated_at),
+    <button className="secondary" type="button" onClick={()=>openDataset(item.job_id)}>پرونده نتیجه</button>])}/>
+  </details>
+  <section className={styles.caseModule}>
+   <h4>گزارش تجمیعی نهایی</h4>
+   {data.user.can_coordinate&&!record.archived&&<details open={active===6}><summary>ثبت نسخه گزارش تجمیعی</summary>
+    <Form compact button="ارسال گزارش تجمیعی برای بررسی علمی" send={async (body:any)=>{
+     let fileId='';
+     if(body.file instanceof File&&body.file.size){
+      const scientificCase=await act({action:'consolidate',key:body.key});
+      const form=new FormData();form.set('case_id',scientificCase.id);form.set('file',body.file);
+      const response=await fetch('/api/science/files',{method:'POST',body:form});
+      const result=await response.json() as {id:string,error?:string};if(!response.ok)throw Error(result.error);
+      fileId=result.id;
+     }
+     if(!fileId&&!body.url)throw Error('پیوست گزارش یا لینک HTTPS لازم است.');
+     await act({...body,action:'consolidate',file_id:fileId,file:undefined});
+    }}>
+     <Field label="عنوان گزارش نهایی" name="report_title" required maxLength={240}/>
+     <Field label="پیوست گزارش" name="file" type="file" accept=".pdf,.doc,.docx"/>
+     <Field label="لینک مجموعه کامل داده‌ها" name="url" type="url"/>
+     <Area label="خلاصه گزارش و نتایج" name="summary" required maxLength={12000}/>
+     <Area label="توضیحات تکمیلی" name="report_notes" maxLength={4000}/>
+    </Form>
+   </details>}
+   <details><summary>گزارش فنی سفارش‌ها</summary>
+    <Table heads={['سفارش','مسئول فنی ثبت‌شده','تاریخ','وضعیت']} rows={records.filter((item:any)=>item.payload.technical_signatory).map((item:any)=>[
+     jobs.find((job:any)=>job.id===item.job_id)?.work_code,item.payload.technical_signatory,time(item.updated_at),'گزارش فنی ثبت‌شده'])}/>
+   </details>
+   {scientific.map((entry:any)=><article key={entry.id} className={styles.caseAttachment}>
+    <a href="/work/science">{entry.number} · پرونده بررسی علمی</a>
+    {entry.report&&<div><strong>{entry.report.title}</strong><p>{entry.report.summary}</p>
+     {entry.report.file_id&&<a href={'/api/science/files?id='+encodeURIComponent(entry.report.file_id)}>پیوست گزارش</a>}
+     {entry.report.url&&<a href={entry.report.url} target="_blank" rel="noreferrer"> مجموعه کامل داده‌ها</a>}</div>}
+    {(entry.report_versions||[]).length>1&&<details><summary>نسخه‌های پیشین گزارش</summary>
+     {entry.report_versions.filter((version:any)=>version.id!==entry.report?.id).map((version:any)=><article key={version.id}>
+      <strong>{version.title} · نسخه {fa(version.version)}</strong><p>{version.author} · {time(version.date)}</p><p>{version.summary}</p>
+      {version.file_id&&<a href={'/api/science/files?id='+encodeURIComponent(version.file_id)}>دریافت پیوست</a>}
+      {version.url&&<a href={version.url} target="_blank" rel="noreferrer">مجموعه داده‌ها</a>}
+     </article>)}
+    </details>}
+    {entry.report&&[['technical','تأیید مسئول فنی پروژه'],['senior','تأیید مدیر ارشد پژوهشی']].map(([stage,label])=>{
+     const reviews=(entry.reviews||[]).filter((review:any)=>review.stage===stage);
+     const current=reviews.findLast((review:any)=>review.report_id===entry.report.id);
+     return <section key={stage}><h5>{label}</h5>
+      <p>{current?.decision==='approved'?'تأییدشده':current?.decision==='changes'?'نیازمند اصلاح':'در انتظار بررسی'}</p>
+      {!!reviews.length&&<details><summary>سوابق بررسی</summary>
+       <Table heads={['نسخه','تصمیم','تأییدکننده','زمان','توضیحات']} rows={reviews.map((review:any)=>[
+        fa(review.version),review.decision==='approved'?'تأییدشده':'نیازمند اصلاح',review.author,time(review.date),review.note])}/>
+      </details>}
+      {entry.review_stages?.includes(stage)&&!record.archived&&<details><summary>ثبت نظر بررسی</summary>
+       <Form compact button="ثبت تصمیم" send={(body:any)=>act({...body,action:'consolidation_review',case_id:entry.id,science_revision:entry.revision,report_id:entry.report.id,stage})}>
+        <label>تصمیم<select name="decision"><option value="approved">تأییدشده</option><option value="changes">نیازمند اصلاح</option></select></label>
+        <Area label="توضیحات بررسی" name="note" maxLength={4000} required/>
+       </Form>
+      </details>}
+     </section>;
+    })}
+    <p>تأیید نهایی علمی: {entry.approval_current?'تأییدشده':entry.approval?'نیازمند بازبینی':'در انتظار بررسی'}</p>
+    {entry.approval&&<p>{entry.approval.actor} · {time(entry.approval.date)} · {entry.approval.note}</p>}
+    {!!entry.blockers.length&&<p>{entry.blockers.join(' ')}</p>}
+   </article>)}
+  </section>
+ </section>;
+}
+function CaseResultAttachment({project,section,title,refresh,manager,invoice=false,laboratories=[],sendMother,canReview=false}:any){
  const kind=invoice?'invoice':section?'result_attachment':'result_letterhead';
- const files=(project.documents||[]).filter((file:any)=>file.kind===kind&&(!section||file.section===section)&&file.can_download);
+ const files=(project.documents||[]).filter((file:any)=>(file.kind===kind||section&&file.kind==='result_link')&&(!section||file.section===section)&&file.can_download);
  const canAttach=project.can_edit&&!project.archived&&project.status!=='done';
  if(!canAttach&&!files.length)return null;
  async function upload(body:any){
@@ -865,6 +1006,7 @@ function CaseResultAttachment({project,section,title,refresh,manager,invoice=fal
   form.set('kind',kind);
   if(section)form.set('section',section);
   form.set('file',body.file);
+  for(const key of ['title','description','laboratory_id'])if(body[key])form.set(key,body[key]);
   if(invoice||body.share_researcher==='on')form.set('share_researcher','on');
   const response=await fetch('/api/lab-operations?view=mother',{method:'POST',body:form});
   const result=await response.json() as {error?:string};
@@ -875,11 +1017,35 @@ function CaseResultAttachment({project,section,title,refresh,manager,invoice=fal
   {canAttach&&<details><summary>{invoice?'بارگذاری PDF فاکتور برای پژوهشگر':section?'پیوست فایل':'پیوست سربرگ سند'}</summary>
    <Form compact button="ذخیره پیوست" resetOnSuccess send={upload}>
     <Field label={title} name="file" type="file" accept={invoice?'.pdf':section?resultAccept:'.pdf,.docx,.png,.jpg,.jpeg,.webp'} required/>
+    {section&&<><Field label="عنوان مستند" name="title" maxLength={240}/><label>آزمایشگاه<select name="laboratory_id"><option value="">انتخاب آزمایشگاه</option>{laboratories.map((lab:any)=><option key={lab.id} value={lab.id}>{lab.name}</option>)}</select></label><Area label="توضیحات مستند" name="description" maxLength={2000}/></>}
     {invoice&&<p>فایل برای حساب پژوهشگرِ متصل به همین پرونده نمایش داده می‌شود.</p>}
     {section&&manager&&<label><input type="checkbox" name="share_researcher"/> انتشار این فایل برای پژوهشگر پرونده</label>}
    </Form>
   </details>}
-  {files.length>0&&<ul>{files.map((file:any)=><li key={file.id}><a href={'/api/lab-operations?view=mother&file='+encodeURIComponent(file.id)}>{file.file_name}</a></li>)}</ul>}
+  {canAttach&&section&&sendMother&&<details><summary>ثبت لینک خارجی</summary>
+   <Form compact button="ذخیره لینک" resetOnSuccess send={(body:any)=>sendMother({...body,action:'mother_result_link',section})}>
+    <Field label="عنوان مستند" name="title" maxLength={240} required/>
+    <Field label="لینک Google Drive یا سرور پژوهشکده" name="url" type="url" maxLength={2048} required/>
+    <label>آزمایشگاه<select name="laboratory_id"><option value="">انتخاب آزمایشگاه</option>{laboratories.map((lab:any)=><option key={lab.id} value={lab.id}>{lab.name}</option>)}</select></label>
+    <Area label="توضیحات" name="description" maxLength={2000}/>
+   </Form>
+  </details>}
+  {files.length>0&&(section?<Table heads={['عنوان','آزمایشگاه','توضیحات','تاریخ ثبت','ثبت‌کننده','حجم','وضعیت بررسی','مشاهده']}
+   rows={files.map((file:any)=>{
+    const reviews=file.reviews||[],latest=reviews.at(-1);
+    return [file.title||file.file_name,laboratories.find((lab:any)=>lab.id===file.laboratory_id)?.name||'—',
+     file.description||'—',time(file.created_at),file.created_by||'—',file.size?fa(file.size)+' بایت':'—',
+     <details><summary>{latest?.decision==='approved'?'تأییدشده':latest?.decision==='changes'?'نیازمند اصلاح':'در انتظار بررسی'}</summary>
+      {reviews.map((item:any,index:number)=><p key={index}>{item.actor} · {time(item.date)} · {item.decision==='approved'?'تأییدشده':'نیازمند اصلاح'} · {item.note}</p>)}
+      {canReview&&!project.archived&&project.status!=='done'&&<Form compact button="ثبت بررسی" send={(body:any)=>sendMother({...body,action:'mother_result_review',document_id:file.id})}>
+       <label>تصمیم<select name="decision"><option value="approved">تأییدشده</option><option value="changes">نیازمند اصلاح</option></select></label>
+       <Area label="توضیحات بررسی" name="note" maxLength={4000} required/>
+      </Form>}
+     </details>,
+     file.kind==='result_link'?<a href={file.url} target="_blank" rel="noreferrer">مشاهده</a>:
+      <a href={'/api/lab-operations?view=mother&file='+encodeURIComponent(file.id)}>دریافت</a>];
+   })}/>:
+   <ul>{files.map((file:any)=><li key={file.id}><a href={'/api/lab-operations?view=mother&file='+encodeURIComponent(file.id)}>{file.file_name}</a></li>)}</ul>)}
  </div>;
 }
 function CaseResultLetterhead({project,refresh}:any){
@@ -894,6 +1060,7 @@ function CaseFinance({project,resources,send,refresh}:any){
  const reported=(project.payments||[]).filter((p:any)=>p.status!=='void');
  const transactions=f?.receipts||[];
  const linkedProofs=new Set(transactions.map((payment:any)=>payment.file_id).filter(Boolean));
+ const bankOptions=[...new Set<string>([...(project.payment_accounts||[]),...reported.map((row:any)=>row.bank),...transactions.map((row:any)=>row.account)].filter(Boolean))];
  const docs=project.documents||[];
  const paymentLabel=(index:number)=>'پرداخت '+fa(index+1);
  async function upload(paymentId:string,file:File,revision:number){
@@ -911,29 +1078,41 @@ function CaseFinance({project,resources,send,refresh}:any){
  const needsDocument=project.invoice_id&&typeof f?.total_rial!=='number';
  const pending=typeof f?.reported_rial==='number'?f.reported_rial:
   reported.reduce((sum:number,payment:any)=>sum+(payment.status==='needs_correction'?0:Number(payment.amount)*10),0);
- const paid=verified+pending;
- const balance=total===null?null:Math.max(0,total-paid);
- const state=total===null?'نامشخص':paid>total?(pending>0?'اضافه‌پرداخت بر اساس ثبت':'اضافه‌پرداخت'):balance===0?
-  pending>0?'تسویه بر اساس ثبت / منتظر تأیید مالی':'تسویه‌شده':paid>0?'تسویه ناقص / بدهکار':'بدهکار';
+ const balance=total===null?null:Math.max(0,total-verified);
+ const percent=total&&total>0?verified/total*100:0;
+ const state=total===null?'نامشخص':verified<=0?'بدون پرداخت':percent<50?'کمتر از حد نصاب شروع':balance===0?'تسویه کامل':'دارای مانده بدهی';
+ const [deposit,setDeposit]=useState(false),[paidAt,setPaidAt]=useState(''),[proof,setProof]=useState<File|null>(null);
+ const [proofURL,setProofURL]=useState('');
+ const submitted=useRef<{id:string,revision:number}|null>(null);
+ useEffect(()=>{
+  if(!proof){setProofURL('');return}
+  const url=URL.createObjectURL(proof);setProofURL(url);
+  return ()=>URL.revokeObjectURL(url);
+ },[proof]);
  return <>
   <dl className={styles.caseBrief}><div><dt>مشتری</dt><dd>{project.customer?.name||'—'}</dd></div><div><dt>شماره فاکتور</dt><dd>{project.invoice_number||'—'}</dd></div><div><dt>تاریخ فاکتور</dt><dd>{day(project.invoice_date)}</dd></div></dl>
   <div className={styles.financeCards}>{[
-   ['مبلغ کل فاکتور',needsDocument?'دسترسی محدود':amount(total)],['مجموع پرداخت ثبت‌شده',needsDocument?'—':amount(paid)],
-   ['مانده قابل پرداخت بر اساس ثبت',needsDocument?'—':amount(balance)],['وضعیت تسویه',needsDocument?'نامشخص':state],
+   ['مبلغ کل فاکتور',needsDocument?'دسترسی محدود':amount(total)],['مجموع پرداخت‌های تأییدشده',needsDocument?'—':amount(verified)],
+   ['مانده قابل پرداخت',needsDocument?'—':amount(balance)],['وضعیت تسویه',needsDocument?'نامشخص':state],
   ].map(([label,value])=><div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>
+  {!needsDocument&&total!==null&&total>0&&<div className={styles.paymentProgress}>
+   <strong>درصد پرداخت: {fa(Math.round(percent*10)/10)}٪</strong>
+   <div><progress aria-label="درصد پرداخت تأییدشده" max={100} value={Math.min(100,percent)}/><span>۵۰٪</span></div>
+   <small>مجوز شروع پروژه طبق گردش کار پرونده صادر می‌شود.</small>
+  </div>}
   {!needsDocument&&pending>0&&<p role="status" className={styles.notice}>واریز در انتظار تأیید: {amount(pending)} · پرداخت تأییدشده: {amount(verified)}</p>}
   {canManage&&project.invoice_id&&<p><a href="/finance/receipts#customer-receipts">بررسی و تطبیق واریزها در امور مالی</a></p>}
   {canManage&&resources.can_finance&&!project.invoice_id&&<div className={styles.caseInline}><Form button="ذخیره مبلغ فاکتور" send={(body:any)=>send({...body,action:'mother_case_invoice_amount',amount:Number(body.amount)})}>
    <Field label="مبلغ کل فاکتور (ریال)" name="amount" type="number" value={total??''} required min={1} max={900000000000000}/>
   </Form></div>}
   <h4>سوابق پرداخت و اسناد مالی</h4>
-  <div className={styles.caseSingleLine}><Table heads={['مشتری','شماره فاکتور','شرح پرداخت','تاریخ واریز','مبلغ واریز (ریال)','وضعیت','سند پرداخت',...(resources.manager?['مدیریت']:[])]} rows={[
-   ...transactions.map((payment:any,index:number)=>[project.customer?.name,project.invoice_number,payment.description||paymentLabel(index),day(payment.at?.slice(0,10)),fa(payment.amount_rial),({verified:'تأییدشده',reported:'اعلام‌شده',void:'باطل‌شده'} as Record<string,string>)[payment.status]||payment.status,proofLink(payment.file_id),...(resources.manager?['—']:[])]),
+  <div className={styles.caseSingleLine}><Table heads={['شماره فاکتور','تاریخ واریز','مبلغ واریز (ریال)','مرحله پرداخت','حساب بانکی','شناسه بانکی','وضعیت تأیید','سند پرداخت',...(resources.manager?['مدیریت']:[])]} rows={[
+   ...transactions.map((payment:any,index:number)=>[project.invoice_number,day(payment.at?.slice(0,10)),fa(payment.amount_rial),payment.description||paymentLabel(index),payment.account||payment.bank||'—',payment.reference||'—',({verified:'تأییدشده',reported:'اعلام‌شده',void:'باطل‌شده'} as Record<string,string>)[payment.status]||payment.status,proofLink(payment.file_id),...(resources.manager?['—']:[])]),
    ...reported.flatMap((payment:any,index:number)=>{
     const proofs=docs.filter((doc:any)=>doc.payment_id===payment.id);
     if(proofs.some((doc:any)=>linkedProofs.has(doc.id)))return [];
     const file=proofs[0];
-    return [[project.customer?.name,project.invoice_number,payment.notes||paymentLabel(index),day(payment.paid_at),fa(payment.amount*10),payment.status==='needs_correction'?'نیازمند اصلاح':'ثبت اولیه برای تطبیق',
+    return [[project.invoice_number,day(payment.paid_at),fa(payment.amount*10),payment.installment?paymentLabel(payment.installment-1):payment.notes||paymentLabel(index),payment.bank||'—',payment.reference||'—',payment.status==='needs_correction'?'نیازمند اصلاح':'ثبت اولیه برای تطبیق',
      file?proofLink(file.id):canManage?<details><summary>افزودن سند</summary><Form button="ذخیره سند" send={async (body:any)=>{await upload(payment.id,body.file,project.revision);await refresh();}}><Field label="فیش یا سند پرداخت" name="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" required/></Form></details>:'—',...(resources.manager?[canManage&&!proofs.length?<><details><summary>ویرایش واریز</summary><Form compact send={(body:any)=>send({...body,action:'mother_payment_edit',payment_id:payment.id,amount:Number(body.amount)})}>
       <Field label="مبلغ (تومان)" name="amount" type="number" min={1} required value={payment.amount}/>
       <Field label="تاریخ واریز" name="paid_at" type="date" required value={payment.paid_at}/>
@@ -943,14 +1122,41 @@ function CaseFinance({project,resources,send,refresh}:any){
      </Form></details><Form compact button="ابطال واریز" send={(body:any)=>{if(window.confirm('این اعلام واریز از مانده پرونده کنار گذاشته شود؟'))return send({...body,action:'mother_payment_void',payment_id:payment.id})}}/></>: '—']:[])]];
    }),
   ]}/></div>
-  {canManage&&<details className={styles.caseInline}><summary>ثبت واریز جدید</summary><Form button="ثبت واریز" resetOnSuccess send={async (body:any)=>{
-   await send({...body,action:'mother_payment_add',amount:Number(body.amount)});
+  <CaseResultAttachment project={project} invoice title="PDF فاکتور" refresh={refresh}/>
+  {docs.filter((doc:any)=>doc.can_download&&['other','receipt'].includes(doc.kind)).map((doc:any)=>
+   <p key={doc.id}><a href={'/api/lab-operations?view=mother&file='+encodeURIComponent(doc.id)}>{doc.file_name}</a></p>)}
+  {canManage&&!deposit&&<button className="primary" type="button" onClick={()=>setDeposit(true)}>ثبت واریز جدید</button>}
+  {canManage&&deposit&&<Form compact button={submitted.current?'تکمیل ثبت پیوست':'ثبت واریز'} send={async (body:any)=>{
+   if(proof&&(!proof.size||proof.size>25*1024*1024||!/[.](pdf|png|jpe?g|webp)$/i.test(proof.name)))throw Error('فیش غیرخالی PDF یا تصویر تا ۲۵ مگابایت انتخاب کنید.');
+   if(!submitted.current){
+    const rial=Number(body.amount);
+    if(!paidAt||!Number.isSafeInteger(rial)||rial<=0||rial%10)throw Error('تاریخ شمسی و مبلغ ریال با مضرب ۱۰ وارد کنید.');
+    const saved=await send({...body,action:'mother_payment_add',paid_at:paidAt,amount:rial/10,installment:Number(body.installment)});
+    submitted.current=saved;
+   }
+   if(proof&&submitted.current){
+    try{await upload(submitted.current.id,proof,Math.max(project.revision,submitted.current.revision||0));}
+    catch(error:any){throw Error('واریز ثبت شد. ذخیره پیوست کامل نشد. '+error.message);}
+   }
+   await refresh();submitted.current=null;setDeposit(false);setProof(null);setPaidAt('');
   }}>
-   <Field label="شرح پرداخت" name="notes" placeholder={paymentLabel(reported.length)} maxLength={4000}/>
-   <Field label="تاریخ واریز" name="paid_at" type="date" required/>
-   <Field label="مبلغ این واریز (تومان)" name="amount" type="number" min={1} step={1} required/>
-   <Field label="شماره پیگیری" name="reference" maxLength={180}/>
-  </Form><p className="hint">پس از ثبت واریز، سند را از همان ردیف اضافه کنید. ماندهٔ بالا با ثبت واریز به‌روز می‌شود. تأیید وصول در امور مالی انجام می‌شود.</p></details>}
+   <Field label="شماره فاکتور" value={project.invoice_number||''} readOnly/>
+   <Field label="مبلغ کل فاکتور" value={needsDocument?'دسترسی محدود':amount(total)} readOnly/>
+   <LabDate label="تاریخ واریز (شمسی)" value={paidAt} onChange={setPaidAt} required/>
+   <Field label="مبلغ واریز (ریال)" name="amount" type="number" min={10} step={10} required/>
+   <label>مرحله پرداخت<select name="installment" defaultValue={reported.length+1}>
+    {Array.from({length:Math.max(12,reported.length+2)},(_,i)=><option key={i} value={i+1}>{paymentLabel(i)}</option>)}
+   </select></label>
+   <Field label="حساب بانکی" name="bank" list="case-bank-accounts" maxLength={180}/>
+   <datalist id="case-bank-accounts">{bankOptions.map(bank=><option key={bank} value={bank}/>)}</datalist>
+   <Field label="شناسه بانکی یا شماره پیگیری" name="reference" maxLength={180}/>
+   <Field label="وضعیت اعلامی" value="اعلام واریز · در انتظار تأیید مالی" readOnly/>
+   <Field label="شرح پرداخت" name="notes" maxLength={4000}/>
+   <div className={styles.wide}><label>پیوست فیش واریزی<input key={proof?'selected':'empty'} type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" onChange={e=>{const file=e.target.files?.[0];if(file)setProof(file)}}/></label>
+    {proof&&<div className={styles.actions}><a href={proofURL} target="_blank" rel="noreferrer">{proof.name}</a><button type="button" className="secondary" onClick={()=>setProof(null)}>حذف پیوست</button></div>}
+    <button className="secondary" type="button" onClick={()=>{submitted.current=null;setDeposit(false);setProof(null);setPaidAt('')}}>لغو</button>
+   </div>
+  </Form>}
  </>;
 }
 function DatasetEditor({job:j,data,close,send,assetSection}:any){const history=data.records.filter((r:any)=>r.job_id===j.id&&r.kind==='result_draft'),latest=history.at(-1),[tab,setTab]=useState(0),[form,setForm]=useState<any>(()=>latest?.payload.dataset||{title:j.service,sample_ids:[],sample_count:0,assets:[]}),[draftId,setDraftId]=useState(latest?.id||''),[datasetId,setDatasetId]=useState(latest?.payload.dataset_id||''),[state,setState]=useState(latest?.payload.state||'draft'),[key,setKey]=useState(()=>crypto.randomUUID()),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[savedSnapshot,setSavedSnapshot]=useState(()=>latest?JSON.stringify({form:latest.payload.dataset,state:latest.payload.state}):'');const inputs=(fields:any)=>fields.map(([name,label,type]:any)=><label key={name}>{label}{type==='textarea'?<textarea value={form[name]||''} onChange={e=>setForm({...form,[name]:e.target.value})}/>:<input type={type||'text'} value={form[name]??''} onChange={e=>setForm({...form,[name]:e.target.value})}/>}</label>);async function save(next=state){setBusy(true);setError('');try{const r=await send({action:'dataset_save',job_id:j.id,job_revision:j.revision,work_version:j.work_version,key,dataset_id:datasetId,state:next,dataset:{...form,sample_count:Number(form.sample_count||0)}});setDraftId(r.id);setDatasetId(r.dataset_id||datasetId||r.id);setKey(crypto.randomUUID());setState(next);setSavedSnapshot(JSON.stringify({form,state:next}));setNotice('نسخه جدید ذخیره شد.');return r;}catch(e:any){setError(e.message);throw e;}finally{setBusy(false)}}async function upload(files:FileList|null,section:string){if(!files)return;setBusy(true);setError('');try{for(const f of Array.from(files)){const fd=new FormData();fd.set('job_id',j.id);fd.set('file',f);const r=await fetch('/api/laboratories/files',{method:'POST',body:fd}),d:any=await r.json();if(!r.ok)throw Error(d.error);setForm((old:any)=>({...old,assets:[...old.assets,{id:d.id,section,description:f.name}]}));}setNotice('فایل‌ها بارگذاری شدند؛ برای اتصال به نسخه گزارش ذخیره را بزنید.');}catch(e:any){setError(e.message)}finally{setBusy(false)}}const fileSection=(section:string,title:string)=><section><h3>{title}</h3><label>لینک HTTPS این بخش<input type="url" value={form.section_urls?.[section]||''} disabled={!j.can_execute||busy} onChange={e=>setForm({...form,section_urls:{...form.section_urls,[section]:e.target.value}})}/></label>{/^https:\/\//i.test(form.section_urls?.[section]||'')&&<a href={form.section_urls[section]} target="_blank" rel="noreferrer">باز کردن لینک</a>}<label>افزودن فایل<input type="file" multiple disabled={!j.can_execute||busy} onChange={e=>upload(e.target.files,section)}/></label>{form.assets.filter((a:any)=>a.section===section).map((a:any)=><div className={styles.files} key={a.id}><a href={'/api/laboratories/files?id='+encodeURIComponent(a.id)}>{data.files.find((f:any)=>f.id===a.id)?.file_name||a.description||'مشاهده فایل'}</a><label>توضیح فایل<input value={a.description} disabled={!j.can_execute} onChange={e=>setForm({...form,assets:form.assets.map((v:any)=>v.id===a.id?{...v,description:e.target.value}:v)})}/></label><small>{data.files.find((f:any)=>f.id===a.id)?.created_at}</small></div>)}</section>;
