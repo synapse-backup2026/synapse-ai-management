@@ -39,6 +39,19 @@ export async function runCurrentExpenses({db,database,h,call,requests,origin,ren
     assert.equal(result.res.status,status,b.action+' '+JSON.stringify(result.data));
     return result.data;
   };
+  // The desk opens directly on the expense form even before a fund is configured.
+  const layout=(model)=>renderToStaticMarkup(createElement(h.PettyDesk,{initialData:model}));
+  const ownerDesk=(await read(owner)).data;
+  const singleFundMarkup=layout(ownerDesk);
+  assert.ok(singleFundMarkup.indexOf('ثبت درخواست هزینه جدید')<singleFundMarkup.indexOf('دفتر گردش تنخواه'));
+  assert.doesNotMatch(singleFundMarkup,/صندوق ثبت<select/);
+  assert.match(singleFundMarkup,/<details[^>]*><summary>فیلترهای بیشتر<\/summary>/);
+  assert.match(singleFundMarkup,/aria-hidden="true"><td dir="ltr">A<\/td>/);
+  const emptyMarkup=layout({...ownerDesk,funds:[],entries:[]});
+  assert.match(emptyMarkup,/برای ثبت، یک صندوق فعال و مسئول آن را در تنظیمات تعریف کنید/);
+  assert.match(emptyMarkup,/<button[^>]+disabled="">ثبت درخواست<\/button>/);
+  const secondFund={...ownerDesk.funds[0],id:'other-fixture',title:'صندوق دوم آزمایشی'};
+  assert.match(layout({...ownerDesk,funds:[...ownerDesk.funds,secondFund]}),/صندوق ثبت<select/);
   const entry=async id=>(await read(owner)).data.entries.find(r=>r.id===id);
   const reply=async(actor,id,action,rest={},status=200)=>
     post(actor,{action,id,revision:(await entry(id)).revision,...rest},status);

@@ -1,5 +1,5 @@
 'use client';
-import {FileText, Info} from 'lucide-react';
+import {Info} from 'lucide-react';
 import {currentExpenseStatus} from '../../lib/current-expense-policy';
 import styles from './petty-ledger.module.css';
 
@@ -45,7 +45,7 @@ export function PettyStats({data}: {data: any}) {
       {hint&&<small>{hint}</small>}</div>)}</section>;
 }
 
-export function PettyLedgerTable({data, legacyStates, busy, onOpen, onApproval, onPreview}: any) {
+export function PettyLedgerTable({data, controls, legacyStates, busy, onOpen, onApproval, onPreview}: any) {
   const files = new Map<string,any>();
   for (const file of data.files) {
     if (file.slot) files.set(file.entry_id+':'+file.slot,file);
@@ -53,10 +53,14 @@ export function PettyLedgerTable({data, legacyStates, busy, onOpen, onApproval, 
   const total = (column: 'debit' | 'credit') => data.entries.reduce(
     (sum: number,row: any) => sum+(row.movement?.[column] || 0),0);
   return <section className={styles.panel}>
-    <h2>دفتر گردش تنخواه <small>· تومان</small></h2>
+    <div className={styles.sectionHeader}><h2>دفتر گردش تنخواه <small>· تومان</small></h2>{controls}</div>
     <div className={styles.scroll} tabIndex={0} aria-label="جدول قابل پیمایش گردش تنخواه">
       <table className={styles.ledger}>
-        <thead><tr>{headers.map(column=><th key={column} scope="col">{column}</th>)}</tr></thead>
+        <thead>
+          <tr className={styles.letters} aria-hidden="true">{headers.map((column,index)=>
+            <td key={column} dir="ltr">{String.fromCharCode(65+index)}</td>)}</tr>
+          <tr>{headers.map(column=><th key={column} scope="col">{column}</th>)}</tr>
+        </thead>
         <tbody>
           {data.entries.map((row: any, i: number) => {
             const meta = row.meta;
@@ -84,16 +88,16 @@ export function PettyLedgerTable({data, legacyStates, busy, onOpen, onApproval, 
                 const file=files.get(row.id+':'+slot);
                 return <td key={slot}>{file?<button type="button" className={styles.icon}
                   title={file.file_name} aria-label={'مشاهده '+file.file_name} onClick={()=>onPreview(file)}>
-                  <FileText size={14}/></button>:'—'}</td>;
+                  مشاهده</button>:'—'}</td>;
               })}
               <td><button className={styles.link} onClick={()=>onOpen(row.id)} title={title}>جزئیات</button></td>
             </tr>;
           })}
-          {!data.entries.length&&<tr><td colSpan={16}>گردشی با این فیلترها پیدا نشد.</td></tr>}
+          {!data.entries.length&&<tr><td colSpan={16}>{Object.values(data.filters).some(Boolean)?'گردشی با این فیلترها پیدا نشد.':'هنوز گردش تنخواهی ثبت نشده است.'}</td></tr>}
         </tbody>
         <tfoot><tr><th colSpan={9} scope="row">جمع گردش نمایش‌داده‌شده</th>
           <td className={styles.number}>{toman(total('debit'))}</td><td className={styles.number}>{toman(total('credit'))}</td>
-          <td colSpan={5}/></tr></tfoot>
+          <td className={styles.number} title="مانده قابل مصرف صندوق‌های انتخاب‌شده">{toman(data.available_rial)}</td><td colSpan={4}/></tr></tfoot>
       </table>
     </div>
   </section>;
