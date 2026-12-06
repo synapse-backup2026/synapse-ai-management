@@ -1,9 +1,10 @@
 'use client';
 import ArchiveListAction,{ArchiveSelection,archiveProject} from '../workspace/archive-list-action';
+import {readCaseInvoicePdf} from '../../lib/case-invoice-pdf';
 import LabOrdersWorkspace,{LabOrderMetrics,LabTitle} from './lab-orders-workspace';
 import CaseCommunications,{CaseInternalConversation} from './case-communications';
 import {memberResponsibility, responsibilityForAccount} from '../../lib/organizational-logins';
-import {useEffect,useRef,useState} from 'react';
+import {Component,useEffect,useRef,useState} from 'react';
 import {ArrowLeft,ChevronDown,FileText,Filter,FolderOpen,Search,ClipboardList,Package,Wallet,MessagesSquare,FolderArchive} from 'lucide-react';
 import ServiceSelector from './service-selector';
 import imagingReferences from '../../lib/shared-imaging-references.json';
@@ -238,7 +239,7 @@ export default function LaboratoryCenter({initialData,initialQuery={}}:any){cons
  useEffect(()=>{if(initialQuery.id)void openCase(initialQuery.id);},[initialQuery.id]);
  async function refresh(){const r=await fetch('/api/laboratory-center?'+new URLSearchParams(initialQuery),{cache:'no-store'}),d:any=await r.json();if(!r.ok)throw Error(d.error);setData(d);return d;}
  async function send(b:any){setError('');const r=await fetch('/api/laboratory-center',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}),d:any=await r.json();if(!r.ok)throw Error(d.error);await refresh();setNote(d.awaiting_management?'ثبت شد؛ در انتظار مجوز مدیریت.':d.replayed?'قبلاً ثبت شده؛ تکرار نشد.':'ذخیره شد.'+(d.id?' شناسه: '+d.id:''));return d;}
- async function openCase(id:string){try{const r=await fetch('/api/lab-operations?view=mother&id='+encodeURIComponent(id),{cache:'no-store'}),d:any=await r.json();if(!r.ok)throw Error(d.error);setSummaryId('');setSelected(d);setModal({kind:'case',id});}catch(e:any){setError(e.message)}}
+ async function openCase(id:string){try{const r=await fetch('/api/lab-operations?view=mother&id='+encodeURIComponent(id),{cache:'no-store'}),d:any=await r.json();if(!r.ok)throw Error(d.error);setSummaryId('');setSelected(d);setModal({kind:'case',id});return d.selected;}catch(e:any){setError(e.message)}}
  const openLabCase=(id:string)=>window.location.assign('/laboratories?id='+encodeURIComponent(id));
  const normalized=(v:string)=>v.toLowerCase().replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)-(c>='۰'?1776:1632)));const contains=(v:any)=>normalized(JSON.stringify(v)).includes(normalized(q));const entityArchived=(kind:string,id:string,pid:string)=>{const c=data.cases.find((c:any)=>c.id===pid);return !!c?.archived||c?.archived_entities?.some((e:any)=>e.kind===kind&&e.id===id)};const scopedJobs=data.jobs.filter((j:any)=>(!domain||j.domain===domain.id)&&!entityArchived('job',j.id,j.project_id)),jobs=scopedJobs.filter((j:any)=>contains([j.reference,j.client,j.service,j.work_code])&&(!state||j.status===state)&&(!person||j.assignee===person)&&(!date||j.due===date));const items=data.inventory.filter((i:any)=>(!domain||i.domain_ids.includes(domain.id))&&!entityArchived('item',i.id,i.project_id)&&(!sampleJob||i.job_ids?.includes(sampleJob))&&(!storage||Object.values(i.storage_by_location||{}).some((v:any)=>String(v.storage||'').includes(storage)))&&contains([i.invoice_number,i.id,i.name,i.shipments,i.storage_by_location])&&(!state||state==='pending'&&Object.values(i.pending||{}).some((x:any)=>x>0)||state==='stock'&&Object.values(i.stock||{}).some((x:any)=>x>0)));const relevantCaseRoles=new Set(['management','executive_director','research_manager','research_specialist','customer_manager','scientific_manager']);const caseRoleOptions=[...new Map(data.members.filter((m:any)=>relevantCaseRoles.has(m.role_code)).map((m:any)=>[m.role_code,{id:m.role_code,title:m.role_title||m.role_code}])).values()];const caseServiceMatches=(c:any,query:string)=>[...(c.assignments||[]).flatMap((a:any)=>a.services||[]),...data.jobs.filter((j:any)=>j.project_id===c.id).flatMap((j:any)=>j.services||[])].some((svc:any)=>normalized([svc.description,svc.code,svc.tariff_id,svc.unit].join(' ')).includes(normalized(query)));const caseHasResult=(c:any,kind:string)=>data.records.some((r:any)=>r.kind===kind&&data.jobs.some((j:any)=>j.id===r.job_id&&j.project_id===c.id));const caseSuppliers=(c:any)=>new Set(data.inventory.filter((i:any)=>i.project_id===c.id).map((i:any)=>i.intake?.supplier).filter(Boolean));const caseSampleStatus=(c:any)=>{
  const status=caseInventoryStatus(data.inventory.filter((i:any)=>i.project_id===c.id&&!c.archived_entities?.some((e:any)=>e.kind==='item'&&e.id===i.id)));
@@ -430,7 +431,7 @@ const caseTabDefinitions=[
 function compactExecutionStatus(status:string){
  return /دریافت نمونه|دریافت اقلام|منتظر نمونه/.test(status)?'منتظر نمونه':status;
 }
-function CaseDetail({data,selected,send,openCase,close,setModal,refresh,initialTab=0,onTabChange}:any){const p=selected.selected,c=data.cases.find((c:any)=>c.id===p.id),tab=initialTab,setTab=onTabChange,jobs=data.jobs.filter((j:any)=>j.project_id===p.id),items=data.inventory.filter((i:any)=>i.project_id===p.id),records=data.records.filter((r:any)=>jobs.some((j:any)=>j.id===r.job_id));if(!c)return <Modal title="پرونده" close={close}><p>پرونده در دسترس نیست؛ فهرست را بازخوانی کنید.</p></Modal>;const act=(b:any)=>send({key:crypto.randomUUID(),...b,id:p.id,revision:p.revision}).then(async(result:any)=>{await openCase(p.id);return result});const contact=c.customer||{};
+function CaseDetail({data,selected,send,openCase,close,setModal,refresh,initialTab=0,onTabChange}:any){const p=selected.selected,c=data.cases.find((c:any)=>c.id===p.id),tab=initialTab,setTab=onTabChange,jobs=data.jobs.filter((j:any)=>j.project_id===p.id),items=data.inventory.filter((i:any)=>i.project_id===p.id),records=data.records.filter((r:any)=>jobs.some((j:any)=>j.id===r.job_id));if(!c)return <Modal title="پرونده" close={close}><p>پرونده در دسترس نیست؛ فهرست را بازخوانی کنید.</p></Modal>;const act=(b:any)=>send({key:crypto.randomUUID(),...b,id:p.id,revision:b.revision??p.revision}).then(async(result:any)=>{const latest=await openCase(p.id);return {...result,caseRevision:latest?.revision}});const contact=c.customer||{};
  async function sendMother(body:any){
   const response=await fetch('/api/lab-operations?view=mother',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,id:p.id,revision:p.revision})});
   const result:any=await response.json();
@@ -473,7 +474,7 @@ function CaseDetail({data,selected,send,openCase,close,setModal,refresh,initialT
   {tab===2&&<section className={styles.caseModule}><h3>فرم‌های ثبت نمونه</h3>
   {!data.user.laboratory&&<ResearcherSampleFormFrame projectId={p.id} caseCode={c.code}/>}
  </section>}
- {tab===3&&<CaseSampleBoard project={p} record={c} items={items} data={data} resources={selected.resources} send={act} sendMother={sendMother}/>}
+ {tab===3&&<CaseSampleBoundary key={p.id}><CaseSampleBoard project={p} record={c} items={items} data={data} resources={selected.resources} send={act} sendMother={sendMother}/></CaseSampleBoundary>}
  {tab===4&&<section className={styles.caseModule}><h3>امور مالی پرونده | فاکتور {c.invoice_number||'—'}</h3>{data.user.laboratory?<p>اطلاعات مالی برای حساب آزمایشگاه قابل دسترسی نیست.</p>:<CaseFinance project={p} resources={selected.resources} send={sendMother} refresh={()=>openCase(p.id)}/>}</section>}
  {tab===5&&<CaseResults project={p} record={c} jobs={jobs} records={records} data={data} act={act}
   sendMother={sendMother} openDataset={(id:string,assetSection?:string)=>setModal({kind:'dataset',id,assetSection})} refresh={()=>openCase(p.id)}/>}
@@ -495,7 +496,7 @@ function CaseServiceInvoice({data,project,record,jobs,act,sendMother,openJob,ref
  const [suggestions,setSuggestions]=useState<any[]>([]),[unmatched,setUnmatched]=useState<string[]>([]),[orderUnmatched,setOrderUnmatched]=useState<string[]>([]);
  const [error,setError]=useState(''),[busy,setBusy]=useState(false);
  const [overrides,setOverrides]=useState<Record<string,string>>({});
- const [priceLine,setPriceLine]=useState(''),[priceValue,setPriceValue]=useState(''),[priceQuantity,setPriceQuantity]=useState(''),[tax,setTax]=useState('');
+ const [priceLine,setPriceLine]=useState(''),[priceValue,setPriceValue]=useState(''),[priceQuantity,setPriceQuantity]=useState(''),[tax,setTax]=useState('0');
  const number=record.invoice_number||form.invoice_number||'';
  const catalog=new Map<string,any>(data.services.map((service:any)=>[service.tariff_id,service]));
  const request=async(key:string,value:string,signal?:AbortSignal)=>{
@@ -538,40 +539,30 @@ function CaseServiceInvoice({data,project,record,jobs,act,sendMother,openJob,ref
  const eligibleLabs=(domain:any)=>data.resources.laboratories.filter((l:any)=>l.status==='active'&&domain.areas.some((area:string)=>l.areas.includes(area)));
  const update=(domain:string,delta:any)=>setAssignments(current=>current.map(a=>a.domain===domain?{...a,...delta}:a));
  const write=(finalize:boolean)=>run(async()=>{
+  if(mayPrice&&!totalReady)throw Error('برای ثبت مبلغ نهایی، تعرفه یا مبلغ معتبر تمام ردیف‌ها لازم است.');
   const due=record.research_project?.project_due||form.project_due||'';
   const lines=assignments.map(a=>{const domain=data.domains.find((x:any)=>x.id===a.domain),labs=eligibleLabs(domain);
    return {...a,laboratory_id:a.laboratory_id||(labs.length===1?labs[0].id:''),due:due||a.due||''};
   });
   if(finalize&&!due)throw Error('موعد پروژه را در اطلاعات پرونده ثبت کنید.');
-  await act({...((finalize&&draft)?{...form,invoice_number:number}:{}),assignments:lines,action:finalize&&draft?'case_finalize':'case_services_save'});
+  const saved=await act({...((finalize&&draft)?{...form,invoice_number:number}:{}),assignments:lines,action:finalize&&draft?'case_finalize':'case_services_save'});
+  if(mayPrice){
+   if(saved.caseRevision==null)throw Error('سفارش ثبت شد؛ برای ثبت مبلغ مالی، پرونده را بازخوانی کنید.');
+   await act({action:'case_invoice_draft',revision:saved.caseRevision,tax_bps:Number(tax),prices:pricedRows.map(({group,service,index})=>priceOf(group,service,index))});
+   setInvoice(await request('linked_case_invoice',record.id));
+  }
+
  });
- const readPdf=async(source:Blob|(()=>Promise<Blob>))=>run(async()=>{
+ const readPdf=async(source:Blob|(()=>Promise<Blob>))=>{
   const file=typeof source==='function'?await source():source;
   setSuggestions([]);setUnmatched([]);
-  if(file.size>12*1024*1024)throw Error('حجم PDF حداکثر ۱۲ مگابایت است.');
-  const {getDocumentProxy,extractTextItems}=await import('unpdf');
-  const doc=await getDocumentProxy(await file.arrayBuffer(),{maxImageSize:4_194_304});
-  try{
-   if(doc.numPages>30)throw Error('حداکثر ۳۰ صفحه برای استخراج یک‌جا مجاز است.');
-   const {items}=await extractTextItems(doc);
-   const lines=items.flatMap(page=>{
-    const groups=new Map<number,string[]>();
-    for(const item of page){const y=Math.round(item.y/3),list=groups.get(y)||[];list.push(item.str);groups.set(y,list);}
-    return Array.from(groups.values(),line=>line.join(' ').trim()).filter(Boolean);
-   });
-   const seen=new Set<string>(),pending:string[]=[],matched:any[]=[];
-   for(const line of lines){
-    const codes=new Set(line.toUpperCase().match(/[A-Z]{2,6}-\d{2,5}/g)||[]);
-    const refs=data.services.filter((service:any)=>codes.has(String(service.code).toUpperCase()));
-    if(refs.length!==1){pending.push(line);continue;}
-    const ref=refs[0];
-    if(seen.has(ref.tariff_id)){pending.push(line);continue;}
-    seen.add(ref.tariff_id);matched.push({ref,text:line,quantity:''});
-   }
-   setSuggestions(matched);setUnmatched(pending.slice(0,100));
-   if(!lines.length)throw Error('متن قابل استخراج نیست. ردیف‌های فایل اسکن‌شده را از بانک مرجع تطبیق دهید.');
-  }finally{await doc.loadingTask.destroy();}
- });
+  const {rows,unmatched}=await readCaseInvoicePdf(file,data.services);
+  merge(rows.filter(row=>row.quantity).map(({ref,quantity})=>({
+   domain:ref.domain,laboratory_id:'',instructions:'',due:'',services:[{tariff_id:ref.tariff_id,description:ref.title,unit:ref.unit,quantity:Number(quantity),notes:''}]
+  })));
+  setSuggestions(rows.filter(row=>!row.quantity));setUnmatched(unmatched);
+
+ };
  const heads=['ردیف','کد خدمت','شرح خدمات','توضیحات','تعداد','واحد','مبلغ واحد (ریال)','مبلغ کل (ریال)','عملیات'];
  const money=(value:number|null|undefined)=>value==null?'—':fa(value);
  const actualGroups=[...data.domains.map((d:any)=>({id:d.id,title:d.title})),{id:'',title:'ردیف‌های نیازمند تطبیق با آزمایشگاه'}]
@@ -580,11 +571,7 @@ function CaseServiceInvoice({data,project,record,jobs,act,sendMother,openJob,ref
  function suggestedAmount(service:any){
   const exact=data.service_rates?.[service.tariff_id];
   if(exact!=null)return {value:exact,estimate:false};
-  const reference=catalog.get(service.tariff_id);
-  if(!reference)return {value:null,estimate:false};
-  const nearby=data.services.filter((entry:any)=>entry.domain===reference.domain&&entry.category===reference.category&&entry.unit===service.unit)
-   .map((entry:any)=>data.service_rates?.[entry.tariff_id]).filter((value:any):value is number=>Number.isSafeInteger(value)&&value>0).sort((a:number,b:number)=>a-b);
-  return nearby.length>=2?{value:nearby[Math.floor((nearby.length-1)/2)],estimate:true}:{value:null,estimate:false};
+  return {value:null,estimate:false};
  }
  const rowKey=(group:any,service:any,index:number)=>group.domain+':'+(service.tariff_id||index);
  const priceOf=(group:any,service:any,index:number)=>{
@@ -602,17 +589,18 @@ function CaseServiceInvoice({data,project,record,jobs,act,sendMother,openJob,ref
  return <section className={styles.caseModule}>
   <h3>فاکتور خدمات {number&&<bdi>{number}</bdi>}</h3>
   {data.user.can_filter_finance&&<a className="button secondary" href={'/finance/pricing?case='+encodeURIComponent(record.id)}>برآورد مالی و پیش‌فاکتور این پرونده</a>}
-  {!data.user.laboratory&&<CaseResultAttachment project={project} invoice title="PDF فاکتور پژوهشگر" refresh={refresh}/>}
+  {!data.user.laboratory&&<CaseResultAttachment project={project} invoice title="PDF فاکتور پژوهشگر" refresh={refresh} afterUpload={editable?(file:File)=>run(()=>readPdf(file)):undefined}/>}
+  {!!(suggestions.length||unmatched.length)&&<p role="status" className={styles.notice}>ردیف‌های نیازمند بازبینی PDF در بخش «افزودن خدمات» قرار گرفتند.</p>}
   {editable&&<details className={styles.invoicePicker}><summary>+ افزودن خدمات</summary>
    <div className={styles.actions}>{data.user.can_filter_finance&&<button type="button" className="secondary" disabled={busy||!number} onClick={()=>void run(async()=>setImported(await request('case_invoice',number)))}>خواندن ردیف‌های فاکتور مرجع</button>}
     {record.operation_ids?.length>0&&<button type="button" className="secondary" disabled={busy} onClick={()=>void run(async()=>matchOrder(await request('case_researcher_orders',record.id)))}>خواندن سفارش‌های ثبتی محقق</button>}
-    <label>استخراج ردیف‌ها از PDF<input type="file" accept=".pdf,application/pdf" disabled={busy} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void readPdf(file)}}/></label>
+    <label>استخراج ردیف‌ها از PDF<input type="file" accept=".pdf,application/pdf" disabled={busy} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void run(()=>readPdf(file))}}/></label>
     {(project.documents||[]).filter((file:any)=>file.kind==='invoice'&&file.can_download).map((file:any)=><button key={file.id}
-     type="button" className="secondary" disabled={busy} onClick={()=>void readPdf(async()=>{
+     type="button" className="secondary" disabled={busy} onClick={()=>void run(()=>readPdf(async()=>{
       const response=await fetch('/api/lab-operations?view=mother&file='+encodeURIComponent(file.id),{cache:'no-store'});
       if(!response.ok)throw Error('خواندن PDF پیوست‌شده ممکن نشد.');
       return response.blob();
-     })}>استخراج از {file.file_name}</button>)}
+     }))}>استخراج از {file.file_name}</button>)}
    </div>
    {imported&&<div><p>{fa(imported.lineCount)} ردیف فاکتور {imported.number}</p><button className="secondary" type="button" onClick={()=>merge(imported.assignments)}>افزودن ردیف‌های منطبق</button>
     {!project.invoice_id&&<button className="secondary" type="button" disabled={busy} onClick={()=>void run(()=>sendMother({action:'mother_link_invoice',invoice_id:imported.id,key:crypto.randomUUID()}))}>اتصال سند موجود به پرونده</button>}
@@ -652,7 +640,7 @@ function CaseServiceInvoice({data,project,record,jobs,act,sendMother,openJob,ref
       editable?<input aria-label={'تعداد '+s.description} type="number" min={1} max={100000} value={s.quantity} onChange={e=>change({quantity:Number(e.target.value)})}/>:fa(s.quantity),
       s.unit,mayPrice?<div><RialInput label={'مبلغ واحد ریالی '+s.description} value={overrides[rowKey(a,s,i)]??String(suggestedAmount(s).value??'')}
        change={value=>setOverrides(current=>({...current,[rowKey(a,s,i)]:value}))}/>
-       {overrides[rowKey(a,s,i)]===undefined&&suggestedAmount(s).estimate&&<small>برآورد از خدمات مشابه</small>}</div>:money(priceOf(a,s,i)),money(prices[i]),
+       {priceOf(a,s,i)===null&&<small>تعرفه معتبر موجود نیست؛ مبلغ را بررسی کنید.</small>}</div>:money(priceOf(a,s,i)),money(prices[i]),
       editable?<button type="button" className="secondary" onClick={()=>update(a.domain,{services:a.services.filter((_:any,j:number)=>i!==j)})}>حذف از انتخاب</button>:'—'];
     })}/>
     {prices.length>0&&prices.every((value:any)=>value!==null)&&<p>جمع برآورد خدمات آزمایشگاه: {fa(prices.reduce((a:number,b:any)=>a+b,0))} ریال</p>}
@@ -669,6 +657,13 @@ function CaseServiceInvoice({data,project,record,jobs,act,sendMother,openJob,ref
      <button className="secondary" type="button" onClick={()=>{setPriceLine(line.id);setPriceValue(String(line.price));setPriceQuantity(String(line.units))}}>ویرایش ردیف</button>)])}/>
     <p>جمع ردیف‌های آزمایشگاه: {fa(g.lines.reduce((sum:number,line:any)=>sum+line.price*line.quantity,0))} ریال</p>
    </section>)}
+   {data.user.manager&&invoice.editablePrice&&!record.archived&&record.record_status!=='done'&&<label>شمول ارزش افزوده
+    <select value={String(invoice.totals.taxBps)} disabled={busy} onChange={event=>{
+     const value=Number(event.target.value);
+     void run(async()=>{await act({action:'case_invoice_tax',invoice_revision:invoice.revision,tax_bps:value});setInvoice(await request('linked_case_invoice',record.id));});
+    }}><option value="0">بدون مالیات</option><option value="1000">مشمول ۱۰٪</option>
+     {![0,1000].includes(invoice.totals.taxBps)&&<option value={invoice.totals.taxBps}>{fa(invoice.totals.taxBps/100)}٪</option>}
+    </select></label>}
    <dl className={styles.caseBrief}><div><dt>جمع خدمات</dt><dd>{fa(invoice.totals.subtotal)} ریال</dd></div>
     {!!invoice.totals.discount&&<div><dt>تخفیف سند</dt><dd>{fa(invoice.totals.discount)} ریال</dd></div>}
     <div><dt>ارزش افزوده ({fa(invoice.totals.taxBps/100)}٪)</dt><dd>{fa(invoice.totals.tax)} ریال</dd></div>
@@ -722,15 +717,27 @@ const resultSections=[
 const storageTemperatures=['دمای محیط','۲۵ درجه سانتی‌گراد','۴ درجه سانتی‌گراد','منفی ۲۰ درجه سانتی‌گراد','منفی ۸۰ درجه سانتی‌گراد','منفی ۱۹۶ درجه سانتی‌گراد','سایر'];
 const sampleLocations=['یخچال','فریزر'].flatMap(label=>Array.from({length:3},(_,index)=>label+' '+fa(index+1))).concat('کمد','قفسه','سایر');
 
+class CaseSampleBoundary extends Component<{children:React.ReactNode},{failed:boolean}>{
+ state={failed:false};
+ static getDerivedStateFromError(){return {failed:true};}
+ render(){
+  if(!this.state.failed)return this.props.children;
+  return <section className={styles.caseModule}><h3>گردش و نگهداری نمونه</h3>
+   <p role="alert">خواندن بخشی از سوابق نمونه ممکن نشد.</p>
+   <button type="button" className="secondary" onClick={()=>this.setState({failed:false})}>تلاش دوباره</button>
+  </section>;
+ }
+}
 function CaseSampleBoard({project,record,items,data,resources,send,sendMother}:any){
- const active=items.filter((row:any)=>!record.archived_entities?.some((entry:any)=>entry.kind==='item'&&entry.id===row.id));
+ const archivedItems=Array.isArray(record.archived_entities)?record.archived_entities:[];
+ const active=items.filter((row:any)=>row&&!archivedItems.some((entry:any)=>entry?.kind==='item'&&entry.id===row.id));
  const [sheets,setSheets]=useState<any[]>([]),[sheetId,setSheetId]=useState(''),[sheetError,setSheetError]=useState('');
  const [flow,setFlow]=useState(''),[showMovement,setShowMovement]=useState(false);
  useEffect(()=>{
   const controller=new AbortController();
-  fetch('/api/sample-intake/researcher?'+new URLSearchParams({project:project.id}),{cache:'no-store',signal:controller.signal})
+  fetch('/api/sample-intake/researcher?'+new URLSearchParams({project:project.id}),{cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(10000)])})
    .then(async response=>{if(!response.ok)throw Error('برگه‌های نمونه با دسترسی این حساب در دسترس نیستند.');return response.json()})
-   .then((result:any)=>{const rows=result.records||[];setSheets(rows);setSheetId(current=>current||rows[0]?.id||'')}).catch(error=>{if(error.name!=='AbortError')setSheetError(error.message)});
+   .then((result:any)=>{const rows=Array.isArray(result.records)?result.records.filter((row:any)=>row&&typeof row.id==='string'):[];setSheets(rows);setSheetId(current=>current||rows[0]?.id||'')}).catch(error=>{if(error.name!=='AbortError')setSheetError(error.message)});
   return ()=>controller.abort();
  },[project.id]);
  const visibleItems=sheetId?active.filter((row:any)=>!row.sample_sheet_id||row.sample_sheet_id===sheetId):active;
@@ -743,9 +750,9 @@ function CaseSampleBoard({project,record,items,data,resources,send,sendMother}:a
  const [editEvent,setEditEvent]=useState('');
  const locked=!!record.archived||project.status==='done';
  const coordinator=user.can_coordinate||user.manager;
- const canIntake=resources.can_intake&&!locked;
- const locationName=(id:string)=>id==='institute'?'پذیرش':data.resources.laboratories.find((entry:any)=>entry.id===id)?.name||id;
- const labs=[...new Set<string>(item?.destinations||[])];
+ const canIntake=resources?.can_intake&&!locked;
+ const locationName=(id:string)=>id==='institute'?'پذیرش':(data.resources?.laboratories||[]).find((entry:any)=>entry.id===id)?.name||id;
+ const labs=[...new Set<string>(Array.isArray(item?.destinations)?item.destinations:[])];
  const intakeLabs=[...new Set<string>(data.jobs.filter((job:any)=>job.project_id===project.id).map((job:any)=>job.laboratory_id).filter(Boolean))];
  const labOptions=item?(coordinator?[...new Set([...labs,...intakeLabs])]:labs):intakeLabs;
  const labId=labOptions.includes(lab)?lab:labOptions[0];
@@ -793,15 +800,16 @@ function CaseSampleBoard({project,record,items,data,resources,send,sendMother}:a
  </>;
  const unitChoice=(label:string,initial?:string)=><Select label={label} name="unit" options={units} defaultValue={initial||''} required/>;
  const currentFlow=movements.find(row=>row.id===flow&&row.actions.length)||movements.find(row=>row.actions.length);
- const declared=sheets.find(sheet=>sheet.id===sheetId)?.sheet?.samples||[];
+ const sampleRows=sheets.find(sheet=>sheet.id===sheetId)?.sheet?.samples;
+ const declared=Array.isArray(sampleRows)?sampleRows.filter(Boolean):[];
  const labelUnits=['میلی‌گرم','گرم','میکروگرم','میلی‌لیتر','میکرولیتر','تعداد سلول','قطعه / عدد'];
  const declaredUnit=labelUnits[declared[0]?.unit];
  const receivedLots=sheetId?active.filter((row:any)=>row.sample_sheet_id===sheetId):[];
- const measuredLots=receivedLots.flatMap((lot:any)=>lot.events.filter((event:any)=>event.stage==='intake').map((event:any)=>({value:event.entered_quantity??event.quantity,unit:event.entered_unit||lot.unit})));
+ const measuredLots=receivedLots.flatMap((lot:any)=>(Array.isArray(lot.events)?lot.events:[]).filter((event:any)=>event?.stage==='intake').map((event:any)=>({value:event.entered_quantity??event.quantity,unit:event.entered_unit||lot.unit})));
  const comparable=declared.length>0&&declaredUnit&&declaredUnit!=='قطعه / عدد'&&declared.every((sample:any)=>labelUnits[sample.unit]===declaredUnit)&&measuredLots.every((entry:{unit:string})=>entry.unit===declaredUnit);
  const declaredTotal=declared.reduce((sum:number,sample:any)=>sum+Number(rialDigits(String(sample.count)))*Number(rialDigits(String(sample.amount))),0);
  const actualTotal=measuredLots.reduce((sum:number,entry:any)=>sum+Number(entry.value),0);
- const history=visibleItems.flatMap((lot:any)=>(lot.events||[]).map((event:any)=>({lot,event}))).sort((a:any,b:any)=>String(b.event.at).localeCompare(String(a.event.at)));
+ const history=visibleItems.flatMap((lot:any)=>(Array.isArray(lot.events)?lot.events:[]).filter(Boolean).map((event:any)=>({lot,event}))).sort((a:any,b:any)=>String(b.event.at).localeCompare(String(a.event.at)));
  const caseSheets=sheets.map((sheet,index)=>({id:sheet.id,title:record.code+' · '+(sheet.sheet?.name||'برگه نمونه')+(sheets.length>1?' · نوبت '+fa(index+1):'')}));
  return <section className={styles.caseModule}>
   <h3>گردش و نگهداری نمونه | فاکتور {record.invoice_number||'—'}</h3>
@@ -1059,7 +1067,7 @@ function CaseResults({project,record,jobs,records,data,act,openDataset,refresh,s
   </section>
  </section>;
 }
-function CaseResultAttachment({project,section,title,refresh,manager,invoice=false,laboratories=[],sendMother,canReview=false}:any){
+function CaseResultAttachment({project,section,title,refresh,manager,invoice=false,laboratories=[],sendMother,canReview=false,afterUpload}:any){
  const kind=invoice?'invoice':section?'result_attachment':'result_letterhead';
  const files=(project.documents||[]).filter((file:any)=>(file.kind===kind||section&&file.kind==='result_link')&&(!section||file.section===section)&&file.can_download);
  const canAttach=project.can_edit&&!project.archived&&project.status!=='done';
@@ -1072,18 +1080,19 @@ function CaseResultAttachment({project,section,title,refresh,manager,invoice=fal
   if(section)form.set('section',section);
   form.set('file',body.file);
   for(const key of ['title','description','laboratory_id'])if(body[key])form.set(key,body[key]);
-  if(invoice||body.share_researcher==='on')form.set('share_researcher','on');
+  if(body.share_researcher==='on')form.set('share_researcher','on');
   const response=await fetch('/api/lab-operations?view=mother',{method:'POST',body:form});
   const result=await response.json() as {error?:string};
   if(!response.ok)throw Error(result.error);
   await refresh();
+  if(afterUpload)await afterUpload(body.file);
  }
  return <div className={styles.caseAttachment}>
-  {canAttach&&<details><summary>{invoice?'بارگذاری PDF فاکتور برای پژوهشگر':section?'پیوست فایل':'پیوست سربرگ سند'}</summary>
+  {canAttach&&<details><summary>{invoice?'بارگذاری PDF فاکتور':section?'پیوست فایل':'پیوست سربرگ سند'}</summary>
    <Form compact button="ذخیره پیوست" resetOnSuccess send={upload}>
     <Field label={title} name="file" type="file" accept={invoice?'.pdf':section?resultAccept:'.pdf,.docx,.png,.jpg,.jpeg,.webp'} required/>
     {section&&<><Field label="عنوان مستند" name="title" maxLength={240}/><label>آزمایشگاه<select name="laboratory_id"><option value="">انتخاب آزمایشگاه</option>{laboratories.map((lab:any)=><option key={lab.id} value={lab.id}>{lab.name}</option>)}</select></label><Area label="توضیحات مستند" name="description" maxLength={2000}/></>}
-    {invoice&&<p>فایل برای حساب پژوهشگرِ متصل به همین پرونده نمایش داده می‌شود.</p>}
+    {invoice&&<label><input type="checkbox" name="share_researcher" defaultChecked={!!project.researcher_portal}/> نمایش فایل برای پژوهشگر متصل به پرونده</label>}
     {section&&manager&&<label><input type="checkbox" name="share_researcher"/> انتشار این فایل برای پژوهشگر پرونده</label>}
    </Form>
   </details>}

@@ -365,6 +365,18 @@ export async function writeLaboratoryCenter(u:any,b:any,origin:string){check(u&&
   }
   return writeMother(u,{action:'mother_link_invoice',id:r.id,revision:r.revision,invoice_id:invoiceId,key:b.key},origin);
  }
+ if(b.action==='case_invoice_tax'){
+  check(u.manager&&canFinance(u),'ویرایش ارزش افزوده با مدیریت است.',403);
+  const r=await motherProject(u,String(b.id||''));
+  const m=r.details.mother;
+  check(!m.archived&&r.status!=='done'&&m.invoice_id,'پرونده فعال و فاکتور متصل لازم است.',409);
+  check(b.tax_bps===0||b.tax_bps===1000,'شمول مالیات را مشخص کنید.');
+  const doc=await db().prepare("SELECT * FROM finance_documents WHERE id=? AND kind='invoice' AND status='draft'").bind(m.invoice_id).first<any>();
+  check(doc&&Number(b.invoice_revision)===doc.revision,'فقط پیش‌نویس فاکتور با نسخه فعلی قابل ویرایش است.',409);
+  const payload=parsed(doc.payload);
+  if((payload.tax_bps||0)===b.tax_bps)return {ok:true,id:doc.id,replayed:true};
+  return writeFinance(u,{action:'document_save',kind:'invoice',id:doc.id,revision:doc.revision,payload:{...payload,tax_bps:b.tax_bps}},origin);
+ }
  if(b.action==='case_invoice_price'){
   check(u.manager&&canFinance(u),'ویرایش اقلام و مبالغ فاکتور با مدیریت است.',403);
   const r=await motherProject(u,String(b.id||'')),m=r.details.mother;
