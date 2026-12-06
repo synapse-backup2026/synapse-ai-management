@@ -1,3 +1,4 @@
+import {isAccountant} from './accountant-owner-policy.ts';
 import {ticketDesks} from './scientific-center-policy.ts';
 import {canOpenScientificCenter} from './science-policy.ts';
 import {laboratoryDomains} from './laboratory-center-policy.ts';
@@ -17,7 +18,7 @@ function navigationDefinitions(user:any):NavGroup[]{const can=(scope:string)=>ha
  },
 {id:'laboratories',label:'آزمایشگاه‌های پژوهشکده',items:laboratoryDomains.map(d=>item(d.title,'/laboratories?domain='+d.id,can('lab')||can('lab_operations')||can('sample_intake')||can('research_supervision')))},
  {id:'finance',label:'مالی و قراردادها',items:[
- item('تنخواه','/finance/petty-cash',can('petty_cash')||can('finance_ops')),
+ item('هزینه‌های جاری مرکز (تنخواه)','/finance/petty-cash',can('petty_cash')||can('finance_ops')||isAccountant(user)),
  item('برآورد و پیش‌فاکتور','/finance/pricing',can('finance_ops')||can('quote_ops')),
  item('قراردادها و اصلاحیه‌ها','/finance/contracts',can('finance_ops')),
  item('صورت‌حساب و تطبیق بانک‌ها','/finance/bank',can('finance_ops')),

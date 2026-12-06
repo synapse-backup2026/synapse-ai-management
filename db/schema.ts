@@ -51,3 +51,11 @@ export const researchOrders=sqliteTable('research_orders',{id:text('id').primary
 export const workflowOrderLinks=sqliteTable('workflow_order_links',{id:text('id').primaryKey(),orderId:text('order_id').notNull().references(()=>researchOrders.id,{onDelete:'restrict'}),targetType:text('target_type').notNull(),targetId:text('target_id').notNull(),reason:text('reason').notNull(),revision:integer('revision').notNull().default(0),retiredAt:text('retired_at').notNull().default(''),retiredBy:text('retired_by').notNull().default(''),retirementReason:text('retirement_reason').notNull().default(''),createdBy:text('created_by').notNull(),createdAt:text('created_at').notNull()},t=>[uniqueIndex('workflow_link_active_unique').on(t.targetType,t.targetId).where(sql`${t.retiredAt}='' AND ${t.targetType}!='project'`),uniqueIndex('workflow_order_link_unique').on(t.orderId,t.targetType,t.targetId).where(sql`${t.retiredAt}=''`),index('workflow_links_order').on(t.orderId,t.retiredAt),check('workflow_link_reason',sql`length(trim(${t.reason}))>0`),check('workflow_link_type',sql`${t.targetType} IN ('operation','finance_document','finance_version','payment','lab_job','sample','lab_result','project','task','correspondence','science_case','science_result')`)]);
 
 export const opsCommunications=sqliteTable('ops_communications',{id:text('id').primaryKey(),requestId:text('request_id').notNull().references(()=>opsItems.id),sourceKey:text('source_key').notNull().unique(),direction:text('direction').notNull(),channel:text('channel').notNull(),sender:text('sender').notNull().default(''),recipient:text('recipient').notNull().default(''),body:text('body').notNull().default(''),metadata:text('metadata').notNull().default('{}'),deliveryStatus:text('delivery_status').notNull().default('received'),messageId:text('message_id').notNull().default(''),createdBy:text('created_by').notNull(),createdAt:text('created_at').notNull()});
+
+export const pettyReceiptDocuments = sqliteTable('petty_receipt_documents', {
+  fileId: text('file_id').primaryKey().references(() => pettyFiles.id),
+  entryId: text('entry_id').notNull().references(() => pettyEntries.id),
+  slot: text('slot').notNull(),
+  payload: text('payload').notNull(),
+  active: integer('active').notNull().default(1),
+}, t => [uniqueIndex('petty_receipt_active_slot').on(t.entryId, t.slot).where(sql`${t.active} = 1`)]);

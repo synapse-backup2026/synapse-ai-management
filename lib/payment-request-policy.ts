@@ -19,7 +19,7 @@ export const canRequest=(u:any)=>!!u&&!u.laboratory;
 export function requestGrant(u:any,m:any,scope:string){return (m?.grants||[]).some((g:any)=>g.member===u?.email&&g.scopes.includes(scope)&&g.expires_at>new Date().toISOString());}
 export const canReadRequest=(u:any,p:any)=>canRequest(u)&&!!parseRequest(p)&&(isOwner(u)||canFinance(u)||p.created_by===u.email||parseRequest(p).type==='petty'&&parseRequest(p).custodian===u.email||requestGrant(u,parseRequest(p),'read')||requestGrant(u,parseRequest(p),'fulfill'));
 export const privilegedRequest=(u:any)=>isOwner(u)||canFinance(u);
-export function mayApproveRequest(u:any,p:any){const m=parseRequest(p);return canRequest(u)&&u.email!==p.created_by&&(isOwner(u)||(m?.grants||[]).some((g:any)=>g.member===u.email&&g.scopes.includes('approve')&&g.expires_at>new Date().toISOString()&&g.max_rial>=m.proposed_rial));}
+export function mayApproveRequest(u:any,p:any){const m=parseRequest(p);return canRequest(u)&&u.email!==p.created_by&&(isOwner(u)||!m?.petty_fund_id&&(m?.grants||[]).some((g:any)=>g.member===u.email&&g.scopes.includes('approve')&&g.expires_at>new Date().toISOString()&&g.max_rial>=m.proposed_rial));}
 export const requestAccount=(nature:string)=>({expense:'expense',employee_receivable:'employee_receivable',asset:'asset',petty_fund:'petty_fund',loan_liability:'loan_liability',deposit_asset:'deposit_asset',transfer_clearing:'transfer_clearing'} as Record<string,string>)[nature];
 export function validateRequest(b:any,previous?:any){
  requirePayment(Object.hasOwn(requestTypes,b.type),'نوع درخواست معتبر انتخاب شود.');const type=requestTypes[b.type],amount=currencyRial(b.amount,b.currency||'IRT');
