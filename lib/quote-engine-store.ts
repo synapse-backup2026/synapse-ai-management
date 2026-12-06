@@ -3,12 +3,12 @@ import microbiology from './microbiology-services-draft.json';
 import {createHash} from 'node:crypto';
 import {readSheet} from 'read-excel-file/universal';
 import {db} from './staff-server';
-import {canQuote,day,integer,str} from './finance-policy';
+import {canQuote,canFinance,day,integer,str} from './finance-policy';
 import {isPrimaryOwner} from './work-assignment-policy';
 import {IntegrationError,check,stamp} from './integration-store';
 import {digest} from './staff-auth';
-import {readLinkedCaseInvoice} from './laboratory-center';
-import {motherProject} from './laboratory-mother';
+import {readLinkedCaseInvoice,caseServiceDescriptions} from './laboratory-center';
+import {motherProject,readMother,canMother} from './laboratory-mother';
 import {resultResearcherAccount} from './researcher-cases';
 import {sources} from './input-sources';
 import {sendGmail} from './google-input';
@@ -43,7 +43,15 @@ async function catalog(){
   const valid=(s:Service)=>!s.validFrom||s.validFrom<=today&&(!s.validTo||s.validTo>=today);
   const reference:Service[]=microbiology.map(s=>({code:s.code,title:s.title,unit:'نیازمند بررسی',
     domain:'MIC',rate:null,source:'پیش‌نویس LAB08، بدون تعرفهٔ مصوب',description:'خدمت مرجع میکروبیولوژی'}));
-  return {services:[...base,...custom,...reference].map(s=>valid(s)?s:{...s,rate:null}),version:bank?.version??0};
+  const descriptions=new Map(caseServiceDescriptions().map(entry=>[entry.tariff_id,entry]));
+  const services=[...base,...custom,...reference].map(service=>{
+    const prefix=service.domain==='MO'?'GE':service.domain;
+    const source=descriptions.get(prefix+':'+service.code)||descriptions.get(service.domain+':'+service.code);
+    const updated=source?{...service,title:source.title,description:source.description,english:source.english_title||service.english,
+      aliases:[...new Set([...(service.aliases||[]),service.title])]}:service;
+    return valid(updated)?updated:{...updated,rate:null};
+  });
+  return {services,version:bank?.version??0};
 }
 
 type Template={source:string;bank:string[]};
@@ -63,7 +71,7 @@ async function caseSnapshot(u:any,id:string){
   check(!mother.archived,'پرونده فعال پیدا نشد.',404);
   const account=await resultResearcherAccount(record.id);
   const contact=account?await db().prepare('SELECT email FROM researcher_accounts WHERE id=?').bind(account).first<{email:string}>():null;
-  return {id:record.id,title:record.title,client:mother.customer_name||mother.researcher_name||mother.client_name||record.title,
+  return {id:record.id,title:record.title,client:mother.customer?.name||mother.customer_name||mother.researcher_name||mother.client_name||record.title,
     email:contact?.email||'',account};
 }
 
@@ -78,7 +86,9 @@ export async function quoteDesk(u:any){
     .map(r=>({id:r.record_id,version:r.version,status:r.status,...parseQuote(r),bank:undefined}));
   const senders=president?(await sources()).filter(s=>s.method==='gmail_oauth'&&s.enabled&&s.gmailSend)
     .map(s=>({id:s.id,address:s.address})):[];
-  return {services,version,rules,pending,quotes,senders,president,templateReady:!!await template()};
+  const cases=canMother(u)||canFinance(u)?(await readMother(u,new URLSearchParams({all:'1'}))).projects
+    .filter((record:any)=>!record.archived).map((record:any)=>({id:record.id,title:record.title,code:record.case_code,invoice:record.invoice_number})):[];
+  return {services,version,rules,pending,quotes,senders,president,cases,templateReady:!!await template()};
 }
 
 function text(value:unknown,label:string,max:number,required=false){
@@ -100,7 +110,7 @@ function serviceProposal(b:any):Service{
     sample:text(b.sample||'','شرایط نمونه',2000),notes:text(b.notes||'','قوانین و حوزه',4000)};
 }
 
-async function draftLines(raw:unknown){
+async function draftLines(raw:unknown,manualPricing:boolean){
   const {services}=await catalog();
   check(Array.isArray(raw)&&raw.length>0&&raw.length<=200,'حداقل یک و حداکثر ۲۰۰ ردیف لازم است.');
   return (raw as Line[]).map((row):Line=>{
@@ -110,7 +120,7 @@ async function draftLines(raw:unknown){
     check(validDomain(row.domain),'حوزه آزمایشگاهی معتبر نیست.');
     check(row.quantity===null||integer(row.quantity,1,10000000),'تعداد معتبر نیست.');
     check(row.rate===null||integer(row.rate,1),'نرخ معتبر نیست.');
-    check(row.rate===null||service?.rate!=null,'خدمت فاقد تعرفه باید ابتدا در بانک به تصویب برسد.');
+    check(row.rate===null||service?.rate!=null||(manualPricing&&!service&&code.startsWith('MAN-')),'خدمت فاقد تعرفه باید ابتدا در بانک به تصویب برسد.');
     return {code,domain:service?.domain??row.domain,title:text(row.title,'شرح ردیف',500,true),
       unit:text(row.unit,'واحد',80,true),quantity:row.quantity,rate:row.rate,notes:text(row.notes||'','توضیحات ردیف',4000)};
   });
@@ -126,7 +136,7 @@ export async function writeQuoteEngine(u:any,b:any){
   if(b.action==='case'){
     const linked=await caseSnapshot(u,text(b.caseId,'شناسه پرونده',120,true));
     const invoice=await readLinkedCaseInvoice(u,linked.id);
-    return {title:linked.title,descriptions:(invoice?.lines||[]).map((line:any)=>line.description).filter(Boolean)};
+    return {title:linked.title,recipientReady:email.test(linked.email),descriptions:(invoice?.lines||[]).map((line:any)=>line.description).filter(Boolean)};
   }
   if(b.action==='import_catalog'){
     requirePresident(u);
@@ -172,14 +182,15 @@ export async function writeQuoteEngine(u:any,b:any){
   if(b.action==='save'){
     check(!old||old.status==='draft','فقط پیش‌نویس قابل ویرایش است.',409);
     const linked=await caseSnapshot(u,text(b.caseId,'شناسه پرونده',120,true));
-    const lines=await draftLines(b.lines);
+    const lines=await draftLines(b.lines,isPrimaryOwner(u));
     const discount=b.discount??0,bps=b.bps??0,fullPayment=b.fullPayment===true;
     check(!fullPayment||discount===0,'تخفیف تسویه کامل با تخفیف دستی ترکیب نمی‌شود.');
     const totals=quoteTotals(lines,discount,bps,false);
-    return append(u,'quote',b.id,b.version,'draft',{creator:old?parseQuote(old).creator:u.email,
-      caseId:linked.id,caseTitle:linked.title,client:linked.client,lines,discount,bps,fullPayment,totals,
+    const saved=await append(u,'quote',b.id,b.version,'draft',{creator:old?parseQuote(old).creator:u.email,
+      caseId:linked.id,caseTitle:linked.title,client:linked.client,recipientReady:email.test(linked.email),lines,discount,bps,fullPayment,totals,
       request:text(b.request||'','متن درخواست',30000),notes:text(b.notes||'','توضیحات',4000),
       payment:text(b.payment||defaultPayment,'شرایط پرداخت',4000,true)});
+    return {...saved,recipientReady:email.test(linked.email)};
   }
   if(b.action==='send'){
     requirePresident(u);

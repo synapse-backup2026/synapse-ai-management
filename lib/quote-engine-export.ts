@@ -8,7 +8,7 @@ function documentRows(id:string,data:any,official:boolean){
   return [
     ['پژوهشکده سلول و بافت هوشمند | SYNAPSE'],
     [official?'پیش‌فاکتور مصوب / Approved quotation':'پیش‌نمایش پیش‌فاکتور / Draft quotation',id],
-    ['مشتری / Client',data.client],['پرونده / Case',data.caseTitle],headings,
+    ['محقق / Client',data.client],['عنوان پروژه / Project',data.caseTitle],['شماره مرجع / Reference',id],headings,
     ...data.lines.map((l:Line,i:number)=>[i+1,l.title,l.notes,l.quantity??'نیازمند بررسی',l.unit,l.rate??'نیازمند بررسی',data.totals.rowTotals[i]??'—']),
     ...Object.entries(data.totals.groups).map(([domain,amount])=>[quoteDomains[domain as Domain],amount]),
     ['جمع خدمات / Subtotal',data.totals.subtotal],['تخفیف / Discount',data.totals.discount],

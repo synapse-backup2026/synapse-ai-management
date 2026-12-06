@@ -11,6 +11,8 @@ export const memoryNames=['تعرفه‌های مصوب','شرح کامل خدم
 export const defaultPayment='۶۰٪ پیش‌پرداخت ظرف ۴۸ ساعت کاری و ۴۰٪ مانده طبق قرارداد.';
 export const approvedCatalogSha='718c19a976ef6ed8bac8c164f94fc4dca669c0e7fd3f58bb0adbb7be7d4910eb';
 export const approvedCatalogUrl='https://drive.google.com/file/d/1SqR-XlHo5Y62GYy2fcpwQ8f_dr0q-iGt/view';
+export const approvedCatalogDownload='https://drive.google.com/uc?export=download&id=1SqR-XlHo5Y62GYy2fcpwQ8f_dr0q-iGt';
+export const approvedTemplateDownload='https://drive.google.com/uc?export=download&id=1xRbM61x-BcuRgXh2I5Ktdoo-wTqWG-I6';
 export const approvedTemplateUrl='https://drive.google.com/drive/folders/1bJ1kD5708jotkIxTQE5gp084KOcWBkP6';
 
 export const normalizeQuoteText=(s:string)=>s.normalize('NFKC').toLowerCase()
@@ -36,6 +38,12 @@ export function catalogServices(data:unknown):Service[]{
 }
 export function lineFrom(service:Service,quantity:number|null=null,notes=''):Line{
   return {code:service.code,title:service.title,domain:service.domain,unit:service.unit,quantity,rate:service.rate,notes};
+}
+
+export function sampleQuote(){
+ const lines:Line[]=[{code:'DEMO-01',title:'آماده‌سازی نمونه آزمایشگاهی',domain:'HP',unit:'نمونه',quantity:2,rate:8000000,notes:'ردیف نمونه برای نمایش قالب'}];
+ return {client:'پژوهشگر نمونه',caseTitle:'عنوان پروژه نمونه',lines,totals:quoteTotals(lines,0,0,false),payment:defaultPayment,
+  notes:'نمونه نمایشی است. اطلاعات واریز فقط در پیش‌فاکتور رسمی درج می‌شود.'};
 }
 
 export function matchQuote(request:string,services:Service[],rules:Rule[]){

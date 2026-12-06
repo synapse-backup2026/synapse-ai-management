@@ -102,6 +102,10 @@ function catalog(includeLegacy=false){const result:any[]=[];for(const bank of re
    requirements:r.validationRule,output:'پس از تصویب دامنه خدمت تعیین شود'});
  }
  return includeLegacy?[...safe,...historicalMolecular]:safe;}
+export function caseServiceDescriptions(){
+ return catalog(true).map(({code,tariff_id,domain,title,description,english_title})=>({code,tariff_id,domain,title,description,english_title}));
+}
+
 export async function readCaseInvoiceServices(u:any, number:string, linkedId?:string){
  check((linkedId||canMother(u))&&canFinance(u),'خواندن ردیف‌های فاکتور نیازمند دسترسی مالی و ثبت پرونده است.',403);
  const normalized=number.trim().replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)-(c>='۰'?1776:1632)));

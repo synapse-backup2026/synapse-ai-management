@@ -1,12 +1,27 @@
 'use client';
+import {PawPrint,Microscope,FlaskConical,Dna,TestTubes,Beaker,Layers,Boxes,LayoutGrid} from 'lucide-react';
 import {useState} from 'react';
-import {quoteDomains,memoryNames,approvedCatalogUrl,approvedTemplateUrl,defaultPayment,normalizeQuoteText,lineFrom,quoteTotals} from '../../lib/quote-engine-policy';
+import {quoteDomains,memoryNames,approvedTemplateUrl,approvedCatalogDownload,approvedTemplateDownload,sampleQuote,defaultPayment,normalizeQuoteText,lineFrom,quoteTotals} from '../../lib/quote-engine-policy';
 import type {Domain,Line,Service} from '../../lib/quote-engine-policy';
 import styles from './quote-engine.module.css';
 
 const money=(n:number|null)=>n===null?'—':n.toLocaleString('fa-IR');
 const numeric=(s:string)=>s===''?null:Number(s);
 const fieldLabels:Record<string,string>={code:'کد اختصاصی (OTH-…)',title:'نام فارسی',english:'نام انگلیسی',aliases:'مترادف‌ها، جداشده با ویرگول',description:'شرح کامل',unit:'واحد شمارش',steps:'مراحل اجرایی',formula:'فرمول',sample:'شرایط نمونه',notes:'حوزه، قوانین و توضیحات',source:'منبع اطلاعات'};
+
+const domainIcons={AN:PawPrint,HP:Microscope,CEL:FlaskConical,MO:Dna,WB:TestTubes,BIO:Beaker,EL:Layers,MIC:Boxes,OTHER:LayoutGrid};
+
+function QuotePreview({value,number}:any){
+ return <article className={styles.preview}>
+  <header><div><h3>پژوهشکده سلول و بافت هوشمند | SYNAPSE</h3><p>پیش‌فاکتور خدمات پژوهشی · {number}</p></div></header>
+  <p>محقق: {value.client} · پروژه: {value.caseTitle}</p>
+  <div className={styles.scroll}><table><thead><tr>{['ردیف','شرح خدمات','توضیحات','تعداد','واحد','بهای واحد (ریال)','مبلغ کل (ریال)'].map(title=><th key={title}>{title}</th>)}</tr></thead>
+  <tbody>{value.lines.map((line:Line,index:number)=><tr key={index}><td>{index+1}</td><td>{line.title}</td><td>{line.notes}</td>
+   <td>{line.quantity??'—'}</td><td>{line.unit}</td><td>{money(line.rate)}</td><td>{money(value.totals?.rowTotals[index]??null)}</td></tr>)}</tbody></table></div>
+  <footer><p>جمع خدمات: {money(value.totals?.subtotal??null)} · تخفیف: {money(value.totals?.discount??null)} · مالیات: {money(value.totals?.vat??null)} ریال</p>
+   <p><strong>مبلغ نهایی: {money(value.totals?.total??null)} ریال</strong></p><p>{value.payment}</p><p>{value.notes}</p><p>اطلاعات واریز رسمی در نسخهٔ مصوب درج می‌شود.</p></footer>
+ </article>;
+}
 
 export default function QuoteEngine({initialData,caseId:initialCase=''}:{initialData:any;caseId?:string}){
   const [data,setData]=useState(initialData);
@@ -24,12 +39,12 @@ export default function QuoteEngine({initialData,caseId:initialCase=''}:{initial
   const [tax,setTax]=useState(10);
   const [vat,setVat]=useState(false);
   const [fullPayment,setFullPayment]=useState(false);
-  const [doc,setDoc]=useState<{id:string;version:number;status:string}|null>(null);
+  const [doc,setDoc]=useState<{id:string;version:number;status:string;recipientReady?:boolean}|null>(null);
   const [dirty,setDirty]=useState(false);
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState('');
   const [error,setError]=useState('');
-  const [sender,setSender]=useState('');
+  const [sender,setSender]=useState(initialData.senders.length===1?initialData.senders[0].id:'');
   const [preview,setPreview]=useState(false);
   const readonly=!!doc&&doc.status!=='draft';
   const mutate=(fn:()=>void)=>{if(!readonly){fn();setDirty(true);}};
@@ -60,11 +75,11 @@ export default function QuoteEngine({initialData,caseId:initialCase=''}:{initial
     setDoc(item);setCaseId(item.caseId);setLinked(item.caseTitle);setRows(item.lines);
     setDiscount(item.discount);setVat(item.bps>0);setTax(item.bps?item.bps/100:10);
     setFullPayment(item.fullPayment);setPayment(item.payment);setRequest(item.request);setNotes(item.notes);
-    setDirty(false);setWarnings([]);setSender(item.senderId||'');
+    setDirty(false);setWarnings([]);setSender(item.senderId||(data.senders.length===1?data.senders[0].id:''));
   }
   function newQuote(){
     setDoc(null);setRequest('');setRows([]);setCaseId(initialCase);setLinked('');setNotes('');setPayment(defaultPayment);
-    setDiscount(0);setVat(false);setFullPayment(false);setDirty(false);setWarnings([]);setSender('');
+    setDiscount(0);setVat(false);setFullPayment(false);setDirty(false);setWarnings([]);setSender(data.senders.length===1?data.senders[0].id:'');
   }
   async function save(){
     const id=doc?.id||crypto.randomUUID();
@@ -118,9 +133,8 @@ export default function QuoteEngine({initialData,caseId:initialCase=''}:{initial
     <header><h1>برآورد مالی و پیش‌فاکتور</h1><p dir="ltr">SYNAPSE QUOTE ENGINE</p></header>
     {error&&<p className="fin-alert error" role="alert">{error}</p>}
     {message&&<p className="fin-alert success" role="status">{message}</p>}
-    <nav className={styles.domains} aria-label="بانک خدمات">{Object.entries(quoteDomains).map(([id,label])=>
-      <button key={id} type="button" className="button secondary" aria-pressed={domain===id}
-        onClick={()=>{setDomain(id as Domain);setPicked([]);setSearch('');}}>{label}</button>)}</nav>
+    <nav className={styles.domains} aria-label="بانک خدمات">{Object.entries(quoteDomains).map(([id,label])=>{const Icon=domainIcons[id as Domain];return <button key={id} type="button" className="button secondary" aria-pressed={domain===id}
+        onClick={()=>{setDomain(id as Domain);setPicked([]);setSearch('');}}><Icon size={22} aria-hidden="true"/><span>{label}</span></button>;})}</nav>
     <details className={styles.panel} open>
       <summary>{quoteDomains[domain]} · بانک خدمات</summary>
       {!data.version&&<p>کاتالوگ مصوب هنوز وارد حافظه نشده است.</p>}
@@ -135,7 +149,8 @@ export default function QuoteEngine({initialData,caseId:initialCase=''}:{initial
     </details>
     <section className={styles.panel}>
       <div className={styles.actions}>
-        <label>شناسه پروندهٔ پژوهشگر<input value={caseId} disabled={readonly} onChange={e=>mutate(()=>{setCaseId(e.target.value);setLinked('');})}/></label>
+        <label>شناسه پروندهٔ پژوهشگر<input value={caseId} disabled={readonly} list="quote-case-options" onChange={e=>mutate(()=>{setCaseId(e.target.value);setLinked('');})}/></label>
+        <datalist id="quote-case-options">{(data.cases||[]).map((entry:any)=><option key={entry.id} value={entry.id}>{[entry.code,entry.invoice,entry.title].filter(Boolean).join(' · ')}</option>)}</datalist>
         <button className="button secondary" disabled={busy||!caseId||readonly}
           onClick={()=>void run(async()=>{const result=await call({action:'case',caseId});setLinked(result.title);if(result.descriptions.length)setWarnings(['شرح خدمات مستند پرونده',...result.descriptions]);})}>بررسی پرونده</button>
         {linked&&<span>{linked}</span>}
@@ -154,9 +169,14 @@ export default function QuoteEngine({initialData,caseId:initialCase=''}:{initial
         <thead><tr>{['ردیف','شرح خدمات','توضیحات تخصصی','تعداد','واحد شمارش','بهای واحد ریالی','مبلغ کل ریالی','عملیات'].map(h=><th key={h}>{h}</th>)}</tr></thead>
         <tbody>{rows.map((row,i)=>{
           const patch=(changes:Partial<Line>)=>changeRows(rows.map((line,index)=>index===i?{...line,...changes}:line));
-          const rateAllowed=(data.services as Service[]).some(s=>s.code===row.code&&s.rate!==null);
+          const rateAllowed=(data.president&&row.code.startsWith('MAN-'))||(data.services as Service[]).some(s=>s.code===row.code&&s.rate!==null);
           return <tr key={row.code+':'+i}>
-            <td>{i+1}</td><td><input aria-label="شرح خدمت" value={row.title} disabled={readonly} onChange={e=>patch({title:e.target.value})}/><small>{row.code}</small></td>
+            <td>{i+1}</td><td><input aria-label="شرح خدمت" value={row.title} disabled={readonly} onChange={e=>patch({title:e.target.value})}/><small>{row.code}</small>{!readonly&&<select aria-label={'انتخاب خدمت برای ردیف '+(i+1)} value={(data.services as Service[]).some(service=>service.code===row.code)?row.code:''} onChange={event=>{
+             const selected=(data.services as Service[]).find(service=>service.code===event.target.value);
+             if(selected)patch(lineFrom(selected,row.quantity,row.notes));
+            }}><option value="">انتخاب از بانک خدمات</option>
+             {(data.services as Service[]).filter(service=>service.domain===domain||service.domain===row.domain||service.code===row.code).map(service=><option key={service.code} value={service.code}>{service.code} · {service.title} · {money(service.rate)} ریال</option>)}
+            </select>}</td>
             <td><textarea aria-label="توضیحات تخصصی" value={row.notes} disabled={readonly} onChange={e=>patch({notes:e.target.value})}/></td>
             <td><input aria-label="تعداد" type="number" min="1" value={row.quantity??''} disabled={readonly} onChange={e=>patch({quantity:numeric(e.target.value)})}/></td>
             <td><input aria-label="واحد شمارش" value={row.unit} disabled={readonly} onChange={e=>patch({unit:e.target.value})}/></td>
@@ -193,15 +213,24 @@ export default function QuoteEngine({initialData,caseId:initialCase=''}:{initial
         <button className="button secondary" onClick={()=>setPreview(!preview)}>پیش‌نمایش</button>
         {actionButtons}
       </div>
-      {!data.templateReady&&data.president&&<p>برای صدور رسمی، قالب بانکی تأییدشده را در حافظه وارد کنید.</p>}
-      {preview&&<article className={styles.preview}><h3>پیش‌فاکتور | SYNAPSE</h3><p>{linked||caseId}</p><ol>
-        {rows.map((row,i)=><li key={row.code+i}>{row.title} · {row.quantity??'در انتظار تعداد'} {row.unit} · {money(totals?.rowTotals[i]??null)} ریال</li>)}</ol><p>{payment}</p><p>{notes}</p></article>}
+      {!readonly&&<p>{!caseId.trim()?'برای ثبت، شناسهٔ پرونده را وارد کنید.':!rows.length?'برای ثبت، دست‌کم یک ردیف خدمت اضافه کنید.':!totals?'مقادیر مالی را بررسی کنید.':''}</p>}
+      {data.president&&doc?.status!=='sent'&&<p>{!doc||dirty?'برای ارسال، ابتدا پیش‌نویس فعلی را ثبت کنید.':
+       !data.templateReady?'برای ارسال، قالب بانکی مصوب را در حافظه موتور وارد کنید.':
+       doc.recipientReady===false?'برای ارسال، پرونده باید به حساب پژوهشگر دارای ایمیل معتبر متصل باشد.':
+       !data.senders.length?'صندوق Gmail دارای مجوز ارسال در سامانه فعال نیست.':
+       !sender?'صندوق رسمی ارسال را انتخاب کنید.':
+       !totals||totals.incomplete>0?'تعداد و بهای ردیف‌ها را تکمیل و ثبت کنید.':''}</p>}
+      {preview&&<QuotePreview number={doc?.id||'پیش‌نویس'} value={{client:linked||caseId||'—',caseTitle:linked||'—',lines:rows,totals,payment,notes}}/>}
+      <details><summary>نمونهٔ فاکتور موتور</summary><QuotePreview number="نمونه" value={sampleQuote()}/>
+       <div className={styles.actions}><a href="/api/quote-engine?id=sample&format=pdf">دانلود نمونه PDF</a>
+        <a href="/api/quote-engine?id=sample&format=xlsx">دانلود نمونه Excel</a></div>
+      </details>
     </section>
     <details className={styles.panel}>
       <summary>حافظه و قوانین موتور</summary>
       <ol className={styles.memory}>{memoryNames.map(name=><li key={name}>{name}</li>)}</ol>
       <p>نسخه کاتالوگ: {data.version||'وارد نشده'} · قالب رسمی: {data.templateReady?'فعال':'در انتظار ورود'}</p>
-      <p><a href={approvedCatalogUrl} target="_blank" rel="noreferrer">کاتالوگ مصوب</a> · <a href={approvedTemplateUrl} target="_blank" rel="noreferrer">منابع قالب و قوانین</a></p>
+      <p><a href={approvedCatalogDownload}>دانلود کاتالوگ مصوب JSON</a> · <a href={approvedTemplateDownload}>دانلود قالب بانکی XLSX</a> · <a href={approvedTemplateUrl} target="_blank" rel="noreferrer">منابع قالب و قوانین</a></p>
       {data.president&&<div className={styles.actions}>
         <label>ورود کاتالوگ مصوب JSON<input type="file" accept=".json" disabled={busy} onChange={e=>{const file=e.target.files?.[0];if(file)void importOfficial(file,'import_catalog');e.target.value='';}}/></label>
         <label>ورود قالب بانکی مصوب XLSX<input type="file" accept=".xlsx" disabled={busy} onChange={e=>{const file=e.target.files?.[0];if(file)void importOfficial(file,'import_template');e.target.value='';}}/></label>

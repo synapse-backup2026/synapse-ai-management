@@ -67,6 +67,13 @@ export async function runQuoteEngine({db,database,h,call}){
   await route(owner,{action:'send',id:saved.id,version:1,sender:'unknown'},400);
   await route(staff,draft,409);
   await route(staff,{...draft,id:'manual-priced',lines:[{...draft.lines[0],code:'MAN-TEST'}]},400);
+  const manual=await route(owner,{...draft,id:'manual-priced-owner',lines:[{...draft.lines[0],code:'MAN-TEST',rate:8000000}]});
+  assert.equal((await route(owner)).quotes.find(q=>q.id===manual.id).totals.subtotal,16000000);
+  const updated=await route(staff,{...draft,version:saved.version,lines:[{...draft.lines[0],rate:250000}]});
+  assert.equal((await route(staff)).quotes.find(q=>q.version===updated.version).totals.subtotal,500000);
+  const demo=await call(h.quoteGet,undefined,{path:'/api/quote-engine?id=sample&format=pdf',cookie:logins[staff]});
+  assert.equal(demo.res.status,200);
+  assert.equal(Buffer.from(await demo.res.arrayBuffer()).toString('ascii',0,4),'%PDF');
   const match=h.matchQuote('خدمت فرضی\nOTH-TEST انجام شده',(await route(staff)).services,[]);
   assert.equal(match.rows.length,0);
   assert.equal(h.quoteTotals(draft.lines,0,1000,true).total,396000);
