@@ -87,3 +87,48 @@
 .report { padding: 0 .75rem .7rem; font-size: .8rem; }
 .report dl { display: grid; grid-template-columns: repeat(auto-fit,minmax(9rem,1fr)); gap: .45rem; }
 .report dd { margin: .15rem 0 0; color: #186448; font-weight: 650; }
+
+.sectionHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .45rem;
+  padding: .5rem .7rem;
+}
+.sectionHeader h2 { margin: 0; }
+.ledgerTools { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; }
+.advanced > summary { color: #35566d; padding: .3rem .5rem; }
+.advanced[open] { flex: 1 1 100%; }
+.advanced form { padding: .3rem 0; }
+.inlineForm { padding: 0 .7rem .65rem; }
+.formFooter, .notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .45rem;
+  flex-wrap: wrap;
+}
+.formFooter > button:last-child { margin-inline-start: auto; }
+.notice {
+  font-size: .8rem;
+  margin: 0 .7rem .6rem;
+  padding: .35rem .6rem;
+  border: 1px solid var(--petty-line);
+  border-radius: .35rem;
+  background: var(--petty-tint);
+}
+.letters td {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 1.3rem;
+  box-sizing: border-box;
+  background: #f3f6fa;
+  padding-block: 0;
+  text-align: center;
+  color: #536e88;
+  font-size: .66rem;
+}
+.ledger thead th { top: 1.3rem; }
+.icon { border: 1px solid var(--petty-line); border-radius: .25rem; padding: .1rem .3rem; }
