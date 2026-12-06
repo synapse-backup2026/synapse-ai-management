@@ -1,5 +1,6 @@
 'use client';
 import ArchiveListAction,{ArchiveSelection,archiveProject} from '../workspace/archive-list-action';
+import CaseCommunications,{CaseInternalConversation} from './case-communications';
 import {memberResponsibility, responsibilityForAccount} from '../../lib/organizational-logins';
 import {useEffect,useRef,useState} from 'react';
 import {ArrowLeft,ChevronDown,FileText,Filter,FolderOpen,Search,ClipboardList,Package,Wallet,MessagesSquare,FolderArchive} from 'lucide-react';
@@ -229,7 +230,10 @@ function CaseChoices({title,options,values,onChange,single=false}:{
  </div></fieldset>;
 }
 
-export default function LaboratoryCenter({initialData,initialQuery={}}:any){const [data,setData]=useState(initialData),[tab,setTab]=useState(0),[q,setQ]=useState(''),[state,setState]=useState(''),[caseStagesFilter,setCaseStagesFilter]=useState<string[]>(initialQuery.stage==='running'?['running']:[]),[casePage,setCasePage]=useState(1),[casePageSize,setCasePageSize]=useState(20),[caseSort,setCaseSort]=useState('new'),[summaryId,setSummaryId]=useState(''),[person,setPerson]=useState(''),[category,setCategory]=useState(''),[serviceSubgroup,setServiceSubgroup]=useState(''),[imagingShared,setImagingShared]=useState(false),[priority,setPriority]=useState(''),[date,setDate]=useState(''),[extra,setExtra]=useState<any>({}),[archived,setArchived]=useState(false),[pickedCases,setPickedCases]=useState<Record<string,number>>({}),[sampleJob,setSampleJob]=useState(''),[storage,setStorage]=useState(''),[modal,setModal]=useState<any>(null),[selected,setSelected]=useState<any>(null),[caseDetailTab,setCaseDetailTab]=useState(initialQuery.caseTab==='samples'?3:0),[note,setNote]=useState(''),[error,setError]=useState('');const memberName=(id:string)=>responsibilityForAccount(id,data.members);const domain=data.domains.find((d:any)=>d.id===initialQuery.domain),newPage=initialQuery.view==='new';
+export default function LaboratoryCenter({initialData,initialQuery={}}:any){const [data,setData]=useState(initialData),[tab,setTab]=useState(0),[q,setQ]=useState(''),[state,setState]=useState(''),[caseStagesFilter,setCaseStagesFilter]=useState<string[]>(initialQuery.stage==='running'?['running']:[]),[casePage,setCasePage]=useState(1),[casePageSize,setCasePageSize]=useState(20),[caseSort,setCaseSort]=useState('new'),[summaryId,setSummaryId]=useState(''),[person,setPerson]=useState(''),[category,setCategory]=useState(''),[serviceSubgroup,setServiceSubgroup]=useState(''),[imagingShared,setImagingShared]=useState(false),[priority,setPriority]=useState(''),[date,setDate]=useState(''),[extra,setExtra]=useState<any>({}),[archived,setArchived]=useState(false),[pickedCases,setPickedCases]=useState<Record<string,number>>({}),[sampleJob,setSampleJob]=useState(''),[storage,setStorage]=useState(''),[modal,setModal]=useState<any>(null),[selected,setSelected]=useState<any>(null),[caseDetailTab,setCaseDetailTab]=useState(initialQuery.caseTab==='samples'?3:0),[note,setNote]=useState(''),[error,setError]=useState('');const memberName=(id:string)=>responsibilityForAccount(id,data.members);const caseAssignee=(record:any)=>{
+ const member=data.members.find((m:any)=>m.id===record.assignee);
+ return member?.role_code&&member.role_code!=='research_specialist'?memberName(record.assignee):'مشاور ارشد پژوهشی';
+ };const domain=data.domains.find((d:any)=>d.id===initialQuery.domain),newPage=initialQuery.view==='new';
  useEffect(()=>{if(initialQuery.id)void openCase(initialQuery.id);},[initialQuery.id]);
  async function refresh(){const r=await fetch('/api/laboratory-center?'+new URLSearchParams(initialQuery),{cache:'no-store'}),d:any=await r.json();if(!r.ok)throw Error(d.error);setData(d);return d;}
  async function send(b:any){setError('');const r=await fetch('/api/laboratory-center',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}),d:any=await r.json();if(!r.ok)throw Error(d.error);await refresh();setNote(d.awaiting_management?'ثبت شد؛ در انتظار مجوز مدیریت.':d.replayed?'قبلاً ثبت شده؛ تکرار نشد.':'ذخیره شد.'+(d.id?' شناسه: '+d.id:''));return d;}
@@ -272,10 +276,10 @@ export default function LaboratoryCenter({initialData,initialQuery={}}:any){cons
   ...(extra.min!=null||extra.max!=null?[[fa(extra.min??0)+' تا '+fa(extra.max??100)+'٪',()=>{setExtra((current:any)=>({...current,min:undefined,max:undefined}));setCasePage(1);}] as const]:[]),
  ];
  const closeNested=()=>selected?.selected?.id?setModal({kind:'case',id:selected.selected.id}):setModal(null);
- return <main className={styles.center+(!domain&&!newPage&&!initialQuery.operation?' '+styles.caseListPage:'')}><header className={styles.heading+(!domain&&!newPage?' '+styles.caseHeading:'')}><div><h1>{domain?.title||'مدیریت یکپارچه پرونده‌ها و پروژه‌ها'}</h1><p>{domain?'سفارش‌ها، نمونه‌ها، نتایج و مکاتبات همین حوزه؛ بدون نمایش مبالغ.':'اجرای عملیات پژوهشی / مرجع واحد پرونده و پروژه'}</p></div>{!domain&&!newPage&&!initialQuery.operation&&data.user.can_create&&<a className="primary" href="/laboratories?view=new">+ ثبت پرونده پروژه‌های جدید</a>}</header>{note&&<p className={styles.notice} role="status">{note}</p>}{error&&<p className="error-banner" role="alert">{error}</p>}
+ return <main className={styles.center+(!domain&&!newPage&&!initialQuery.operation?' '+styles.caseListPage:'')}><header className={styles.heading+(!domain&&!newPage?' '+styles.caseHeading:'')}><div><h1>{domain?.title||'مدیریت یکپارچه پرونده‌ها و پروژه‌ها'}</h1><p>{domain?'سفارش‌ها، نمونه‌ها، نتایج و مکاتبات همین حوزه؛ بدون نمایش مبالغ.':'اجرای عملیات پژوهشی / مرجع واحد پرونده و پروژه'}</p></div></header>{note&&<p className={styles.notice} role="status">{note}</p>}{error&&<p className="error-banner" role="alert">{error}</p>}
  {!domain&&!newPage&&!initialQuery.operation&&!!data.senior_reports?.length&&<SeniorConsolidationDesk reports={data.senior_reports} send={send}/>}
  {initialQuery.operation&&data.operation?<OperationLaboratoryEntry data={data} send={send} openCase={openCase}/>:newPage&&!domain?<><CaseCreate data={data} send={send} done={openCase}/><RegisteredCaseHistory cases={data.cases} openCase={openCase}/></>:!domain?<><section className={styles.caseControls} aria-label="جست‌وجو و فیلتر پرونده‌ها">
- <label className={styles.caseSearch}><Search size={18}/><input aria-label="جست‌وجوی پرونده‌ها" placeholder="شماره پرونده، فاکتور، نام محقق، موبایل یا ایمیل" value={q} onChange={e=>{setQ(e.target.value);setCasePage(1)}}/></label>
+
  <details className={styles.advancedCases}><summary><Filter size={17}/> فیلترهای پیشرفته <ChevronDown size={16}/></summary>
   <div className={styles.filterBody}>
    <div className={styles.filterTop}><strong>نتیجهٔ جست‌وجو: {fa(cases.length)} پرونده</strong><button className="secondary" type="button" onClick={resetCaseFilters}>پاک‌سازی فیلترها</button></div>
@@ -307,6 +311,8 @@ export default function LaboratoryCenter({initialData,initialQuery={}}:any){cons
    </div>
   </div>
  </details>
+ <label className={styles.caseSearch}><Search size={18}/><input aria-label="جست‌وجوی پرونده‌ها" placeholder="شماره پرونده، فاکتور، نام محقق، موبایل یا ایمیل" value={q} onChange={e=>{setQ(e.target.value);setCasePage(1)}}/></label>
+ {data.user.can_create&&<a className="primary" data-case-create href="/laboratories?view=new">+ ثبت پرونده پروژه‌های جدید</a>}
  {activeChips.length>0&&<div className={styles.caseChips} aria-label="فیلترهای فعال">{activeChips.map(([label,remove],index)=><button type="button" className="secondary" key={label+index} onClick={remove} aria-label={'حذف فیلتر '+label}>{label} ×</button>)}</div>}
 </section>
 <section className={styles.caseMetrics} aria-label="نمای کلی پرونده‌ها">
@@ -315,25 +321,25 @@ export default function LaboratoryCenter({initialData,initialQuery={}}:any){cons
   {caseStages.map(({id,title,color})=><button type="button" key={id} style={{borderInlineStartColor:color}}
    aria-pressed={caseStagesFilter.includes(id)} onClick={()=>{setState('');toggleStage(id)}}><b>{fa(stageCounts[id])}</b> {title}</button>)}
  </div>
- <div className={styles.caseDistribution}><span>توزیع وضعیت پرونده‌ها</span><div aria-hidden="true">
-  {caseStages.map(({id,color})=>stageCounts[id]>0&&<span key={id} style={{flexGrow:stageCounts[id],background:color}}/>)}
- </div></div>
+
 </section>
 <section className={styles.registeredCases}>
  <h2 className={styles.caseListTitle}><FolderOpen size={19}/> پرونده‌های ثبت‌شده <small>({fa(cases.length)} مورد)</small></h2>
  {data.user.can_archive&&<label className="lab-case-archive-toggle"><input type="checkbox" checked={archived} onChange={e=>{setArchived(e.target.checked);setPickedCases({});setCasePage(1)}}/>فقط پرونده‌های بایگانی‌شده را نشان بده</label>}
  {data.user.can_archive&&!archived&&<ArchiveSelection rows={cases} picked={pickedCases} setPicked={setPickedCases} archive={archiveProject} after={refresh}/>}
  <div className={styles.caseTableScroll}><table className={styles.caseTable}>
-  <thead><tr>{data.user.can_archive&&!archived&&<th scope="col">انتخاب پرونده</th>}<th scope="col">شماره پرونده / نام محقق</th><th scope="col">شماره فاکتور</th><th scope="col">وضعیت نمونه</th><th scope="col">مسئول پرونده</th><th scope="col">وضعیت اجرا</th><th scope="col">ورود</th></tr></thead>
+  <thead><tr>{data.user.can_archive&&!archived&&<th scope="col">انتخاب پرونده</th>}<th scope="col">شماره پرونده / نام محقق</th><th scope="col">شماره فاکتور / خلاصه پرونده</th><th scope="col">وضعیت نمونه</th><th scope="col">مسئول پرونده</th><th scope="col">وضعیت اجرا</th><th scope="col">ورود</th></tr></thead>
   <tbody>{pageCases.length?pageCases.map((c:any)=><tr key={c.id} data-selected={Object.hasOwn(pickedCases,c.id)} onClick={()=>{setError('');setSummaryId(c.id)}}>
    {data.user.can_archive&&!archived&&<td onClick={e=>e.stopPropagation()}><input type="checkbox" aria-label={'انتخاب پرونده '+c.code} checked={Object.hasOwn(pickedCases,c.id)} onChange={e=>{
     const checked=e.target.checked;setPickedCases(previous=>{const next={...previous};if(checked)next[c.id]=c.revision;else delete next[c.id];return next});
    }}/></td>}
    <td><button type="button" className={styles.caseSubject} onClick={e=>{e.stopPropagation();setError('');setSummaryId(c.id)}} aria-label={'خلاصه پرونده '+c.code}><bdi>{c.code}</bdi><small>{c.customer?.name||'—'}</small></button></td>
-   <td><span className={styles.invoiceMark}><FileText size={15}/><bdi>{c.invoice_number||c.draft_form?.invoice_number||'—'}</bdi></span></td>
+   <td><button type="button" className={styles.caseSummaryButton} onClick={e=>{e.stopPropagation();setError('');setSummaryId(c.id)}}>
+    <FileText size={15}/><bdi>{c.invoice_number||c.draft_form?.invoice_number||'—'}</bdi><span>خلاصه پرونده</span>
+   </button></td>
    <td><span className={styles.caseBadge} data-tone={caseSampleStatus(c)}>{sampleLabel(c)}</span></td>
-   <td>{memberName(c.assignee)||'بدون مسئول'}</td>
-   <td><span className={styles.caseBadge} data-tone={stageOf(c)} title={c.status}>{c.status}</span></td>
+   <td>{caseAssignee(c)}</td>
+   <td><span className={styles.caseBadge} data-tone={stageOf(c)} title={c.status}>{compactExecutionStatus(c.status)}</span></td>
    <td><button type="button" className="secondary" aria-label={'ورود به پرونده '+c.code} onClick={e=>{e.stopPropagation();void openCase(c.id)}}><ArrowLeft size={17}/></button></td>
   </tr>):<tr><td colSpan={data.user.can_archive&&!archived?7:6}>پرونده‌ای با این فیلترها پیدا نشد.</td></tr>}</tbody>
  </table></div>
@@ -385,7 +391,7 @@ export default function LaboratoryCenter({initialData,initialQuery={}}:any){cons
    <button type="button" className="primary" onClick={()=>void openCase(chosenCase.id)}>ورود به پرونده کامل <ArrowLeft size={17}/></button>
    {data.user.can_archive&&!chosenCase.archived&&<ArchiveListAction compact rows={[chosenCase]} archive={archiveProject} after={async()=>{await refresh();setSummaryId('')}}/>}
    {data.user.can_archive&&chosenCase.archived&&<details><summary>بازیابی</summary><Form button="بازیابی پرونده" send={(b:any)=>send({...b,action:'case_restore',id:chosenCase.id,revision:chosenCase.revision})}><Field name="reason" label="علت بازگردانی" minLength={5} required/></Form></details>}
-   {chosenCase.can_approve&&!chosenCase.archived&&<button type="button" className="secondary" onClick={()=>void send({action:'case_approve',id:chosenCase.id,key:crypto.randomUUID()}).catch(e=>setError(e.message))}>تأیید سفارش</button>}
+
   </div>
  </Modal>}
  {modal?.kind==='case'&&selected&&<CaseDetail data={data} selected={selected} send={send} openCase={openCase} close={()=>{setModal(null);setSelected(null);setCaseDetailTab(0)}} setModal={setModal} refresh={refresh} initialTab={caseDetailTab} onTabChange={setCaseDetailTab}/>}
@@ -393,6 +399,7 @@ export default function LaboratoryCenter({initialData,initialQuery={}}:any){cons
  {modal?.kind==='job'&&<Modal title="جزئیات سفارش کار" close={closeNested}>{(()=>{const j=data.jobs.find((j:any)=>j.id===modal.id);return <>{j.project_id&&<a className="secondary" href={'/laboratories?id='+encodeURIComponent(j.project_id)}>بازگشت به پرونده مادر</a>}<p>پرونده {j.project_id||'هنوز متصل نشده'} · فاکتور {j.reference} · {j.client} · {j.assignee}</p><h3>{j.service}</h3><p>{j.instructions}</p><Table heads={['خدمت','تعداد','واحد']} rows={(j.services.length?j.services:[{description:j.service,quantity:j.quantity,unit:'واحد در شرح سفارش'}]).map((s:any)=>[s.description,s.quantity,s.unit])}/><p>وضعیت {jobLabel(j)} · پیشرفت {fa(j.progress)}٪ · موعد {day(j.due)} · {j.progress_notes}</p><JobAcceptance job={j} user={data.user} memberName={memberName} refresh={refresh}/>{j.can_execute&&<><Form title="ثبت پیشرفت" disabled={!j.readiness?.accepted_current||!j.readiness?.has_execution_permit} send={async(b:any)=>{const r=await fetch('/api/laboratories',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...b,action:'progress',job_id:j.id,revision:j.revision,work_version:j.work_version,progress:Number(b.progress)})}),d:any=await r.json();if(!r.ok)throw Error(d.error);await refresh()}}><Field label="پیشرفت" name="progress" type="number" min={0} max={100} required/><Select label="وضعیت اجرا" name="status" required options={[{id:'doing',title:'در حال اجرا'},{id:'paused',title:'متوقف / نیازمند بررسی'},{id:'ready',title:'گزارش آماده'}]}/><Area label="توضیحات مجری" name="progress_notes" required/></Form></>}<div className={styles.actions}><button className="secondary" onClick={()=>{chooseTab(4);setModal(null);setQ(j.reference);setSampleJob(j.id)}}>مشاهده نمونه‌ها</button><button className="secondary" onClick={()=>setModal({kind:'dataset',id:j.id})}>ثبت داده و نتیجه</button><button className="secondary" onClick={()=>setModal({kind:'ticket-new',type:'ticket',job:j})}>ایجاد تیکت مرتبط</button></div></>})()}</Modal>}
  {modal?.kind==='sample'&&<SampleDetail item={data.inventory.find((i:any)=>i.id===modal.id)} data={data} close={closeNested} send={send}/>}
  {modal?.kind==='dataset'&&<DatasetEditor key={modal.id+String(modal.assetSection||'')} assetSection={modal.assetSection} job={data.jobs.find((j:any)=>j.id===modal.id)} data={data} close={closeNested} send={send}/>}
+ {modal?.kind==='case-internal'&&<CaseInternalConversation id={modal.id} close={closeNested}/>}
  {modal?.kind==='ticket-new'&&<TicketComposer data={data} modal={modal} domain={domain} send={send} done={(id:string)=>setModal({kind:'ticket',id})} close={closeNested}/>}
  {modal?.kind==='ticket'&&<TicketConversation data={data} id={modal.id} send={send} refresh={refresh} close={closeNested}/>}
  </main>;
@@ -411,6 +418,9 @@ const caseTabDefinitions=[
  ['گردش و نگهداری نمونه',Package],['امور مالی پرونده',Wallet],
  ['مستندات و نتایج',FolderArchive],['ارتباطات پرونده',MessagesSquare],
 ] as const;
+function compactExecutionStatus(status:string){
+ return /دریافت نمونه|دریافت اقلام|منتظر نمونه/.test(status)?'منتظر نمونه':status;
+}
 function CaseDetail({data,selected,send,openCase,close,setModal,refresh,initialTab=0,onTabChange}:any){const p=selected.selected,c=data.cases.find((c:any)=>c.id===p.id),tab=initialTab,setTab=onTabChange,jobs=data.jobs.filter((j:any)=>j.project_id===p.id),items=data.inventory.filter((i:any)=>i.project_id===p.id),records=data.records.filter((r:any)=>jobs.some((j:any)=>j.id===r.job_id));if(!c)return <Modal title="پرونده" close={close}><p>پرونده در دسترس نیست؛ فهرست را بازخوانی کنید.</p></Modal>;const act=(b:any)=>send({key:crypto.randomUUID(),...b,id:p.id,revision:p.revision}).then(async(result:any)=>{await openCase(p.id);return result});const contact=c.customer||{};
  async function sendMother(body:any){
   const response=await fetch('/api/lab-operations?view=mother',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,id:p.id,revision:p.revision})});
@@ -421,15 +431,15 @@ function CaseDetail({data,selected,send,openCase,close,setModal,refresh,initialT
  }
 
  const person=[caseHonorific(contact.honorific)||({female:'سرکار خانم',male:'جناب آقای'} as Record<string,string>)[contact.gender],contact.name].filter(Boolean).join(' ')||'پیش‌نویس بدون محقق';
- const fields=[
-  ['شماره پرونده',c.code],['شماره فاکتور',c.invoice_number],['نام پژوهشگر',contact.name],['عنوان پروژه',compactCaseTitle(c)],
-  ['آزمایشگاه‌ها',c.domains.map((id:string)=>data.domains.find((d:any)=>d.id===id)?.title).filter(Boolean).join('، ')],
-  ['وضعیت نمونه',sampleStatusLabels[caseInventoryStatus(items.filter((i:any)=>!c.archived_entities?.some((e:any)=>e.kind==='item'&&e.id===i.id)))]],
-  ['مسئول پرونده',responsibilityForAccount(c.assignee,data.members)],['وضعیت اجرا',c.status],['زمان ثبت',time(c.created_at)],
- ];
- return <Modal caseView title={c.code+' · '+person} close={close}><dl className={styles.caseBrief}>{fields.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value||'—'}</dd></div>)}</dl>
+ return <Modal caseView title={c.code+' · '+person} close={close}>
  <nav className={styles.caseTabs} aria-label="بخش‌های پرونده مادر">{caseTabDefinitions.map(([t,Icon],n)=><button type="button" key={t} aria-pressed={tab===n} onClick={()=>setTab(n)}><Icon size={16}/> {t}</button>)}</nav>{c.archived&&<p className={styles.notice}>پرونده بایگانی است؛ سوابق و مدارک حذف نشده‌اند. {c.archived.reason}</p>}
- {tab===0&&<section className={styles.caseModule}><h3>اطلاعات پرونده</h3><dl className={styles.caseBrief}>{fields.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value||'—'}</dd></div>)}</dl>{!data.user.laboratory&&<p>{c.customer.phone} · {c.customer.email} · {c.customer.organization}</p>}{data.user.manager&&!data.user.laboratory&&<details className={styles.caseInline}>
+ {tab===0&&<section className={styles.caseModule}><h3>اطلاعات پرونده</h3>
+ <dl className={styles.caseInfo}>{[
+  ['عنوان پروژه',compactCaseTitle(c)],['شماره فاکتور',c.invoice_number],['وضعیت اجرا',compactExecutionStatus(c.status)],['زمان ثبت',time(c.created_at)],
+  ['تلفن',!data.user.laboratory&&contact.phone],['ایمیل',!data.user.laboratory&&contact.email],['سازمان',!data.user.laboratory&&contact.organization],
+  ['آزمایشگاه‌ها',c.domains.map((id:string)=>data.domains.find((d:any)=>d.id===id)?.title).filter(Boolean).join('، ')],
+ ].filter(([,value])=>value).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+{data.user.manager&&!data.user.laboratory&&<details className={styles.caseInline}>
   <summary>اتصال پرونده به پنل پژوهشگر</summary>
   {p.researcher_portal?<><p>دسترسی برای <bdi>{p.researcher_portal.email}</bdi> ثبت شده است. پرونده پس از ورود با همین ایمیل دیده می‌شود.</p>
    <Form button="لغو اتصال" send={(body:any)=>{
@@ -439,7 +449,7 @@ function CaseDetail({data,selected,send,openCase,close,setModal,refresh,initialT
    <Field label="ایمیل ورود پژوهشگر" name="email" type="email" value={contact.email||''} required/>
    <label><input type="checkbox" name="confirmed" required/> تأیید می‌کنم این ایمیل متعلق به صاحب پرونده است.</label>
   </Form>}
- </details>}{data.user.manager&&!data.user.laboratory&&<ResearcherLoginHistory key={p.id+':'+p.revision} projectId={p.id}/>}<dl className={styles.caseBrief}>{[
+ </details>}{data.user.manager&&!data.user.laboratory&&<ResearcherLoginHistory key={p.id+':'+p.revision} projectId={p.id}/>}<dl className={styles.caseInfo}>{[
  ['نوع پروژه',projectKinds.find(x=>x.id===c.research_project?.project_kind)?.title],
  ['اولویت',projectPriorities.find(x=>x.id===c.research_project?.priority)?.title],
  ['تأییدکننده نهایی',projectApproverTypes.find(x=>x.id===c.research_project?.approver_type)?.title],
@@ -448,17 +458,18 @@ function CaseDetail({data,selected,send,openCase,close,setModal,refresh,initialT
  ['علت عدم شروع یا توقف',projectBlockerReasons.find(x=>x.id===c.research_project?.blocker_reason)?.title],
  ['تاریخ شروع',day(c.research_project?.project_start)],['موعد اجرای پروژه',day(c.research_project?.project_due)],
  ['شرح پروژه',c.description],['توضیحات تکمیلی',c.draft_form?.notes||c.notes]
- ].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value||'—'}</dd></div>)}</dl>{!c.archived&&p.can_edit&&['draft','changes'].includes(c.review_state)?<CaseCreate data={data} send={send} done={openCase} draft={{...c,revision:p.revision,draft_form:c.draft_form||{invoice_number:c.invoice_number,customer_name:c.customer.name,customer_honorific:c.customer.honorific,customer_phone:c.customer.phone,customer_email:c.customer.email,organization:c.customer.organization,title:c.title,description:c.description,assignments:c.assignments}}}/>:<>{!c.management_approved&&!c.archived&&data.user.manager&&<Form title="درخواست اصلاح یا رد مستند" button="ثبت درخواست" send={(b:any)=>act({...b,action:'case_review'})}><Select label="تصمیم" name="decision" required options={[{id:'changes',title:'بازگرداندن برای اصلاح'},{id:'reject',title:'رد با ثبت دلیل'}]}/><Field label="دلیل درخواست" name="reason" required minLength={5} maxLength={4000}/></Form>}{p.can_edit&&!c.archived&&!data.user.laboratory&&!['draft','changes'].includes(c.review_state)&&<details><summary>ویرایش اطلاعات مدیریتی پرونده موجود</summary><p className="hint">این فیلدها برنامه مدیریتی را ثبت می‌کنند و وضعیت واقعی آزمایشگاه یا مجوز اجرا را تغییر نمی‌دهند. تغییرات در تاریخچه پرونده ثبت می‌شود.</p><Form title="اطلاعات مدیریت پروژه" button="ذخیره اطلاعات مدیریتی" send={(b:any)=>act({...b,action:'case_project_metadata_update'})}><Select label="نوع پروژه" name="project_kind" blank={false} defaultValue={c.research_project?.project_kind||'research'} options={projectKinds}/><Select label="اولویت" name="priority" blank={false} defaultValue={c.research_project?.priority||'normal'} options={projectPriorities}/><Select label="نوع مسئولیت" name="responsibility_type" defaultValue={c.research_project?.responsibility_type||''} options={selectableProjectResponsibilities}/><Select label="فرد مسئول" name="responsibility_person" defaultValue={c.research_project?.responsibility_person||''} options={data.members.filter(memberResponsibility).map((m:any)=>({id:m.id,title:memberResponsibility(m)!}))}/><Select label="نوع تأییدکننده پیشنهادی" name="approver_type" defaultValue={c.research_project?.approver_type||''} options={projectApproverTypes}/><Select label="وضعیت برنامه‌ریزی (مستقل از اجرای واقعی)" name="execution_status" blank={false} defaultValue={c.research_project?.execution_status||'pending_management'} options={projectExecutionStatuses}/><Select label="دلیل مانع" name="blocker_reason" blank={false} defaultValue={c.research_project?.blocker_reason||'none'} options={projectBlockerReasons}/><CaseProjectDates start={c.research_project?.project_start} due={c.research_project?.project_due}/></Form></details>}{p.can_edit&&!c.archived&&<details><summary>ویرایش عنوان خطاب و توضیحات</summary><Form button="ذخیره تغییرات" send={(b:any)=>act({...b,action:'case_update'})}><Select label="عنوان خطاب (اختیاری)" name="customer_honorific" options={caseHonorifics} defaultValue={caseHonorific(contact.honorific)}/><Area label="شرح پروژه" name="description" value={c.description}/><Area label="توضیحات تکمیلی" name="notes" value={c.notes}/></Form></details>}</>}<p className="hint">اقدام بعدی: {c.can_approve?'بررسی مدیریت و ارجاع':c.status==='پیش‌نویس'?'تکمیل مشخصات و خدمات':!items.length?'ثبت اعلام و دریافت واقعی نمونه از پذیرش':'پیگیری سفارش‌های همین پرونده'}</p></section>}
+ ].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value||'—'}</dd></div>)}</dl>{!c.archived&&p.can_edit&&['draft','changes'].includes(c.review_state)?<details><summary>ویرایش اطلاعات پرونده</summary><CaseCreate data={data} send={send} done={openCase} draft={{...c,revision:p.revision,draft_form:c.draft_form||{invoice_number:c.invoice_number,customer_name:c.customer.name,customer_honorific:c.customer.honorific,customer_phone:c.customer.phone,customer_email:c.customer.email,organization:c.customer.organization,title:c.title,description:c.description,assignments:c.assignments}}}/></details>:<>{!c.management_approved&&!c.archived&&data.user.manager&&<Form title="درخواست اصلاح یا رد مستند" button="ثبت درخواست" send={(b:any)=>act({...b,action:'case_review'})}><Select label="تصمیم" name="decision" required options={[{id:'changes',title:'بازگرداندن برای اصلاح'},{id:'reject',title:'رد با ثبت دلیل'}]}/><Field label="دلیل درخواست" name="reason" required minLength={5} maxLength={4000}/></Form>}{p.can_edit&&!c.archived&&!data.user.laboratory&&!['draft','changes'].includes(c.review_state)&&<details><summary>ویرایش اطلاعات مدیریتی پرونده موجود</summary><p className="hint">این فیلدها برنامه مدیریتی را ثبت می‌کنند و وضعیت واقعی آزمایشگاه یا مجوز اجرا را تغییر نمی‌دهند. تغییرات در تاریخچه پرونده ثبت می‌شود.</p><Form title="اطلاعات مدیریت پروژه" button="ذخیره اطلاعات مدیریتی" send={(b:any)=>act({...b,action:'case_project_metadata_update'})}><Select label="نوع پروژه" name="project_kind" blank={false} defaultValue={c.research_project?.project_kind||'research'} options={projectKinds}/><Select label="اولویت" name="priority" blank={false} defaultValue={c.research_project?.priority||'normal'} options={projectPriorities}/><Select label="نوع مسئولیت" name="responsibility_type" defaultValue={c.research_project?.responsibility_type||''} options={selectableProjectResponsibilities}/><Select label="فرد مسئول" name="responsibility_person" defaultValue={c.research_project?.responsibility_person||''} options={data.members.filter(memberResponsibility).map((m:any)=>({id:m.id,title:memberResponsibility(m)!}))}/><Select label="نوع تأییدکننده پیشنهادی" name="approver_type" defaultValue={c.research_project?.approver_type||''} options={projectApproverTypes}/><Select label="وضعیت برنامه‌ریزی (مستقل از اجرای واقعی)" name="execution_status" blank={false} defaultValue={c.research_project?.execution_status||'pending_management'} options={projectExecutionStatuses}/><Select label="دلیل مانع" name="blocker_reason" blank={false} defaultValue={c.research_project?.blocker_reason||'none'} options={projectBlockerReasons}/><CaseProjectDates start={c.research_project?.project_start} due={c.research_project?.project_due}/></Form></details>}{p.can_edit&&!c.archived&&<details><summary>ویرایش عنوان خطاب و توضیحات</summary><Form button="ذخیره تغییرات" send={(b:any)=>act({...b,action:'case_update'})}><Select label="عنوان خطاب (اختیاری)" name="customer_honorific" options={caseHonorifics} defaultValue={caseHonorific(contact.honorific)}/><Area label="شرح پروژه" name="description" value={c.description}/><Area label="توضیحات تکمیلی" name="notes" value={c.notes}/></Form></details>}</>}<p className="hint">اقدام بعدی: {c.can_approve?'بررسی مدیریت و ارجاع':c.status==='پیش‌نویس'?'تکمیل مشخصات و خدمات':!items.length?'ثبت اعلام و دریافت واقعی نمونه از پذیرش':'پیگیری سفارش‌های همین پرونده'}</p></section>}
 {tab===1&&<CaseServiceInvoice key={p.id} data={data} project={p} record={c} jobs={jobs} act={act} sendMother={sendMother}
   openJob={(id:string)=>setModal({kind:'job',id})} refresh={()=>openCase(p.id)}/>}
   {tab===2&&<section className={styles.caseModule}><h3>فرم‌های ثبت نمونه</h3>
-  {!data.user.laboratory&&<ResearcherSampleFormFrame projectId={p.id}/>}
+  {!data.user.laboratory&&<ResearcherSampleFormFrame projectId={p.id} caseCode={c.code}/>}
  </section>}
  {tab===3&&<CaseSampleBoard project={p} record={c} items={items} data={data} resources={selected.resources} send={act} sendMother={sendMother}/>}
  {tab===4&&<section className={styles.caseModule}><h3>امور مالی پرونده | فاکتور {c.invoice_number||'—'}</h3>{data.user.laboratory?<p>اطلاعات مالی برای حساب آزمایشگاه قابل دسترسی نیست.</p>:<CaseFinance project={p} resources={selected.resources} send={sendMother} refresh={()=>openCase(p.id)}/>}</section>}
  {tab===5&&<CaseResults project={p} record={c} jobs={jobs} records={records} data={data} act={act}
   sendMother={sendMother} openDataset={(id:string,assetSection?:string)=>setModal({kind:'dataset',id,assetSection})} refresh={()=>openCase(p.id)}/>}
-{tab===6&&<section className={styles.caseModule}><h3>مکاتبات داخلی | فاکتور {c.invoice_number||'—'}</h3><button disabled={!!c.archived} className="primary" onClick={()=>setModal({kind:'ticket-new',type:'ticket',project_id:p.id})}>ثبت مکاتبه داخلی</button>{c.operation_ids?.map((id:string)=><p key={id}><a href={'/operations?id='+encodeURIComponent(id)}>درخواست پذیرش مرتبط</a></p>)}<Table heads={['نوع ارتباط','موضوع','تاریخ ثبت','گیرنده','وضعیت','گفتگو']} rows={data.tickets.filter((t:any)=>t.project_id===p.id).map((t:any)=>[t.kind==='inquiry'?'استعلام':'تیکت',t.title,time(t.created_at),t.target,ticketState[t.status],<button className="secondary" onClick={()=>setModal({kind:'ticket',id:t.id})}>بازکردن گفتگو</button>])}/>{(selected.events||[]).map((e:any)=><p key={e.id}>{e.action} · {time(e.created_at)}</p>)}</section>}
+{tab===6&&<CaseCommunications projectId={p.id} code={c.code} invoice={c.invoice_number} contact={contact}
+ openInternal={(id:string)=>setModal({kind:'case-internal',id})}/>}
 </Modal>}
 const rialDigits=(value:string)=>value.replace(/[۰-۹٠-٩]/g,d=>String(d.charCodeAt(0)-(d>='۰'?1776:1632))).replace(/[٬,\s]/g,'');
 function RialInput({label,value,change}:{label:string;value:string;change:(value:string)=>void}){
@@ -578,7 +589,7 @@ function CaseServiceInvoice({data,project,record,jobs,act,sendMother,openJob,ref
  const partialTotal=previewTotals.reduce<number>((sum,value)=>sum+(value??0),0);
  const totalReady=previewTotals.length>0&&previewTotals.every(value=>value!==null)&&Number.isSafeInteger(partialTotal);
  const taxPreview=tax===''?null:Math.round((partialTotal/10)*Number(tax)/10000)*10;
- const mayPrice=data.user.can_filter_finance&&!project.invoice_id&&!record.archived&&record.record_status!=='done';
+ const mayPrice=data.user.manager&&data.user.can_filter_finance&&!project.invoice_id&&!record.archived&&record.record_status!=='done';
  return <section className={styles.caseModule}>
   <h3>فاکتور خدمات {number&&<bdi>{number}</bdi>}</h3>
   {!data.user.laboratory&&<CaseResultAttachment project={project} invoice title="PDF فاکتور پژوهشگر" refresh={refresh}/>}
@@ -637,16 +648,13 @@ function CaseServiceInvoice({data,project,record,jobs,act,sendMother,openJob,ref
     {prices.length>0&&prices.every((value:any)=>value!==null)&&<p>جمع برآورد خدمات آزمایشگاه: {fa(prices.reduce((a:number,b:any)=>a+b,0))} ریال</p>}
    </section>;
   })}
-  {editable&&assignments.length>0&&<div className={styles.actions}>
-   <button type="button" className="secondary" disabled={busy} onClick={()=>void write(false)}>ذخیره خدمات</button>
-   {draft&&<button type="button" className="primary" disabled={busy} onClick={()=>void write(true)}>ارسال پرونده برای تأیید مدیریت</button>}
-  </div>}
-  {record.can_approve&&!record.archived&&<button type="button" className="secondary" disabled={busy} onClick={()=>void run(()=>act({action:'case_approve',key:crypto.randomUUID()}))}>تأیید سفارش</button>}
+  {editable&&assignments.length>0&&<button type="button" className="primary" disabled={busy} onClick={()=>void write(draft)}>تأیید سفارش</button>}
+  {record.can_approve&&data.user.manager&&!record.archived&&<button type="button" className="secondary" disabled={busy} onClick={()=>void run(()=>act({action:'case_approve',key:crypto.randomUUID()}))}>تأیید مدیریت</button>}
   {invoice?<section className={styles.invoiceLab}><h4>سند مالی متصل · {invoice.number}</h4>
    {actualGroups.map(g=><section key={g.id}><h5>{g.title}</h5>
     <Table heads={heads} rows={g.lines.map((line:any,i:number)=>[fa(i+1),line.code||'—',line.description,line.notes,priceLine===line.id?<input aria-label="تعداد ردیف سند" type="number" min={1} max={100000} value={priceQuantity} onChange={e=>setPriceQuantity(e.target.value)}/>:fa(line.quantity),line.unit,
      priceLine===line.id?<RialInput label="مبلغ واحد ریالی" value={priceValue} change={setPriceValue}/>:fa(line.price),
-     (priceLine===line.id?fa(Number(priceValue)*Number(priceQuantity)*line.repeats):fa(line.price*line.quantity)),invoice.editablePrice&&!record.archived&&record.record_status!=='done'&&(priceLine===line.id?<button className="secondary" type="button" disabled={busy}
+     (priceLine===line.id?fa(Number(priceValue)*Number(priceQuantity)*line.repeats):fa(line.price*line.quantity)),data.user.manager&&invoice.editablePrice&&!record.archived&&record.record_status!=='done'&&(priceLine===line.id?<button className="secondary" type="button" disabled={busy}
      onClick={()=>void run(async()=>{if(priceValue==='')throw Error('مبلغ را وارد کنید.');await act({action:'case_invoice_price',key:crypto.randomUUID(),invoice_revision:invoice.revision,line_id:line.id,price:Number(priceValue),quantity:Number(priceQuantity)});setInvoice(await request('linked_case_invoice',record.id));setPriceLine('');})}>ذخیره ردیف</button>:
      <button className="secondary" type="button" onClick={()=>{setPriceLine(line.id);setPriceValue(String(line.price));setPriceQuantity(String(line.units))}}>ویرایش ردیف</button>)])}/>
     <p>جمع ردیف‌های آزمایشگاه: {fa(g.lines.reduce((sum:number,line:any)=>sum+line.price*line.quantity,0))} ریال</p>
@@ -712,10 +720,10 @@ function CaseSampleBoard({project,record,items,data,resources,send,sendMother}:a
   const controller=new AbortController();
   fetch('/api/sample-intake/researcher?'+new URLSearchParams({project:project.id}),{cache:'no-store',signal:controller.signal})
    .then(async response=>{if(!response.ok)throw Error('برگه‌های نمونه با دسترسی این حساب در دسترس نیستند.');return response.json()})
-   .then((result:any)=>setSheets(result.records||[])).catch(error=>{if(error.name!=='AbortError')setSheetError(error.message)});
+   .then((result:any)=>{const rows=result.records||[];setSheets(rows);setSheetId(current=>current||rows[0]?.id||'')}).catch(error=>{if(error.name!=='AbortError')setSheetError(error.message)});
   return ()=>controller.abort();
  },[project.id]);
- const visibleItems=sheetId?active.filter((row:any)=>row.sample_sheet_id===sheetId):active;
+ const visibleItems=sheetId?active.filter((row:any)=>!row.sample_sheet_id||row.sample_sheet_id===sheetId):active;
  const [itemId,setItemId]=useState('');
  const [adding,setAdding]=useState(false);
  const item=adding?undefined:visibleItems.find((row:any)=>row.id===itemId)||visibleItems[0];
@@ -749,7 +757,7 @@ function CaseSampleBoard({project,record,items,data,resources,send,sendMother}:a
   const stage=actions.length===1?actions[0]:body.stage;
   const details={...body,stage,at:caseHandoverTimestamp(body.date,body.clock),quantity:Number(body.quantity),discrepancy:body.discrepancy==='on'||['نامناسب','در انتظار تکمیل'].includes(body.delivery_status)};
   if(stage==='intake'){
-   const initialStorage=body.storage_mode||body.equipment||body.storage||body.temperature?storagePayload(body):undefined;
+   const initialStorage=body.storage_mode||body.equipment||body.storage||body.temperature||body.conditions?storagePayload(body):undefined;
    if(initialStorage&&(!body.storage_mode||!body.equipment))throw Error('برای ثبت محل نگهداری، دما و محل را انتخاب کنید.');
    const result=await sendMother({...details,initial_storage:initialStorage,action:'mother_item_add',name:body.sample_code,sample_sheet_id:sheetId,item_type:'sample',destinations:labId?[labId]:[]});
    setItemId(result.id);
@@ -784,32 +792,35 @@ function CaseSampleBoard({project,record,items,data,resources,send,sendMother}:a
  const declaredTotal=declared.reduce((sum:number,sample:any)=>sum+Number(rialDigits(String(sample.count)))*Number(rialDigits(String(sample.amount))),0);
  const actualTotal=measuredLots.reduce((sum:number,entry:any)=>sum+Number(entry.value),0);
  const history=visibleItems.flatMap((lot:any)=>(lot.events||[]).map((event:any)=>({lot,event}))).sort((a:any,b:any)=>String(b.event.at).localeCompare(String(a.event.at)));
- const caseSheets=sheets.map(sheet=>({id:sheet.id,title:sheet.id+' · '+(sheet.sheet?.name||'برگه نمونه')}));
+ const caseSheets=sheets.map((sheet,index)=>({id:sheet.id,title:record.code+' · '+(sheet.sheet?.name||'برگه نمونه')+(sheets.length>1?' · نوبت '+fa(index+1):'')}));
  return <section className={styles.caseModule}>
   <h3>گردش و نگهداری نمونه | فاکتور {record.invoice_number||'—'}</h3>
   <div className={styles.sampleTools}>
    <Select label="شناسه برگه نمونه" options={caseSheets} value={sheetId} onChange={(e:any)=>{setSheetId(e.target.value);setItemId('');setLab('');setEditEvent('');setAdding(false);setShowMovement(false)}}/>
-   {item&&<Select label="شناسه محموله یا نوبت تحویل" options={visibleItems.map((row:any)=>({id:row.id,title:row.name+' · '+row.id}))}
+   {item&&<Select label="شناسه محموله یا نوبت تحویل" options={visibleItems.map((row:any)=>({id:row.id,title:row.name+' · '+record.code+' · نوبت '+fa(active.indexOf(row)+1)}))}
     blank={false} value={item.id} onChange={(e:any)=>{setItemId(e.target.value);setLab('');setEditEvent('')}}/>}
-   {canIntake&&project.can_edit&&visibleItems.length>0&&<button type="button" className="secondary" onClick={()=>{setAdding(!adding);setLab('');setPlace('institute');setEditEvent('');setShowMovement(false)}}>{adding?'بازگشت به محموله‌ها':'دریافت نوبت مستقل'}</button>}
+   {adding&&visibleItems.length>0&&<button type="button" className="secondary" onClick={()=>{setAdding(false);setLab('');setEditEvent('');setShowMovement(false)}}>بازگشت به محموله‌ها</button>}
   </div>
   {sheetError&&<p className="hint">{sheetError}</p>}
   {comparable&&Number.isFinite(declaredTotal)&&<p className="hint">مقدار مورد انتظار: {fa(declaredTotal)} {declaredUnit} · دریافت واقعی از محقق: {fa(actualTotal)} · باقی‌مانده: {fa(Math.max(0,declaredTotal-actualTotal))}</p>}
   {sheetId&&!comparable&&<p className="hint">مقایسه مقدار اظهارشده و دریافتی به واحد یکسان و مشخص نیاز دارد.</p>}
-  <section className={styles.invoiceLab}><h4>اطلاعات نگهداری</h4>
+  <div className={styles.custodyDesk}><section className={styles.invoiceLab}><h4>اطلاعات نگهداری</h4>
    <div className={styles.sampleTools}>
     {item&&(user.laboratory?labs.length>1:labs.length>0)&&<Select label="موقعیت ثبت نگهداری و باقی‌مانده" options={(user.laboratory?labs:['institute',...labs]).map(id=>({id,title:locationName(id)}))}
      blank={false} value={selectedPlace} onChange={(e:any)=>setPlace(e.target.value)}/>}
    </div>
-   {enteringStorage?<div className={styles.storageDraft}>{showMovement?storageFields('case-custody-entry'):<p>محل و دما را می‌توانید همراه ثبت دریافت واقعی ذخیره کنید.</p>}</div>:
-    item&&<Form compact button="ذخیره محل و دما" disabled={!canStore} key={item.id+selectedPlace+String(saved?.at)}
-     send={(body:any)=>send({...storagePayload(body),key:body.key,action:'sample_storage',item_id:item.id,location:selectedPlace})}>
-     {storageFields()}<Area label="توضیحات تکمیلی نگهداری" name="conditions" value={saved?.conditions||''} disabled={!canStore}/>
+   {enteringStorage?<div className={styles.storageDraft}>{storageFields('case-custody-entry')}<Area label="توضیحات تکمیلی نگهداری" name="conditions" form="case-custody-entry"/></div>:
+    item&&<Form compact button="ذخیره اطلاعات نگهداری" disabled={!canStore} key={item.id+selectedPlace+String(saved?.at)}
+     send={(body:any)=>send({...storagePayload(body),key:body.key,action:'sample_storage',item_id:item.id,location:selectedPlace,remainder_quantity:Number(body.quantity),remainder_unit:body.unit})}>
+     {storageFields()}<Area label="توضیحات تکمیلی نگهداری" name="conditions" value={saved?.conditions||remainder?.notes||''} disabled={!canStore}/>
+    <div className={styles.custodyQuantity}><Field label="مقدار باقی‌مانده نمونه" name="quantity" type="number" min={0} step="0.001" required disabled={!canStore} value={remainder?.quantity??item.stock?.[selectedPlace]??0}/>
+    {canStore?unitChoice('واحد باقی‌مانده',remainder?.unit||item.unit):<Field label="واحد باقی‌مانده" value={remainder?.unit||item.unit} readOnly/>}</div>
+
     </Form>}
   </section>
-  <section className={styles.invoiceLab}><h4>سوابق گردش نمونه</h4>
-   {currentFlow&&<button type="button" className="primary" aria-expanded={showMovement} onClick={()=>setShowMovement(!showMovement)}>{showMovement?'بستن فرم گردش':'ثبت گردش نمونه'}</button>}
-   {canIntake&&<a className="secondary" href={'/sample-intake?'+new URLSearchParams({id:record.id,mode:'staff'})}>پذیرش و ثبت محموله</a>}
+  <section className={styles.invoiceLab}><h4>ثبت گردش نمونه</h4>
+   {canIntake&&project.can_edit&&<button type="button" className="primary" onClick={()=>{setAdding(true);setLab('');setPlace('institute');setFlow('intake');setShowMovement(true)}}>پذیرش و ثبت محموله</button>}
+   {currentFlow&&currentFlow.id!=='intake'&&<button type="button" className="secondary" onClick={()=>setShowMovement(true)}>ثبت گردش نمونه</button>}
    {showMovement&&currentFlow&&<div className={styles.caseInline}>
     <div className={styles.sampleTools}>
      <Select label="نوع گردش" options={movements.filter(row=>row.actions.length).map(row=>({id:row.id,title:row.title}))}
@@ -818,7 +829,7 @@ function CaseSampleBoard({project,record,items,data,resources,send,sendMother}:a
     </div>
     <Form compact id="case-custody-entry" key={(item?.id||'new')+labId+currentFlow.id}
      button="ثبت گردش" send={(body:any)=>movement(body,currentFlow.actions)}>
-     {!item&&<Field label="عنوان یا کد محموله" name="sample_code" maxLength={180} required/>}
+     {!item&&<Field label="عنوان محموله" name="sample_code" value={record.code} maxLength={180} required/>}
      {currentFlow.actions.length>1&&<Select label="مرحله تحویل" name="stage" options={currentFlow.actions.map(id=>({id,title:handoverLabels[id]}))} required/>}
      <Field label="نام تحویل‌دهنده" name="from" required maxLength={180}/>
      <Field label="نام تحویل‌گیرنده" name="to" required maxLength={180}/>
@@ -829,11 +840,12 @@ function CaseSampleBoard({project,record,items,data,resources,send,sendMother}:a
      <Field label="شرایط ظاهری تحویل" name="condition" required maxLength={2000}/>
      <Area label="توضیحات" name="notes"/>
      {currentFlow.actions.some(action=>action==='receive'||action==='return_receive')&&<label><input type="checkbox" name="discrepancy"/>ثبت مغایرت</label>}
-     {enteringStorage&&<Area label="توضیحات تکمیلی نگهداری" name="conditions"/>}
     </Form>
    </div>}
+  </section></div>
+  <section className={styles.invoiceLab}><h4>سوابق گردش نمونه</h4>
    <Table heads={['برگه نمونه','نوبت تحویل / محموله','نوع گردش','تحویل‌دهنده','تحویل‌گیرنده','زمان تهران','مقدار / واحد','وضعیت','توضیحات']}
-    rows={history.map(({lot,event}:any)=>[<bdi>{lot.sample_sheet_id||'—'}</bdi>,<span>{lot.name} · <bdi>{lot.id}</bdi></span>,handoverLabels[event.stage]||event.stage,
+    rows={history.map(({lot,event}:any)=>[<bdi>{lot.sample_sheet_id?record.code:'—'}</bdi>,<span>{lot.name} · <bdi>{record.code}</bdi></span>,handoverLabels[event.stage]||event.stage,
      event.from,event.to,Number.isFinite(Date.parse(event.at))?handoverHistory.format(new Date(event.at)):time(event.at),
      fa(event.entered_quantity??event.quantity)+' '+(event.entered_unit||lot.unit),event.delivery_status||event.condition,
      <div>{event.notes||'—'}{!locked&&['intake','send','receive','return_send','return_receive','return_to_researcher'].includes(event.stage)&&(!event.from?.trim()||!event.to?.trim())&&
@@ -843,15 +855,8 @@ function CaseSampleBoard({project,record,items,data,resources,send,sendMother}:a
        <Field label="نام تحویل‌گیرنده" name="to" value={event.to} readOnly={!!event.to?.trim()} required maxLength={180}/>
       </Form>:<button type="button" className="secondary" onClick={()=>setEditEvent(event.key)}>تکمیل نام طرفین</button>)}</div>])}/>
   </section>
-  {item&&<section className={styles.sampleBalance}>
-   <Form compact key={item.id+selectedPlace+String(remainder?.at)+String(item.stock?.[selectedPlace])} button="ذخیره باقی‌مانده" disabled={!canStore} send={(body:any)=>send({...body,action:'sample_remainder',quantity:Number(body.quantity),item_id:item.id,location:selectedPlace})}>
-    <div className={styles.custodyQuantity}><Field label="مقدار باقی‌مانده نمونه" name="quantity" type="number" min={0} step="0.001" required disabled={!canStore} value={remainder?.quantity??item.stock?.[selectedPlace]??0}/>
-    {canStore?unitChoice('واحد باقی‌مانده',remainder?.unit||item.unit):<Field label="واحد باقی‌مانده" value={remainder?.unit||item.unit} readOnly/>}</div>
-    <Field label="محل نگهداری باقی‌مانده" name="storage" value={remainder?.storage??saved?.storage} disabled={!canStore} maxLength={1000}/>
-    <Area label="جزئیات و توضیحات" name="notes" value={remainder?.notes??saved?.conditions} disabled={!canStore} maxLength={4000}/>
-   </Form>
+
    <p className="hint">موجودی ثبت‌شده در گردش ({locationName(selectedPlace)}): {fa(item.stock?.[selectedPlace])} {item.unit} · در مسیر تحویل: {fa(item.pending?.[selectedPlace])} {item.unit}{remainder?' · آخرین ثبت باقی‌مانده: '+time(remainder.at):''}</p>
-  </section>}
  </section>
 }
 const resultAccept='.pdf,.doc,.docx,.xls,.xlsx,.xlsm,.csv,.tsv,.txt,.png,.jpg,.jpeg,.webp,.gif,.bmp,.tif,.tiff,.zip,.pptx,.pzfx,.prism,.pzf';

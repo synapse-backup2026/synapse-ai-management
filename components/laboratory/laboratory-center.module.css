@@ -410,3 +410,31 @@
 .paymentProgress>div{position:relative;padding-block-end:14px}
 .paymentProgress progress{width:100%;height:13px;accent-color:#078569;display:block}
 .paymentProgress span{position:absolute;inset-inline-start:50%;top:0;padding-top:12px;border-inline-start:2px solid #a56816;font-size:.75rem;color:#795400}
+
+.caseControls{grid-template-columns:1fr minmax(0,2fr) 1fr;align-items:center}
+.advancedCases>summary{grid-column:1;grid-row:1;justify-self:start}
+.caseControls .caseSearch{grid-column:2;grid-row:1;width:100%}
+.caseControls [data-case-create]{grid-column:3;grid-row:1;justify-self:end;text-align:center}
+.advancedCases::details-content{grid-row:2}
+.caseStatStrip button{flex:1 1 125px;justify-content:center;padding-block:8px}
+.caseSummaryButton{display:inline-flex;align-items:center;gap:6px;border:1px solid #a6d7bd;border-radius:8px;padding:5px 8px;background:#edf9f1;color:#176544;cursor:pointer}
+.caseSummaryButton span{font-size:.76rem}
+.caseInfo{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:5px;margin:6px 0}
+.caseInfo>div{padding:5px 8px;background:#f5f8fc;border-radius:6px;min-width:0}
+.caseInfo dt{font-size:.72rem;color:#486582}
+.caseInfo dd{margin:0;overflow-wrap:anywhere;font-weight:600}
+.custodyDesk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}
+.custodyDesk .grid,.custodyDesk .storageDraft{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.custodyDesk textarea{min-height:44px}
+.caseCommunicationForm{padding:8px;background:#f2f7fc;border-radius:8px;margin:8px 0}
+.caseCommunicationForm fieldset{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;border:0}
+.caseCommunicationForm label{display:grid;gap:3px}
+.caseCommunicationsTable tbody tr{cursor:pointer}
+@media(max-width:680px){
+ .caseControls{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .caseControls .caseSearch{grid-column:1/-1}
+ .advancedCases>summary,.caseControls [data-case-create]{grid-row:2}
+ .caseControls [data-case-create]{grid-column:2}
+ .advancedCases::details-content{grid-row:3}
+ .custodyDesk{grid-template-columns:1fr}
+}

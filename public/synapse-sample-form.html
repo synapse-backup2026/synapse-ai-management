@@ -212,6 +212,7 @@ const referralsOnly=live&&new URLSearchParams(location.search).get('mode')==='re
 if(embedded)document.documentElement.dataset.embedded='';
 const researcherSubmissions=live&&new URLSearchParams(location.search).get('mode')==='researcher-submissions';
 const scopedProject=new URLSearchParams(location.search).get('project');
+const scopedCaseCode=scopedProject?new URLSearchParams(location.search).get('caseCode'):null;
 const caseWizard=document.querySelector('.shell');
 const endpoint='/api/sample-intake/researcher';
 const sheetEndpoint=(referrals=false)=>{
@@ -709,7 +710,7 @@ function drawArchive(){
    </tr></thead><tbody>${view.flatMap(record=>record.sheet.samples.map(sample=>{
     const amount=Number(digits(sample.count))*Number(digits(sample.amount));
     const date=record.registeredAt&&Number.isFinite(Date.parse(record.registeredAt))?new Intl.DateTimeFormat('fa-IR-u-ca-persian',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Tehran'}).format(new Date(record.registeredAt)):'—';
-    return `<tr data-id="${safe(record.id)}"><td><bdi>${safe(record.id)}</bdi></td><td>${safe(sample.name||types[sample.type]||'—')}</td><td>${Number.isFinite(amount)?fa(amount):'—'}</td>
+    return `<tr data-id="${safe(record.id)}"><td><bdi>${safe(scopedCaseCode||record.id)}</bdi></td><td>${safe(sample.name||types[sample.type]||'—')}</td><td>${Number.isFinite(amount)?fa(amount):'—'}</td>
      <td>${safe(units[sample.unit]||'—')}</td><td>${safe(date)}</td><td>${safe(record.submittedByResearcher?record.sheet.name:record.sheet.registeredBy||'پذیرش')}</td>
      <td>${safe(record.destination?'ارجاع به '+record.destination:'ثبت‌شده')}</td><td>${rowActions(record)}</td></tr>`;
    })).join('')}</tbody></table></div><div class="actions"><button type="button" data-page="-1" ${page===0?'disabled':''}>صفحهٔ قبل</button><small>${fa(page+1)} از ${fa(Math.ceil(matches.length/size))}</small><button type="button" data-page="1" ${(page+1)*size>=matches.length?'disabled':''}>صفحهٔ بعد</button></div>`;

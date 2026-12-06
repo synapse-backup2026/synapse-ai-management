@@ -219,7 +219,7 @@ export async function writeLaboratoryCenter(u:any,b:any,origin:string){check(u&&
  if(['case_draft_save','case_services_save','case_finalize','case_review','case_project_metadata_update','case_archive','case_restore','case_entity_archive','case_entity_restore'].includes(b.action)){if(b.action==='case_finalize'&&b.operation_id){const source=await laboratoryOperationContext(u,String(b.operation_id));check(!source.linked_project_id||source.linked_project_id===b.id,'درخواست به پرونده دیگری متصل است.',409);if(!source.linked_project_id){check(Number(b.operation_revision)===source.revision,'درخواست پذیرش تغییر کرده است؛ بازخوانی کنید.',409);check(b.identity_confirmed===true&&typeof b.identity_reason==='string'&&b.identity_reason.trim().length>=10&&b.identity_reason.length<=2000,'تطبیق مستند هویت و فاکتور لازم است.');}}const result=await caseAction(u,b,catalog(true),origin);if(b.action==='case_finalize'&&b.operation_id)await linkLaboratoryOperation(u,{...b,id:result!.id,confirm_invoice:b.invoice_number});return result;}
  if(b.action==='case_link_operation')return linkLaboratoryOperation(u,b);
  if(b.action==='case_invoice_draft'){
-  check(canFinance(u),'تهیه پیش‌نویس فاکتور با امور مالی مجاز است.',403);
+  check(u.manager&&canFinance(u),'ثبت نهایی اقلام و مبالغ فاکتور با مدیریت است.',403);
   const r=await motherProject(u,String(b.id||'')),m=r.details.mother;
   check(!m.archived&&r.status!=='done'&&!m.invoice_id&&Number(b.revision)===r.revision,'نسخه جاری پرونده فعال و بدون سند متصل لازم است.',409);
   check(b.tax_bps===0||b.tax_bps===1000,'شمول مالیات را مشخص کنید.');
@@ -255,7 +255,7 @@ export async function writeLaboratoryCenter(u:any,b:any,origin:string){check(u&&
   return writeMother(u,{action:'mother_link_invoice',id:r.id,revision:r.revision,invoice_id:invoiceId,key:b.key},origin);
  }
  if(b.action==='case_invoice_price'){
-  check(canFinance(u),'ویرایش فاکتور نیازمند دسترسی مالی است.',403);
+  check(u.manager&&canFinance(u),'ویرایش اقلام و مبالغ فاکتور با مدیریت است.',403);
   const r=await motherProject(u,String(b.id||'')),m=r.details.mother;
   check(!m.archived&&r.status!=='done'&&m.invoice_id,'پرونده فعال و فاکتور متصل لازم است.',409);
   const doc=await db().prepare("SELECT * FROM finance_documents WHERE id=? AND kind='invoice' AND status='draft'").bind(m.invoice_id).first<any>();
@@ -341,7 +341,13 @@ export async function writeLaboratoryCenter(u:any,b:any,origin:string){check(u&&
   await saveMotherAction(u,r,[],'center-sample-remainder',b.key,{fingerprint,item_id:item.id,location,...remainder});
   return {ok:true};
  }
- if(b.action==='sample_storage'){const storage=sampleStorageRecord(b,u);item.storage_by_location||={};const prior=item.events.find((e:any)=>e.key===b.key);if(prior){check(item.storage_by_location[location]?.storage===b.storage,'شناسه متفاوت است.',409);return {ok:true,replayed:true};}item.storage_by_location[location]=storage;item.events.push({key:b.key,stage:'storage',quantity:0,location,at:stamp(),actor:u.email,notes:item.storage_by_location[location].storage});}
+ if(b.action==='sample_storage'){const storage=sampleStorageRecord(b,u);item.storage_by_location||={};const prior=item.events.find((e:any)=>e.key===b.key);if(prior){check(item.storage_by_location[location]?.storage===b.storage,'شناسه متفاوت است.',409);return {ok:true,replayed:true};}if(b.remainder_quantity!==undefined){
+  const quantity=sampleQuantityInStockUnit(b.remainder_quantity,b.remainder_unit,item.unit);
+  check(quantity!==null,'مقدار و واحد باقی‌مانده معتبر نیست.');
+  item.remainder_by_location={...item.remainder_by_location,[location]:{
+   quantity:b.remainder_quantity,unit:b.remainder_unit,storage:storage.storage,notes:storage.conditions||'',by:u.email,at:stamp(),
+  }};
+ }item.storage_by_location[location]=storage;item.events.push({key:b.key,stage:'storage',quantity:0,location,at:stamp(),actor:u.email,notes:item.storage_by_location[location].storage});}
  else {check(['send','receive','consume','return_send','return_receive','return_to_researcher'].includes(b.stage),'پذیرش اولیه فقط در کارتابل پذیرش است.',403);if(b.stage==='return_send')check(!u.laboratory||location===u.laboratoryId,'عودت فقط در محدودهٔ همین آزمایشگاه مجاز است.',403);if(b.stage==='send'&&!item.destinations.includes(b.destination)){const target=(await motherJobs(r.id)).filter(j=>j.laboratory_id===b.destination);check(target.length,'مقصد باید سفارش همین پرونده داشته باشد.');item.destinations.push(b.destination);item.work_versions||={};for(const j of target)item.work_versions[j.id]=j.work_version;}const enteredUnit=typeof b.unit==='string'?b.unit:item.unit;
  const quantity=sampleQuantityInStockUnit(b.quantity,enteredUnit,item.unit);
  check(quantity!==null&&quantity>0,'مقدار یا واحد با موجودی نمونه سازگار نیست.');
