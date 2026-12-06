@@ -10,7 +10,11 @@ const fieldLabels:Record<string,string>={code:'کد اختصاصی (OTH-…)',ti
 
 export default function QuoteEngine({initialData,caseId:initialCase=''}:{initialData:any;caseId?:string}){
   const [data,setData]=useState(initialData);
-  const [domain,setDomain]=useState<Domain>('AN');
+  const [domain,setDomain]=useState<Domain|null>(null);
+  const [serviceSearch,setServiceSearch]=useState('');
+  const [attachment,setAttachment]=useState('');
+  const [memoryOpen,setMemoryOpen]=useState(false);
+  const [rulesOpen,setRulesOpen]=useState(false);
   const [search,setSearch]=useState('');
   const [picked,setPicked]=useState<string[]>([]);
   const [request,setRequest]=useState('');
@@ -34,8 +38,15 @@ export default function QuoteEngine({initialData,caseId:initialCase=''}:{initial
   const readonly=!!doc&&doc.status!=='draft';
   const mutate=(fn:()=>void)=>{if(!readonly){fn();setDirty(true);}};
   const changeRows=(next:Line[])=>mutate(()=>setRows(next));
-  const matching=(data.services as Service[]).filter(s=>(s.domain===domain||domain==='OTHER'&&s.code.startsWith('OTH-'))&&normalizeQuoteText(
-    [s.code,s.title,s.english,...(s.aliases||[])].join(' ')).includes(normalizeQuoteText(search)));
+  const services=data.services as Service[];
+  const byTerm=(s:Service,term:string)=>normalizeQuoteText(
+    [s.code,s.title,s.english,s.description,...(s.aliases||[])].filter(Boolean).join(' ')
+  ).includes(normalizeQuoteText(term));
+  const matching=services.filter(s=>(!domain||s.domain===domain||domain==='OTHER'&&s.code.startsWith('OTH-'))&&byTerm(s,search));
+  const rowMatches=serviceSearch.trim()?services.filter(s=>byTerm(s,serviceSearch)).slice(0,12):[];
+  function addServices(items:Service[]){
+    changeRows([...rows,...items.map(s=>lineFrom(s))]);
+  }
   let totals:ReturnType<typeof quoteTotals>|null=null;
   try{totals=quoteTotals(rows,fullPayment?0:discount,vat?Math.round(tax*100):0,readonly&&fullPayment);}catch{}
   async function run<T>(job:()=>Promise<T>,success?:string){
@@ -60,11 +71,11 @@ export default function QuoteEngine({initialData,caseId:initialCase=''}:{initial
     setDoc(item);setCaseId(item.caseId);setLinked(item.caseTitle);setRows(item.lines);
     setDiscount(item.discount);setVat(item.bps>0);setTax(item.bps?item.bps/100:10);
     setFullPayment(item.fullPayment);setPayment(item.payment);setRequest(item.request);setNotes(item.notes);
-    setDirty(false);setWarnings([]);setSender(item.senderId||'');
+    setDirty(false);setWarnings([]);setAttachment('');setSender(item.senderId||'');
   }
   function newQuote(){
     setDoc(null);setRequest('');setRows([]);setCaseId(initialCase);setLinked('');setNotes('');setPayment(defaultPayment);
-    setDiscount(0);setVat(false);setFullPayment(false);setDirty(false);setWarnings([]);setSender('');
+    setDiscount(0);setVat(false);setFullPayment(false);setDirty(false);setWarnings([]);setSender('');setAttachment('');
   }
   async function save(){
     const id=doc?.id||crypto.randomUUID();
@@ -99,7 +110,7 @@ export default function QuoteEngine({initialData,caseId:initialCase=''}:{initial
       else throw Error('پیوست متنی TXT، CSV یا PDF دارای متن انتخاب کنید.');
       if(!content.trim()||request.length+content.length+file.name.length+10>30000)
         throw Error('پیوست فاقد متن قابل خواندن است یا متن از ۳۰ هزار نویسه بیشتر می‌شود.');
-      mutate(()=>setRequest([request,file.name,content].filter(Boolean).join('\n')));
+      mutate(()=>{setRequest([request,file.name,content].filter(Boolean).join('\n'));setAttachment(file.name);});
     });
   }
   async function importOfficial(file:File,action:string){
@@ -114,42 +125,67 @@ export default function QuoteEngine({initialData,caseId:initialCase=''}:{initial
     <a className="button secondary" href={'/api/quote-engine?id='+doc.id+'&format=xlsx'}>Excel</a>
     <a className="button secondary" href={'/api/quote-engine?id='+doc.id+'&format=pdf'}>PDF</a>
   </div>;
-  return <main className={`financial-page ${styles.engine}`}>
-    <header><h1>برآورد مالی و پیش‌فاکتور</h1><p dir="ltr">SYNAPSE QUOTE ENGINE</p></header>
+  return <main className={`financial-page ${styles.engine}`} dir="rtl">
+    <header className={styles.heading}>
+      <div><h1>برآورد مالی و پیش‌فاکتور</h1><p dir="ltr">SYNAPSE QUOTE ENGINE</p></div>
+      <a href="#quote-memory" onClick={()=>setMemoryOpen(true)}>بانک تعرفه و قوانین موتور</a>
+    </header>
     {error&&<p className="fin-alert error" role="alert">{error}</p>}
     {message&&<p className="fin-alert success" role="status">{message}</p>}
-    <nav className={styles.domains} aria-label="بانک خدمات">{Object.entries(quoteDomains).map(([id,label])=>
-      <button key={id} type="button" className="button secondary" aria-pressed={domain===id}
-        onClick={()=>{setDomain(id as Domain);setPicked([]);setSearch('');}}>{label}</button>)}</nav>
-    <details className={styles.panel} open>
-      <summary>{quoteDomains[domain]} · بانک خدمات</summary>
-      {!data.version&&<p>کاتالوگ مصوب هنوز وارد حافظه نشده است.</p>}
-      <input type="search" aria-label="جست‌وجوی بانک خدمات" placeholder="نام یا کد خدمت" value={search} onChange={e=>setSearch(e.target.value)}/>
-      <div className={styles.bank}>{matching.map(s=><label key={s.code} className={styles.service}>
+    <section className={styles.panel} aria-labelledby="quote-bank-title">
+      <div className={styles.bankHeading}>
+        <h2 id="quote-bank-title">بانک خدمات و تعرفه‌ها</h2>
+        <span>{data.version?money(services.filter(s=>s.rate!==null).length)+' خدمت دارای تعرفه':'در انتظار ورود بانک مصوب'}</span>
+      </div>
+      <nav className={styles.domains} aria-label="حوزه‌های خدمات">
+        {Object.entries(quoteDomains).map(([id,label])=><button key={id} type="button" aria-pressed={domain===id}
+          onClick={()=>{setDomain(domain===id?null:id as Domain);setSearch('');}}>{label}</button>)}
+      </nav>
+      <label className={styles.bankSearch}>جست‌وجو در {domain?quoteDomains[domain]:'همهٔ خدمات'}
+        <input type="search" placeholder="نام، شرح یا کد خدمت" value={search} onChange={e=>setSearch(e.target.value)}/>
+      </label>
+      {(domain||search.trim())&&<div className={styles.bank}>{matching.map(s=><label key={s.code} className={styles.service}>
         <input type="checkbox" disabled={readonly} checked={picked.includes(s.code)} onChange={e=>setPicked(e.target.checked?[...picked,s.code]:picked.filter(code=>code!==s.code))}/>
         <span><bdi>{s.code}</bdi> · {s.title}{s.description&&<small>{s.description}</small>}{s.notes&&<small>{s.notes}</small>}</span>
         <span>{s.rate===null?'نیازمند بررسی':money(s.rate)+' ریال'}</span>
-      </label>)}{matching.length===0&&<p>خدمتی در این بانک پیدا نشد.</p>}</div>
-      <button type="button" className="button secondary" disabled={!picked.length||readonly}
-        onClick={()=>{changeRows([...rows,...(data.services as Service[]).filter(s=>picked.includes(s.code)).map(s=>lineFrom(s))]);setPicked([]);}}>افزودن خدمات انتخاب‌شده</button>
-    </details>
+      </label>)}{matching.length===0&&<p>{search.trim()?'خدمتی مطابق جست‌وجو پیدا نشد.':'برای این حوزه هنوز خدمتی در بانک ثبت نشده است.'}</p>}</div>}
+      {(domain||search.trim()||picked.length>0)&&<button type="button" className="button secondary" disabled={!picked.length||readonly}
+        onClick={()=>{addServices(picked.flatMap(code=>services.filter(s=>s.code===code)));setPicked([]);}}>افزودن به جدول{picked.length>0?' · '+money(picked.length):''}</button>}
+    </section>
     <section className={styles.panel}>
+      <div className={styles.bankHeading}><h2>درخواست پژوهشگر</h2>
+        <a href="#quote-rules" onClick={()=>{setMemoryOpen(true);setRulesOpen(true);}}>قوانین و زنجیرهٔ خدمات</a>
+      </div>
       <div className={styles.actions}>
         <label>شناسه پروندهٔ پژوهشگر<input value={caseId} disabled={readonly} onChange={e=>mutate(()=>{setCaseId(e.target.value);setLinked('');})}/></label>
         <button className="button secondary" disabled={busy||!caseId||readonly}
           onClick={()=>void run(async()=>{const result=await call({action:'case',caseId});setLinked(result.title);if(result.descriptions.length)setWarnings(['شرح خدمات مستند پرونده',...result.descriptions]);})}>بررسی پرونده</button>
         {linked&&<span>{linked}</span>}
       </div>
-      <label>متن درخواست پژوهشگر<textarea rows={6} disabled={readonly} value={request} maxLength={30000}
-        onChange={e=>mutate(()=>setRequest(e.target.value))} placeholder="متن درخواست، ایمیل یا تیکت را وارد کنید."/></label>
+      <label>متن درخواست<textarea rows={4} disabled={busy||readonly} value={request} maxLength={30000}
+        onChange={e=>mutate(()=>setRequest(e.target.value))} placeholder="شرح خدمت، تعداد نمونه یا متن ایمیل پژوهشگر"/></label>
       <div className={styles.actions}>
-        <label>پیوست متنی<input type="file" accept=".txt,.csv,.pdf" disabled={busy||readonly} onChange={e=>{const file=e.target.files?.[0];if(file)void attach(file);e.target.value='';}}/></label>
+        <label className={styles.attach}>افزودن متن از فایل
+          <input type="file" accept=".txt,.csv,.pdf" disabled={busy||readonly} onChange={e=>{const file=e.target.files?.[0];if(file)void attach(file);e.target.value='';}}/>
+        </label>
         <button className="button" disabled={busy||readonly||!request.trim()} onClick={()=>void analyze()}>ساخت پیش‌فاکتور</button>
       </div>
+      <small>فایل TXT، CSV یا PDF دارای متن تا ۵ مگابایت. متن فایل به درخواست اضافه می‌شود و ساخت پیش‌فاکتور ردیف‌های پیشنهادی را در جدول می‌آورد.</small>
+      {attachment&&<small role="status">متن فایل «{attachment}» اضافه شد.</small>}
       {warnings.length>0&&<ul>{warnings.map(w=><li key={w}>{w}</li>)}</ul>}
     </section>
     <section className={styles.panel}>
       <h2>جدول پیش‌فاکتور</h2>
+      {!readonly&&<div className={styles.rowPicker}>
+        <label>جست‌وجو و افزودن خدمت
+          <input type="search" placeholder="نام، شرح یا کد خدمت" value={serviceSearch} onChange={e=>setServiceSearch(e.target.value)}/>
+        </label>
+        {serviceSearch.trim()&&(rowMatches.length>0?<ul>
+          {rowMatches.map(s=><li key={s.code}><button type="button" onClick={()=>{addServices([s]);setServiceSearch('');}}>
+            <span>{s.title} · <bdi>{s.code}</bdi></span><small>{s.rate===null?'نیازمند بررسی':money(s.rate)+' ریال'} · افزودن</small>
+          </button></li>)}
+        </ul>:<small>خدمتی مطابق جست‌وجو پیدا نشد.</small>)}
+      </div>}
       <div className={styles.scroll}><table>
         <thead><tr>{['ردیف','شرح خدمات','توضیحات تخصصی','تعداد','واحد شمارش','بهای واحد ریالی','مبلغ کل ریالی','عملیات'].map(h=><th key={h}>{h}</th>)}</tr></thead>
         <tbody>{rows.map((row,i)=>{
@@ -166,7 +202,7 @@ export default function QuoteEngine({initialData,caseId:initialCase=''}:{initial
           </tr>;
         })}</tbody>
       </table></div>
-      <button className="button secondary" disabled={readonly} onClick={()=>changeRows([...rows,{code:'MAN-'+crypto.randomUUID(),title:'',domain,unit:'خدمت',quantity:null,rate:null,notes:''}])}>افزودن ردیف نیازمند بررسی</button>
+      <button className="button secondary" disabled={readonly} onClick={()=>changeRows([...rows,{code:'MAN-'+crypto.randomUUID(),title:'',domain:domain??'OTHER',unit:'خدمت',quantity:null,rate:null,notes:''}])}>ثبت دستی خدمت نیازمند بررسی</button>
     </section>
     <section className={styles.panel}>
       <h2>خلاصه مالی</h2>
@@ -194,11 +230,11 @@ export default function QuoteEngine({initialData,caseId:initialCase=''}:{initial
         {actionButtons}
       </div>
       {!data.templateReady&&data.president&&<p>برای صدور رسمی، قالب بانکی تأییدشده را در حافظه وارد کنید.</p>}
-      {preview&&<article className={styles.preview}><h3>پیش‌فاکتور | SYNAPSE</h3><p>{linked||caseId}</p><ol>
+      {preview&&<article className={styles.preview}><h3>پژوهشکده سلول و بافت هوشمند</h3><p>پیش‌نمایش پیش‌فاکتور</p><p>{linked||caseId}</p><ol>
         {rows.map((row,i)=><li key={row.code+i}>{row.title} · {row.quantity??'در انتظار تعداد'} {row.unit} · {money(totals?.rowTotals[i]??null)} ریال</li>)}</ol><p>{payment}</p><p>{notes}</p></article>}
     </section>
-    <details className={styles.panel}>
-      <summary>حافظه و قوانین موتور</summary>
+    <details id="quote-memory" className={styles.panel} open={memoryOpen} onToggle={e=>setMemoryOpen(e.currentTarget.open)}>
+      <summary>بانک تعرفه، حافظه و قوانین موتور</summary>
       <ol className={styles.memory}>{memoryNames.map(name=><li key={name}>{name}</li>)}</ol>
       <p>نسخه کاتالوگ: {data.version||'وارد نشده'} · قالب رسمی: {data.templateReady?'فعال':'در انتظار ورود'}</p>
       <p><a href={approvedCatalogUrl} target="_blank" rel="noreferrer">کاتالوگ مصوب</a> · <a href={approvedTemplateUrl} target="_blank" rel="noreferrer">منابع قالب و قوانین</a></p>
@@ -217,17 +253,20 @@ export default function QuoteEngine({initialData,caseId:initialCase=''}:{initial
           <button className="button secondary" disabled={busy}>ثبت پیشنهاد خدمت</button>
         </form>
       </details>
-      <details>
-        <summary>پیشنهاد قاعده و مترادف</summary>
+      <details id="quote-rules" open={rulesOpen} onToggle={e=>setRulesOpen(e.currentTarget.open)}>
+        <summary>ثبت قانون و زنجیرهٔ خدمات</summary>
+        <p>عبارت‌هایی را که ممکن است در درخواست بیایند وارد کنید. سپس کد خدمات را به‌ترتیب اجرا بنویسید. پس از تأیید رئیس پژوهشکده، تطبیق یکی از عبارت‌ها ردیف‌های زنجیره را به پیش‌فاکتور اضافه می‌کند.</p>
         <form className={styles.editor} onSubmit={e=>{e.preventDefault();const p=Object.fromEntries(new FormData(e.currentTarget));
           void run(async()=>{await call({...p,action:'propose_rule'});await reload();},'قاعده برای تأیید ثبت شد.');}}>
-          <label>کلیدواژه‌های درخواست<input name="aliases" required placeholder="جداشده با ویرگول"/></label>
-          <label>کدهای مرتبط به ترتیب<input name="codes" required placeholder="جداشده با ویرگول"/></label>
-          <label>متن قانون و شرط‌ها<textarea name="notes" required/></label>
+          <label>عبارت‌های محرک و مترادف‌ها<input name="aliases" required placeholder="جداشده با ویرگول"/></label>
+          <label>کد خدمات به‌ترتیب اجرا<input name="codes" required placeholder="جداشده با ویرگول"/></label>
+          <label>توضیح قانون و شرط‌ها برای ردیف‌های پیشنهادی<textarea name="notes" required/></label>
           <button className="button secondary" disabled={busy}>ثبت پیشنهاد قاعده</button>
         </form>
       </details>
-      {data.rules.map((r:any)=><p key={r.id}>{r.aliases.join('، ')} · {r.codes.join('، ')} · {r.notes}</p>)}
+      <h3>زنجیره‌ها و قواعد فعال</h3>
+      <p>زنجیره‌های داخلی Real-time PCR و IHC با اطلاعاتی که در درخواست مشخص شده‌اند، ردیف پیشنهاد می‌دهند. موارد نامشخص برای بررسی نمایش داده می‌شوند.</p>
+      {data.rules.map((r:any)=><p key={r.id}>{r.aliases.join('، ')} · <bdi>{r.codes.join(' → ')}</bdi> · {r.notes}</p>)}
       {data.pending.map((p:any)=><div className={styles.actions} key={p.id}><span>{p.title||p.notes}{p.rate!=null?' · '+money(p.rate)+' ریال':''}</span>
         <button className="button secondary" disabled={busy} onClick={()=>void run(async()=>{
           await call({action:'approve_memory',kind:p.kind,id:p.id,version:p.version});await reload();

@@ -6,7 +6,7 @@ import type {Line,Domain} from './quote-engine-policy';
 const headings=['ردیف / No.','شرح خدمات / Service','توضیحات / Details','تعداد / Qty','واحد / Unit','بهای واحد / Unit price (IRR)','مبلغ کل / Total (IRR)'];
 function documentRows(id:string,data:any,official:boolean){
   return [
-    ['پژوهشکده سلول و بافت هوشمند | SYNAPSE'],
+    ['پژوهشکده سلول و بافت هوشمند'],
     [official?'پیش‌فاکتور مصوب / Approved quotation':'پیش‌نمایش پیش‌فاکتور / Draft quotation',id],
     ['مشتری / Client',data.client],['پرونده / Case',data.caseTitle],headings,
     ...data.lines.map((l:Line,i:number)=>[i+1,l.title,l.notes,l.quantity??'نیازمند بررسی',l.unit,l.rate??'نیازمند بررسی',data.totals.rowTotals[i]??'—']),
