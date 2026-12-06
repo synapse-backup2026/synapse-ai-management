@@ -21,7 +21,7 @@ test('workspace uses the approved sidebar order and hides the finance dashboard 
  assert.ok(!research.items.some(i=>i.href==='/work/projects'||i.href==='/work/mail'));
  assert.deepEqual(routeRegistry(owner).filter(i=>i.group==='finance'||i.href==='/finance/invoices').map(i=>i.href),[
   '/finance/invoices','/finance/petty-cash','/finance/pricing',
-  '/finance/contracts','/finance/bank','/finance/ledger','/finance/tax',
+  '/finance/tax',
  ]);
  const links=routeRegistry(owner);assert.equal(new Set(links.map(i=>i.href)).size,links.length);
  for(const link of links){const path=new URL(link.href,'https://synapse.test').pathname;
@@ -37,7 +37,7 @@ test('active route resolves calls, dispatch, work views, laboratory domains and 
 });
 test('home previews expose only existing enabled destinations without granting API access',()=>{
  const user={email:'staff:test',permissions:['people'],dataPermissions:[]};const registry=routeRegistry(user);
- for(const href of ['/manage/chats','/accounts','/manage/connections','/finance/bank'])assert.equal(registry.find(r=>r.href===href).enabled,false);
+ for(const href of ['/manage/chats','/accounts','/manage/connections','/finance/pricing'])assert.equal(registry.find(r=>r.href===href).enabled,false);
  assert.ok(!workspacePreviews(owner).some(p=>p.href==='/finance/dashboard'||p.links.some(l=>l.href==='/finance/dashboard')));
  assert.ok(workspacePreviews(user).every(p=>p.links.every(l=>l.enabled)));
  assert.deepEqual(workspacePreviews(owner).map(p=>p.id),workspaceNavigation(owner).map(g=>g.id));

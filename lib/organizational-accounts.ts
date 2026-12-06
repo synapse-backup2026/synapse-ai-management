@@ -32,7 +32,6 @@ export async function readOrganizationalAccounts(u:any,p:URLSearchParams){must(i
   const registry=await bankRegistry();
   const actor={username:ACCOUNTANT_USERNAME,email:accountantRow.member_id,active:true};
   if(registry.accounts.some((a:any)=>bankAccount(actor,a.ledger_account,'view',registry))&&await bankSchemaReady()){
-   accountantAccess.push({label:'دفتر بانک (فقط مشاهده)',href:'/finance/bank'});
   }
  }
  const accountant=accountantRow?{...accountantRow,access:accountantAccess}:null;
