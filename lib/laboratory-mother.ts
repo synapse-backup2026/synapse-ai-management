@@ -3,7 +3,7 @@ import { requestOrigin } from "./request-origin";
 import {privateUploadPut,privateUploadGet,privateUploadDelete} from './ticket-private-storage';
 import {db} from './staff-server';
 import {hasDataAccess} from './auth-policy';
-import {canCoordinate} from './lab-execution-policy';
+import {canCoordinate,canReadLabEvidence} from './lab-execution-policy';
 import {canFinance} from './finance-policy';
 import {check,stamp} from './integration-store';
 import {digest} from './staff-auth';
@@ -60,9 +60,21 @@ export async function financeReview(u:any,r:any,doc:any,origin:string){if(doc.ki
  if(!doc.manual&&(m.dispatch_approval||jobs.length))try{const handoff=await dispatchCreate({email:u.email,name:u.name,manager:true},{sourceKey:'mother-financial-handoff:'+r.id,title:'پیگیری اجرای مجاز پرونده '+r.title,sourceBody:'مدرک پرداخت این پرونده ثبت شده است؛ وصول بانکی هنوز جداگانه بررسی می‌شود. پذیرش نسخه سفارش، نمونه و کنترل علمی همچنان لازم‌اند.',sourceUrl:origin+'/work/lab?id='+encodeURIComponent(r.id),family:'A13',centerTicket:true,centerTarget:'research_specialist',projectId:r.id,partyKind:'employee'},true);await db().prepare("INSERT OR IGNORE INTO staff_events(id,record_id,actor,action,body,created_at) VALUES(?,?,?,'mother-financial-handoff',?,?)").bind('mother-financial-handoff:'+r.id,r.id,u.email,JSON.stringify({request_id:handoff.id,file_id:doc.id}),stamp()).run()}catch{await db().prepare("INSERT OR IGNORE INTO staff_events(id,record_id,actor,action,body,created_at) VALUES(?,?,?,'mother-financial-handoff-pending',?,?)").bind('mother-financial-handoff-pending:'+r.id,r.id,u.email,JSON.stringify({file_id:doc.id}),stamp()).run()}
  return result.id}
 export async function motherFile(req:Request,u:any){
- if(req.method==='GET'){check(canMother(u)||canFinance(u),'دسترسی مدارک ندارید.',403);const fileId=new URL(req.url).searchParams.get('file')||'',f=await db().prepare('SELECT * FROM staff_work_files WHERE id=?').bind(fileId).first<any>()||await db().prepare("SELECT *,target_id AS record_id FROM finance_files WHERE id=? AND context='evidence'").bind(fileId).first<any>();check(f,'فایل پیدا نشد.',404);const r=await motherProject(u,f.record_id),doc=r.details.mother.documents.find((d:any)=>d.id===f.id);check(doc&&(doc.kind==='result_attachment'?canMother(u):(doc.kind!=='receipt'||u.manager||canFinance(u)||f.created_by===u.email)),'مجوز مدرک ندارید.',403);const o=await privateUploadGet(f.object_key);check(o,'فایل در مخزن موجود نیست.',404);return new Response(new Uint8Array(o!),{headers:{'Content-Type':f.mime,'Content-Disposition':"attachment; filename*=UTF-8''"+encodeURIComponent(f.file_name),'Cache-Control':'private,no-store','X-Content-Type-Options':'nosniff'}})}
+ if(req.method==='GET'){
+  check(canMother(u)||canFinance(u)||u?.laboratory,'دسترسی مدارک ندارید.',403);
+  const fileId=new URL(req.url).searchParams.get('file')||'';
+  const f=await db().prepare('SELECT * FROM staff_work_files WHERE id=?').bind(fileId).first<any>()||
+   (!u.laboratory?await db().prepare("SELECT *,target_id AS record_id FROM finance_files WHERE id=? AND context='evidence'").bind(fileId).first<any>():null);
+  check(f,'فایل پیدا نشد.',u.laboratory?403:404);
+  const r=await motherProject(u,f.record_id),doc=r.details.mother.documents.find((d:any)=>d.id===f.id);
+  if(u.laboratory){
+   check(doc?.kind==='result_attachment'&&doc.laboratory_id===u.laboratoryId,'مجوز مدرک ندارید.',403);
+   const {motherJobs}=await import('./mother-workflow');
+   check((await motherJobs(r.id)).some(job=>job.laboratory_id===doc.laboratory_id&&canReadLabEvidence(u,job)),'مجوز مدرک ندارید.',403);
+  }else check(doc&&(doc.kind==='result_attachment'?canMother(u):(doc.kind!=='receipt'||u.manager||canFinance(u)||f.created_by===u.email)),'مجوز مدرک ندارید.',403);
+  const o=await privateUploadGet(f.object_key);check(o,'فایل در مخزن موجود نیست.',404);return new Response(new Uint8Array(o!),{headers:{'Content-Type':f.mime,'Content-Disposition':"attachment; filename*=UTF-8''"+encodeURIComponent(f.file_name),'Cache-Control':'private,no-store','X-Content-Type-Options':'nosniff'}})}
  check(canMother(u)||canFinance(u),'دسترسی ثبت مدرک ندارید.',403);check(Number(req.headers.get('content-length')||0)<=26*1024*1024,'حداکثر فایل ۲۵ مگابایت.',413);const form=await req.formData(),r=await motherProject(u,String(form.get('id')||'')),kind=String(form.get('kind'));check(r.status!=='done'&&!r.details.mother.archived,'پروژه بسته یا بایگانی است؛ ابتدا بازیابی مستند لازم است.',409);check(u.manager||canCoordinate(u)||r.created_by===u.email||r.assignee===u.email||kind==='receipt'&&canFinance(u),'ثبت مدرک با مسئول پروژه است.',403);check(['invoice','receipt','other','result_letterhead','result_attachment'].includes(kind),'نوع مدرک معتبر نیست.');const section=String(form.get('section')||'');check(kind==='result_attachment'?canMother(u)&&datasetSections.some(value=>value===section):!section,'بخش پیوست معتبر نیست.',400);const laboratoryId=kind==='result_attachment'?short(form.get('laboratory_id'),180):'';
- if(laboratoryId)check(await db().prepare('SELECT id FROM laboratories WHERE id=?').bind(laboratoryId).first(),'آزمایشگاه معتبر انتخاب کنید.');
+ if(laboratoryId){const {motherJobs}=await import('./mother-workflow');check((await motherJobs(r.id)).some(job=>job.laboratory_id===laboratoryId),'آزمایشگاه مرتبط با همین پرونده انتخاب کنید.');}
  const f=form.get('file');check(f instanceof File&&f.size>0&&f.size<=25*1024*1024,'فایل غیرخالی تا ۲۵ مگابایت لازم است.');const file=f as File,extension=file.name.split('.').pop()?.toLowerCase()||'',mime:Record<string,string>={pdf:'application/pdf',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'};if(kind==='result_attachment')Object.assign(mime,{xls:'application/vnd.ms-excel',xlsm:'application/vnd.ms-excel.sheet.macroEnabled.12',doc:'application/msword',csv:'text/csv',tsv:'text/tab-separated-values',txt:'text/plain',zip:'application/zip',tif:'image/tiff',tiff:'image/tiff',gif:'image/gif',bmp:'image/bmp',pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',pzfx:'application/octet-stream',prism:'application/octet-stream',pzf:'application/octet-stream'});
  const shareInvoice=kind==='invoice'&&form.get('share_researcher')==='on';
  let researcherAccount:string|null=null;

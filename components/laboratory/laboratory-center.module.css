@@ -438,3 +438,13 @@
  .advancedCases::details-content{grid-row:3}
  .custodyDesk{grid-template-columns:1fr}
 }
+
+.labTitle{width:100%;display:flex;align-items:center;justify-content:center;gap:12px;color:#234d70;text-align:center}
+.labMetrics{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;margin:10px 0}
+.labMetrics button{display:grid;gap:3px;padding:8px 4px;border:1px solid #d5e5f1;border-radius:8px;background:#eef6ff;color:#244b70;cursor:pointer;font:inherit}
+.labMetrics button:nth-child(2){background:#e8f7f5}.labMetrics button:nth-child(3){background:#e9f8ed}.labMetrics button:nth-child(4){background:#fff5e0}.labMetrics button:nth-child(5){background:#f3eefb}.labMetrics button:nth-child(6){background:#eaf7f0}
+.labMetrics button[aria-pressed=true]{border-color:#2678a7;box-shadow:inset 0 -2px #2678a7}
+.labOrdersTable :is(th,td){padding:6px 8px;vertical-align:middle}
+.labOrdersTable small{display:block;color:#546879}
+.labOrdersTable progress{width:65px}
+@media(max-width:780px){.labMetrics{grid-template-columns:repeat(3,minmax(0,1fr))}}

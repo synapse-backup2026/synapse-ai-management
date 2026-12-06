@@ -18,15 +18,16 @@ export async function readLabReferrals(user: any, domainId: string | null, jobs:
   ).map(lab => [lab.id, lab.name]));
   if (!labIds.size) return [];
 
-  const invoices = new Map<string, Set<string>>();
-  for (const job of jobs) {
-    const project = jobMetadata(job).mother_project;
-    const invoice = invoiceKey(job.reference);
-    if (!project || !invoice) continue;
-    const key = JSON.stringify([job.laboratory_id, invoice]);
-    const projects = invoices.get(key) ?? new Set<string>();
-    projects.add(project);
-    invoices.set(key, projects);
+  const projectLabs=new Set(jobs.filter(job=>jobMetadata(job).mother_project)
+   .map(job=>JSON.stringify([jobMetadata(job).mother_project,job.laboratory_id])));
+  const links=await db().prepare(`SELECT DISTINCT json_extract(source_labels,'$.researcher_sample_sheet_id') sheet_id,
+   json_extract(routing,'$.laboratoryProjectId') project_id
+   FROM ops_items WHERE archived_at IS NULL AND json_extract(source_labels,'$.researcher_sample_sheet_id') IS NOT NULL
+   AND json_extract(routing,'$.laboratoryProjectId') IS NOT NULL`).all<{sheet_id:string;project_id:string}>();
+  const linked=new Map<string,Set<string>>();
+  for(const entry of links.results){
+   if(!linked.has(entry.sheet_id))linked.set(entry.sheet_id,new Set());
+   linked.get(entry.sheet_id)!.add(entry.project_id);
   }
 
   const {results} = await db().prepare(
@@ -39,14 +40,15 @@ export async function readLabReferrals(user: any, domainId: string | null, jobs:
   return results.map(row => {
     const sheet = JSON.parse(row.sheet);
     const invoice = invoiceKey(sheet.invoice);
-    const matches = invoices.get(JSON.stringify([row.assigned_lab_id, invoice]));
+    const matches=sheet.projectId?new Set<string>([sheet.projectId]):linked.get(row.id);
+    const projectId=matches?.size===1?[...matches][0]:null;
     return {
       id: row.id,
       invoice,
       labId: row.assigned_lab_id,
       laboratory: labIds.get(row.assigned_lab_id),
       updatedAt: row.updated_at,
-      projectId: matches?.size === 1 ? [...matches][0] : null,
+      projectId: projectId&&projectLabs.has(JSON.stringify([projectId,row.assigned_lab_id]))?projectId:null,
       items: (sheet.samples ?? []).map(({code, name}: {code: string; name: string}) => ({code, name})),
     };
   });

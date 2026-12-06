@@ -1,5 +1,5 @@
 import {canUseOps,canSeeOps,opsStatuses} from './ops-policy';
-import {mayReadRequestSource,requestRouting,ticketCommunicationVisible} from './dispatch-policy';
+import {mayReadRequest,mayReadRequestSource,requestRouting,ticketCommunicationVisible} from './dispatch-policy';
 import {dispatchCreate} from './dispatch-engine';
 import {motherProject} from './laboratory-mother';
 import {check} from './integration-store';
@@ -10,7 +10,6 @@ import {validTicketEntry} from './ticket-support-policy';
 
 export async function readCaseCommunications(user:any,id:string){
  const project=await motherProject(user,id);
- check(!user.laboratory,'ارتباطات پرونده برای حساب کارمند مجاز است.',403);
  const mother=project.details.mother;
  const rows=(await db().prepare(`
   SELECT o.*, CAST(r.number+100000 AS TEXT) tracking_code
@@ -23,7 +22,11 @@ export async function readCaseCommunications(user:any,id:string){
    OR EXISTS (SELECT 1 FROM workflow_order_links l WHERE l.target_type='project'
     AND l.retired_at='' AND l.target_id=? AND l.order_id=json_extract(o.routing,'$.orderId')))
   ORDER BY o.updated_at DESC`).bind(JSON.stringify(mother.operation_ids||[]),id,id,id,id,id).all()).results as any[];
- const visible=rows.filter(row=>canSeeOps(user,row)&&mayReadRequestSource(user,row));
+ const visible=rows.filter(row=>{
+  if(!user.laboratory)return canSeeOps(user,row)&&mayReadRequestSource(user,row);
+  const routing=requestRouting(row),ticket=routing?.centerTicket;
+  return ticket?.project_id===id&&routing.laboratoryId===user.laboratoryId&&mayReadRequest(user,row);
+ });
  const history=visible.length?(await db().prepare(`
   SELECT request_id,sender,recipient,direction,channel,created_at,created_by,metadata,delivery_status
   FROM ops_communications WHERE request_id IN (SELECT value FROM json_each(?))
