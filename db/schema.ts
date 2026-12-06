@@ -1,5 +1,5 @@
 import {sql} from 'drizzle-orm';
-import { integer, sqliteTable, text, uniqueIndex, index, check } from 'drizzle-orm/sqlite-core';
+import { integer, sqliteTable, text, uniqueIndex, index, check, primaryKey } from 'drizzle-orm/sqlite-core';
 export const members=sqliteTable('staff_members',{email:text('email').primaryKey(),userId:text('user_id').unique(),name:text('name').notNull(),role:text('role').notNull().default('employee'),active:integer('active').notNull().default(1)});
 export const records=sqliteTable('staff_records',{id:text('id').primaryKey(),kind:text('kind').notNull(),title:text('title').notNull(),body:text('body').notNull().default(''),assignee:text('assignee').notNull(),reviewer:text('reviewer').notNull(),due:text('due').notNull().default(''),priority:text('priority').notNull().default('normal'),status:text('status').notNull().default('todo'),ref:text('ref').notNull().default(''),sourceUrl:text('source_url').notNull().default(''),evidenceUrl:text('evidence_url').notNull().default(''),result:text('result').notNull().default(''),amount:text('amount').notNull().default(''),checks:text('checks').notNull().default('[]'),createdBy:text('created_by').notNull(),updatedAt:text('updated_at').notNull(),revision:integer('revision').notNull().default(1)},t=>[index('staff_records_work_cursor').on(sql`${t.updatedAt} DESC`,t.id)]);
 export const events=sqliteTable('staff_events',{id:text('id').primaryKey(),recordId:text('record_id').notNull(),actor:text('actor').notNull(),action:text('action').notNull(),body:text('body').notNull().default(''),createdAt:text('created_at').notNull()});
@@ -59,3 +59,13 @@ export const pettyReceiptDocuments = sqliteTable('petty_receipt_documents', {
   payload: text('payload').notNull(),
   active: integer('active').notNull().default(1),
 }, t => [uniqueIndex('petty_receipt_active_slot').on(t.entryId, t.slot).where(sql`${t.active} = 1`)]);
+
+export const quoteEngineVersions=sqliteTable('quote_engine_versions',{
+  kind:text('kind').notNull(),
+  recordId:text('record_id').notNull(),
+  version:integer('version').notNull(),
+  status:text('status').notNull(),
+  actor:text('actor').notNull(),
+  payload:text('payload').notNull(),
+  createdAt:text('created_at').notNull(),
+},t=>[primaryKey({columns:[t.kind,t.recordId,t.version]})]);

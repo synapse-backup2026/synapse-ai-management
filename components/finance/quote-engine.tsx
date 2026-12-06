@@ -1,0 +1,245 @@
+'use client';
+import {useState} from 'react';
+import {quoteDomains,memoryNames,approvedCatalogUrl,approvedTemplateUrl,defaultPayment,normalizeQuoteText,lineFrom,quoteTotals} from '../../lib/quote-engine-policy';
+import type {Domain,Line,Service} from '../../lib/quote-engine-policy';
+import styles from './quote-engine.module.css';
+
+const money=(n:number|null)=>n===null?'—':n.toLocaleString('fa-IR');
+const numeric=(s:string)=>s===''?null:Number(s);
+const fieldLabels:Record<string,string>={code:'کد اختصاصی (OTH-…)',title:'نام فارسی',english:'نام انگلیسی',aliases:'مترادف‌ها، جداشده با ویرگول',description:'شرح کامل',unit:'واحد شمارش',steps:'مراحل اجرایی',formula:'فرمول',sample:'شرایط نمونه',notes:'حوزه، قوانین و توضیحات',source:'منبع اطلاعات'};
+
+export default function QuoteEngine({initialData,caseId:initialCase=''}:{initialData:any;caseId?:string}){
+  const [data,setData]=useState(initialData);
+  const [domain,setDomain]=useState<Domain>('AN');
+  const [search,setSearch]=useState('');
+  const [picked,setPicked]=useState<string[]>([]);
+  const [request,setRequest]=useState('');
+  const [warnings,setWarnings]=useState<string[]>([]);
+  const [rows,setRows]=useState<Line[]>([]);
+  const [caseId,setCaseId]=useState(initialCase);
+  const [linked,setLinked]=useState('');
+  const [notes,setNotes]=useState('');
+  const [payment,setPayment]=useState(defaultPayment);
+  const [discount,setDiscount]=useState(0);
+  const [tax,setTax]=useState(10);
+  const [vat,setVat]=useState(false);
+  const [fullPayment,setFullPayment]=useState(false);
+  const [doc,setDoc]=useState<{id:string;version:number;status:string}|null>(null);
+  const [dirty,setDirty]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const [message,setMessage]=useState('');
+  const [error,setError]=useState('');
+  const [sender,setSender]=useState('');
+  const [preview,setPreview]=useState(false);
+  const readonly=!!doc&&doc.status!=='draft';
+  const mutate=(fn:()=>void)=>{if(!readonly){fn();setDirty(true);}};
+  const changeRows=(next:Line[])=>mutate(()=>setRows(next));
+  const matching=(data.services as Service[]).filter(s=>(s.domain===domain||domain==='OTHER'&&s.code.startsWith('OTH-'))&&normalizeQuoteText(
+    [s.code,s.title,s.english,...(s.aliases||[])].join(' ')).includes(normalizeQuoteText(search)));
+  let totals:ReturnType<typeof quoteTotals>|null=null;
+  try{totals=quoteTotals(rows,fullPayment?0:discount,vat?Math.round(tax*100):0,readonly&&fullPayment);}catch{}
+  async function run<T>(job:()=>Promise<T>,success?:string){
+    if(busy)return;
+    setBusy(true);setError('');setMessage('');
+    try{const result=await job();if(success)setMessage(success);return result;}
+    catch(e){setError(e instanceof Error?e.message:'درخواست انجام نشد.');}
+    finally{setBusy(false);}
+  }
+  async function call(body:any){
+    const res=await fetch('/api/quote-engine',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const result:any=await res.json();
+    if(!res.ok)throw Error(result.error||'عملیات انجام نشد.');
+    return result;
+  }
+  async function reload(){
+    const res=await fetch('/api/quote-engine',{cache:'no-store'});
+    if(!res.ok)throw Error('بازخوانی حافظه انجام نشد.');
+    const model:any=await res.json();setData(model);return model;
+  }
+  function loadQuote(item:any){
+    setDoc(item);setCaseId(item.caseId);setLinked(item.caseTitle);setRows(item.lines);
+    setDiscount(item.discount);setVat(item.bps>0);setTax(item.bps?item.bps/100:10);
+    setFullPayment(item.fullPayment);setPayment(item.payment);setRequest(item.request);setNotes(item.notes);
+    setDirty(false);setWarnings([]);setSender(item.senderId||'');
+  }
+  function newQuote(){
+    setDoc(null);setRequest('');setRows([]);setCaseId(initialCase);setLinked('');setNotes('');setPayment(defaultPayment);
+    setDiscount(0);setVat(false);setFullPayment(false);setDirty(false);setWarnings([]);setSender('');
+  }
+  async function save(){
+    const id=doc?.id||crypto.randomUUID();
+    await run(async()=>{
+      const next=await call({action:'save',id,version:doc?.version||0,caseId,lines:rows,request,notes,payment,discount:fullPayment?0:discount,bps:vat?Math.round(tax*100):0,fullPayment});
+      setDoc(next);setDirty(false);await reload();
+    },'پیش‌نویس ثبت شد.');
+  }
+  async function send(){
+    if(!doc||!sender||dirty)return;
+    await run(async()=>{
+      try{setDoc(await call({action:'send',id:doc.id,version:doc.version,sender}));}
+      finally{const model=await reload();const current=model.quotes.find((q:any)=>q.id===doc.id);if(current)setDoc(current);}
+    },'ارسال پیش‌فاکتور تأیید شد.');
+  }
+  async function analyze(){
+    await run(async()=>{
+      const result=await call({action:'analyze',request});
+      changeRows([...rows,...result.rows.filter((line:Line)=>!rows.some(r=>r.code===line.code))]);setWarnings(result.warnings);
+    });
+  }
+  async function attach(file:File){
+    await run(async()=>{
+      if(file.size>5*1024*1024)throw Error('حجم پیوست بیش از ۵ مگابایت است.');
+      let content:string;
+      if(/\.pdf$/i.test(file.name)){
+        const {getDocumentProxy,extractText}=await import('unpdf');
+        const pdf=await getDocumentProxy(new Uint8Array(await file.arrayBuffer()));
+        try{const extracted=await extractText(pdf,{mergePages:true});content=extracted.text;}
+        finally{await pdf.loadingTask.destroy();}
+      }else if(/\.(txt|csv)$/i.test(file.name))content=await file.text();
+      else throw Error('پیوست متنی TXT، CSV یا PDF دارای متن انتخاب کنید.');
+      if(!content.trim()||request.length+content.length+file.name.length+10>30000)
+        throw Error('پیوست فاقد متن قابل خواندن است یا متن از ۳۰ هزار نویسه بیشتر می‌شود.');
+      mutate(()=>setRequest([request,file.name,content].filter(Boolean).join('\n')));
+    });
+  }
+  async function importOfficial(file:File,action:string){
+    await run(async()=>{
+      if(file.size>300000)throw Error('حجم فایل مصوب بیش از حد مجاز است.');
+      const payload=action==='import_catalog'?{raw:await file.text()}:{
+        base64:btoa(Array.from(new Uint8Array(await file.arrayBuffer()),byte=>String.fromCharCode(byte)).join(''))};
+      await call({action,...payload});await reload();
+    },'منبع مصوب در حافظهٔ موتور ثبت شد.');
+  }
+  const actionButtons=doc&&!dirty&&<div className={styles.actions}>
+    <a className="button secondary" href={'/api/quote-engine?id='+doc.id+'&format=xlsx'}>Excel</a>
+    <a className="button secondary" href={'/api/quote-engine?id='+doc.id+'&format=pdf'}>PDF</a>
+  </div>;
+  return <main className={`financial-page ${styles.engine}`}>
+    <header><h1>برآورد مالی و پیش‌فاکتور</h1><p dir="ltr">SYNAPSE QUOTE ENGINE</p></header>
+    {error&&<p className="fin-alert error" role="alert">{error}</p>}
+    {message&&<p className="fin-alert success" role="status">{message}</p>}
+    <nav className={styles.domains} aria-label="بانک خدمات">{Object.entries(quoteDomains).map(([id,label])=>
+      <button key={id} type="button" className="button secondary" aria-pressed={domain===id}
+        onClick={()=>{setDomain(id as Domain);setPicked([]);setSearch('');}}>{label}</button>)}</nav>
+    <details className={styles.panel} open>
+      <summary>{quoteDomains[domain]} · بانک خدمات</summary>
+      {!data.version&&<p>کاتالوگ مصوب هنوز وارد حافظه نشده است.</p>}
+      <input type="search" aria-label="جست‌وجوی بانک خدمات" placeholder="نام یا کد خدمت" value={search} onChange={e=>setSearch(e.target.value)}/>
+      <div className={styles.bank}>{matching.map(s=><label key={s.code} className={styles.service}>
+        <input type="checkbox" disabled={readonly} checked={picked.includes(s.code)} onChange={e=>setPicked(e.target.checked?[...picked,s.code]:picked.filter(code=>code!==s.code))}/>
+        <span><bdi>{s.code}</bdi> · {s.title}{s.description&&<small>{s.description}</small>}{s.notes&&<small>{s.notes}</small>}</span>
+        <span>{s.rate===null?'نیازمند بررسی':money(s.rate)+' ریال'}</span>
+      </label>)}{matching.length===0&&<p>خدمتی در این بانک پیدا نشد.</p>}</div>
+      <button type="button" className="button secondary" disabled={!picked.length||readonly}
+        onClick={()=>{changeRows([...rows,...(data.services as Service[]).filter(s=>picked.includes(s.code)).map(s=>lineFrom(s))]);setPicked([]);}}>افزودن خدمات انتخاب‌شده</button>
+    </details>
+    <section className={styles.panel}>
+      <div className={styles.actions}>
+        <label>شناسه پروندهٔ پژوهشگر<input value={caseId} disabled={readonly} onChange={e=>mutate(()=>{setCaseId(e.target.value);setLinked('');})}/></label>
+        <button className="button secondary" disabled={busy||!caseId||readonly}
+          onClick={()=>void run(async()=>{const result=await call({action:'case',caseId});setLinked(result.title);if(result.descriptions.length)setWarnings(['شرح خدمات مستند پرونده',...result.descriptions]);})}>بررسی پرونده</button>
+        {linked&&<span>{linked}</span>}
+      </div>
+      <label>متن درخواست پژوهشگر<textarea rows={6} disabled={readonly} value={request} maxLength={30000}
+        onChange={e=>mutate(()=>setRequest(e.target.value))} placeholder="متن درخواست، ایمیل یا تیکت را وارد کنید."/></label>
+      <div className={styles.actions}>
+        <label>پیوست متنی<input type="file" accept=".txt,.csv,.pdf" disabled={busy||readonly} onChange={e=>{const file=e.target.files?.[0];if(file)void attach(file);e.target.value='';}}/></label>
+        <button className="button" disabled={busy||readonly||!request.trim()} onClick={()=>void analyze()}>ساخت پیش‌فاکتور</button>
+      </div>
+      {warnings.length>0&&<ul>{warnings.map(w=><li key={w}>{w}</li>)}</ul>}
+    </section>
+    <section className={styles.panel}>
+      <h2>جدول پیش‌فاکتور</h2>
+      <div className={styles.scroll}><table>
+        <thead><tr>{['ردیف','شرح خدمات','توضیحات تخصصی','تعداد','واحد شمارش','بهای واحد ریالی','مبلغ کل ریالی','عملیات'].map(h=><th key={h}>{h}</th>)}</tr></thead>
+        <tbody>{rows.map((row,i)=>{
+          const patch=(changes:Partial<Line>)=>changeRows(rows.map((line,index)=>index===i?{...line,...changes}:line));
+          const rateAllowed=(data.services as Service[]).some(s=>s.code===row.code&&s.rate!==null);
+          return <tr key={row.code+':'+i}>
+            <td>{i+1}</td><td><input aria-label="شرح خدمت" value={row.title} disabled={readonly} onChange={e=>patch({title:e.target.value})}/><small>{row.code}</small></td>
+            <td><textarea aria-label="توضیحات تخصصی" value={row.notes} disabled={readonly} onChange={e=>patch({notes:e.target.value})}/></td>
+            <td><input aria-label="تعداد" type="number" min="1" value={row.quantity??''} disabled={readonly} onChange={e=>patch({quantity:numeric(e.target.value)})}/></td>
+            <td><input aria-label="واحد شمارش" value={row.unit} disabled={readonly} onChange={e=>patch({unit:e.target.value})}/></td>
+            <td>{rateAllowed||readonly?<input aria-label="بهای واحد ریالی" type="number" min="1" value={row.rate??''} disabled={readonly} onChange={e=>patch({rate:numeric(e.target.value)})}/>:<small>نیازمند بررسی</small>}</td>
+            <td>{money(totals?.rowTotals[i]??null)}</td>
+            <td><button className="button secondary" disabled={readonly} onClick={()=>changeRows(rows.filter((_,index)=>index!==i))}>حذف</button></td>
+          </tr>;
+        })}</tbody>
+      </table></div>
+      <button className="button secondary" disabled={readonly} onClick={()=>changeRows([...rows,{code:'MAN-'+crypto.randomUUID(),title:'',domain,unit:'خدمت',quantity:null,rate:null,notes:''}])}>افزودن ردیف نیازمند بررسی</button>
+    </section>
+    <section className={styles.panel}>
+      <h2>خلاصه مالی</h2>
+      <div className={styles.actions}>
+        <label>تخفیف ریالی<input type="number" min="0" value={discount} disabled={readonly||fullPayment} onChange={e=>mutate(()=>setDiscount(Number(e.target.value)))}/></label>
+        <label><input type="checkbox" checked={vat} disabled={readonly} onChange={e=>mutate(()=>setVat(e.target.checked))}/> ارزش افزوده</label>
+        {vat&&<label>نرخ درصد<input type="number" min="0" max="100" step=".01" value={tax} disabled={readonly} onChange={e=>mutate(()=>setTax(Number(e.target.value)))}/></label>}
+        <label><input type="checkbox" checked={fullPayment} disabled={readonly} onChange={e=>mutate(()=>setFullPayment(e.target.checked))}/> درخواست تخفیف ۱۰٪ تسویه کامل</label>
+      </div>
+      <dl className={styles.totals}>
+        {Object.entries(totals?.groups||{}).map(([key,value])=><div key={key}><dt>{quoteDomains[key as Domain]}</dt><dd>{money(value)} ریال</dd></div>)}
+        <div><dt>جمع خدمات</dt><dd>{money(totals?.subtotal??null)} ریال</dd></div>
+        <div><dt>ارزش افزوده</dt><dd>{money(totals?.vat??null)} ریال</dd></div>
+        <div><dt>مبلغ نهایی</dt><dd>{totals&&totals.incomplete===0?money(totals.total)+' ریال':'در انتظار تکمیل ردیف‌ها'}</dd></div>
+      </dl>
+      <label>شرایط پرداخت<textarea value={payment} maxLength={4000} disabled={readonly} onChange={e=>mutate(()=>setPayment(e.target.value))}/></label>
+      <label>توضیحات انتهای پیش‌فاکتور<textarea value={notes} maxLength={4000} disabled={readonly} onChange={e=>mutate(()=>setNotes(e.target.value))}/></label>
+      <div className={styles.actions}>
+        <button className="button" disabled={busy||readonly||!rows.length||!caseId||!totals} onClick={()=>void save()}>ثبت</button>
+        {data.president&&<><label>صندوق رسمی ارسال<select value={sender} disabled={doc?.status==='sent'} onChange={e=>setSender(e.target.value)}>
+          <option value="">انتخاب صندوق</option>{data.senders.map((s:any)=><option key={s.id} value={s.id}>{s.address}</option>)}</select></label>
+          <button className="button" disabled={busy||!doc||dirty||!sender||doc.status==='sent'||!data.templateReady||!totals||totals.incomplete>0}
+            onClick={()=>void send()}>تأیید و ارسال</button></>}
+        <button className="button secondary" onClick={()=>setPreview(!preview)}>پیش‌نمایش</button>
+        {actionButtons}
+      </div>
+      {!data.templateReady&&data.president&&<p>برای صدور رسمی، قالب بانکی تأییدشده را در حافظه وارد کنید.</p>}
+      {preview&&<article className={styles.preview}><h3>پیش‌فاکتور | SYNAPSE</h3><p>{linked||caseId}</p><ol>
+        {rows.map((row,i)=><li key={row.code+i}>{row.title} · {row.quantity??'در انتظار تعداد'} {row.unit} · {money(totals?.rowTotals[i]??null)} ریال</li>)}</ol><p>{payment}</p><p>{notes}</p></article>}
+    </section>
+    <details className={styles.panel}>
+      <summary>حافظه و قوانین موتور</summary>
+      <ol className={styles.memory}>{memoryNames.map(name=><li key={name}>{name}</li>)}</ol>
+      <p>نسخه کاتالوگ: {data.version||'وارد نشده'} · قالب رسمی: {data.templateReady?'فعال':'در انتظار ورود'}</p>
+      <p><a href={approvedCatalogUrl} target="_blank" rel="noreferrer">کاتالوگ مصوب</a> · <a href={approvedTemplateUrl} target="_blank" rel="noreferrer">منابع قالب و قوانین</a></p>
+      {data.president&&<div className={styles.actions}>
+        <label>ورود کاتالوگ مصوب JSON<input type="file" accept=".json" disabled={busy} onChange={e=>{const file=e.target.files?.[0];if(file)void importOfficial(file,'import_catalog');e.target.value='';}}/></label>
+        <label>ورود قالب بانکی مصوب XLSX<input type="file" accept=".xlsx" disabled={busy} onChange={e=>{const file=e.target.files?.[0];if(file)void importOfficial(file,'import_template');e.target.value='';}}/></label>
+      </div>}
+      <details>
+        <summary>پیشنهاد خدمت در مخزن سایر خدمات</summary>
+        <form className={styles.editor} onSubmit={e=>{e.preventDefault();const p=Object.fromEntries(new FormData(e.currentTarget));
+          void run(async()=>{await call({...p,action:'propose_service',rate:numeric(String(p.rate||''))});await reload();},'خدمت برای تأیید ثبت شد.');}}>
+          {Object.entries(fieldLabels).map(([name,label])=><label key={name}>{label}<input name={name} required={['code','title','description','unit','source'].includes(name)}/></label>)}
+          <label>حوزه آزمایشگاهی<select name="domain" defaultValue="OTHER">{Object.entries(quoteDomains).map(([id,title])=><option key={id} value={id}>{title}</option>)}</select></label>
+          <label>تعرفه ریالی<input name="rate" type="number" min="1"/></label>
+          <label>تاریخ اعتبار<input name="validFrom" type="date"/></label>
+          <button className="button secondary" disabled={busy}>ثبت پیشنهاد خدمت</button>
+        </form>
+      </details>
+      <details>
+        <summary>پیشنهاد قاعده و مترادف</summary>
+        <form className={styles.editor} onSubmit={e=>{e.preventDefault();const p=Object.fromEntries(new FormData(e.currentTarget));
+          void run(async()=>{await call({...p,action:'propose_rule'});await reload();},'قاعده برای تأیید ثبت شد.');}}>
+          <label>کلیدواژه‌های درخواست<input name="aliases" required placeholder="جداشده با ویرگول"/></label>
+          <label>کدهای مرتبط به ترتیب<input name="codes" required placeholder="جداشده با ویرگول"/></label>
+          <label>متن قانون و شرط‌ها<textarea name="notes" required/></label>
+          <button className="button secondary" disabled={busy}>ثبت پیشنهاد قاعده</button>
+        </form>
+      </details>
+      {data.rules.map((r:any)=><p key={r.id}>{r.aliases.join('، ')} · {r.codes.join('، ')} · {r.notes}</p>)}
+      {data.pending.map((p:any)=><div className={styles.actions} key={p.id}><span>{p.title||p.notes}{p.rate!=null?' · '+money(p.rate)+' ریال':''}</span>
+        <button className="button secondary" disabled={busy} onClick={()=>void run(async()=>{
+          await call({action:'approve_memory',kind:p.kind,id:p.id,version:p.version});await reload();
+        },'در حافظه تصویب شد.')}>تأیید حافظه</button></div>)}
+    </details>
+    <details className={styles.panel}>
+      <summary>پیش‌فاکتورهای ثبت‌شده</summary>
+      <button className="button secondary" onClick={newQuote}>پیش‌فاکتور جدید</button>
+      {data.quotes.map((q:any)=><div className={styles.actions} key={q.id}>
+        <span>{q.caseTitle} · {q.status==='sent'?'ارسال‌شده':q.status==='sending'?'تأییدشده، پیگیری ارسال':'پیش‌نویس'}</span>
+        <button className="button secondary" onClick={()=>loadQuote(q)}>باز کردن</button>
+      </div>)}
+    </details>
+  </main>;
+}

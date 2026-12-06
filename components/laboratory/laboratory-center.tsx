@@ -592,6 +592,7 @@ function CaseServiceInvoice({data,project,record,jobs,act,sendMother,openJob,ref
  const mayPrice=data.user.manager&&data.user.can_filter_finance&&!project.invoice_id&&!record.archived&&record.record_status!=='done';
  return <section className={styles.caseModule}>
   <h3>فاکتور خدمات {number&&<bdi>{number}</bdi>}</h3>
+  {data.user.can_filter_finance&&<a className="button secondary" href={'/finance/pricing?case='+encodeURIComponent(record.id)}>برآورد مالی و پیش‌فاکتور این پرونده</a>}
   {!data.user.laboratory&&<CaseResultAttachment project={project} invoice title="PDF فاکتور پژوهشگر" refresh={refresh}/>}
   {editable&&<details className={styles.invoicePicker}><summary>+ افزودن خدمات</summary>
    <div className={styles.actions}>{data.user.can_filter_finance&&<button type="button" className="secondary" disabled={busy||!number} onClick={()=>void run(async()=>setImported(await request('case_invoice',number)))}>خواندن ردیف‌های فاکتور مرجع</button>}
