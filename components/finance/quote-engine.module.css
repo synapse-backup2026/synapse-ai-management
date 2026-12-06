@@ -2,9 +2,6 @@
 .engine header {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.5rem}
 .engine h1,.engine h2,.engine h3 {margin:.3rem 0}
 .engine header p {font-size:.77rem;letter-spacing:.04em}
-.domains {display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:.4rem}
-.domains button {justify-content:center;text-align:center;min-height:44px}
-.domains button[aria-pressed=true] {background:#dcefe5;color:#164435;border-color:#82b49d}
 .panel {background:white;border:1px solid #d6e5de;border-radius:.65rem;padding:.75rem;min-width:0}
 .panel summary {cursor:pointer;font-weight:650;margin-bottom:.5rem}
 .panel label {display:grid;gap:.2rem;font-size:.86rem}
@@ -25,3 +22,80 @@
 .totals div,.preview {background:#edf6f1;border-radius:.35rem;padding:.45rem}
 .totals dd {margin:0;font-weight:600}
 .memory {display:flex;gap:.35rem 1.5rem;flex-wrap:wrap;padding-inline-start:1.35rem}
+
+.engine .heading {
+  justify-content: space-between;
+  align-items: center;
+  gap: .75rem;
+}
+.heading div {
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  text-align: center;
+}
+.heading h1 { font-size: clamp(1.2rem, 3vw, 1.65rem); }
+.heading p { margin: 0; color: #536d62; }
+.heading a, .bankHeading a {
+  color: #17684d;
+  font-weight: 650;
+  text-underline-offset: .2em;
+}
+.bankHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .35rem 1rem;
+  margin-block-end: .5rem;
+}
+.bankHeading span { font-size: .82rem; color: #456457; }
+.engine .domains {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem;
+  margin-block-end: .7rem;
+}
+.engine .domains button {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: 2rem;
+  padding: .3rem .7rem;
+  background: #f3f8f5;
+  color: #19493c;
+  border: 1px solid #d5e5dd;
+  border-radius: 999px;
+  font: inherit;
+  font-size: .86rem;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.engine .domains button[aria-pressed=true] {
+  background: #dcefe5;
+  border-color: #6ca289;
+  font-weight: 650;
+}
+.bankSearch, .rowPicker { margin-block: .5rem; }
+.rowPicker { max-inline-size: 40rem; }
+.rowPicker ul { list-style: none; margin: .35rem 0; padding: 0; }
+.rowPicker li + li { border-top: 1px solid #d6e5de; }
+.rowPicker button {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .3rem;
+  width: 100%;
+  padding: .45rem .6rem;
+  background: #f3f8f5;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.rowPicker button:hover, .rowPicker button:focus-visible { background: #dcefe5; }
+.attach { max-inline-size: min(100%, 22rem); }
+.engine :target { scroll-margin-block-start: 6rem; }

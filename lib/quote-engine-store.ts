@@ -155,7 +155,12 @@ export async function writeQuoteEngine(u:any,b:any){
       notes:text(b.notes,'متن و توضیح قاعده',8000,true)};
     const id=kind==='service'?(payload as Service).code:crypto.randomUUID();
     check(!await latest(kind,id),'این کد قبلاً در حافظه ثبت شده است.',409);
-    if(kind==='rule'){const {services}=await catalog();check((payload as Rule).codes.every(code=>services.some(s=>s.code===code)),'کد خدمت قاعده معتبر نیست.');}
+    if(kind==='rule'){
+      const rule=payload as Rule;
+      const {services}=await catalog();
+      check(rule.aliases.length>0&&rule.codes.length>0,'عبارت محرک و حداقل یک خدمت لازم است.');
+      check(rule.codes.every(code=>services.some(s=>s.code===code)),'کد خدمت قاعده معتبر نیست.');
+    }
     return append(u,kind,id,0,'pending',payload);
   }
   if(b.action==='approve_memory'){

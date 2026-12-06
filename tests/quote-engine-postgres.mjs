@@ -36,6 +36,17 @@ export async function runQuoteEngine({db,database,h,call}){
     assert.equal(chain.rows.find(s=>s.code==='MO-027').quantity,96);
     assert.equal(chain.rows.find(s=>s.code==='MO-042').quantity,40);
     assert.equal(chain.rows.some(s=>s.code==='MO-015'),false);
+    const rule={action:'propose_rule',aliases:'درخواست آزمایشی زنجیره',codes:'HP-101, HP-002',notes:'ترتیب آزمایشی'};
+    await route(staff,{...rule,aliases:'، ,'},400);
+    const review=await route(staff,rule);
+    const analyze={action:'analyze',request:rule.aliases};
+    assert.deepEqual((await route(staff,analyze)).rows,[]);
+    await route(staff,{action:'approve_memory',kind:'rule',id:review.id,version:review.version},403);
+    await route(owner,{action:'approve_memory',kind:'rule',id:review.id,version:review.version});
+    const resultWithRule=await route(staff,analyze);
+    assert.deepEqual(resultWithRule.rows.map(row=>row.code),['HP-101','HP-002']);
+    assert.ok(resultWithRule.rows.every(row=>row.notes===rule.notes));
+
   }
   if(process.env.SYNAPSE_QUOTE_TEST_TEMPLATE){
     await route(owner,{action:'import_template',base64:(await readFile(process.env.SYNAPSE_QUOTE_TEST_TEMPLATE)).toString('base64')});

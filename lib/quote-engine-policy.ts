@@ -46,9 +46,9 @@ export function matchQuote(request:string,services:Service[],rules:Rule[]){
   for(const service of services){
     if([service.code,service.title,service.english||'',...(service.aliases||[])].some(term=>has(positive,term)))selected.add(service.code);
   }
-  for(const rule of rules){
-    if(rule.aliases.some(term=>has(positive,term)))for(const code of rule.codes)selected.add(code);
-  }
+  const applicableRules=rules.filter(rule=>rule.aliases.some(term=>has(positive,term)));
+  const ruleCodes=applicableRules.flatMap(rule=>rule.codes);
+  for(const code of ruleCodes)selected.add(code);
   const warnings:string[]=[];
   const normalized=normalizeQuoteText(request);
   const numberOf=(pattern:RegExp)=>{const count=Number(normalized.match(pattern)?.[1]);return Number.isSafeInteger(count)&&count>0&&count<=100000?count:null;};
@@ -98,8 +98,14 @@ export function matchQuote(request:string,services:Service[],rules:Rule[]){
   const context=[sampleTotal?'مجموع نمونه: '+sampleTotal:'',specimen?'وضعیت نمونه: '+specimen:'',
     targets.length?'ژن‌ها: '+[...new Set(targets)].join('، '):'',reference?'ژن مرجع: '+reference:''].filter(Boolean).join(' · ');
   if(!selected.size)warnings.push('خدمت مطابق قواعد پیدا نشد. از بانک خدمات انتخاب کنید.');
-  const rows=services.filter(service=>selected.has(service.code)).map(s=>lineFrom(s,quantities.get(s.code)??null,
-    [context,...rules.filter(rule=>rule.codes.includes(s.code)&&rule.aliases.some(term=>has(positive,term))).map(rule=>rule.notes)].filter(Boolean).join(' · ')));
+  const servicesByCode=new Map(services.map(service=>[service.code,service]));
+  const orderedCodes=new Set([...ruleCodes,...quantities.keys(),...services.map(service=>service.code)]);
+  const rows=[...orderedCodes].flatMap(code=>{
+    const service=servicesByCode.get(code);
+    if(!service||!selected.has(code))return [];
+    const notes=[context,...applicableRules.filter(rule=>rule.codes.includes(code)).map(rule=>rule.notes)].filter(Boolean).join(' · ');
+    return [lineFrom(service,quantities.get(code)??null,notes)];
+  });
   if(rows.some(row=>row.rate===null))warnings.push('بعضی ردیف‌ها تعرفهٔ معتبر ندارند و نیازمند بررسی‌اند.');
   return {rows,warnings};
 }
