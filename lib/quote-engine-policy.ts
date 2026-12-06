@@ -23,7 +23,7 @@ const has=(text:string,word:string)=>!!normalizedWords(word)&&text.includes(' '+
 
 export function catalogServices(data:unknown):Service[]{
   const rows=(data as {services?:any[]})?.services;
-  if(!Array.isArray(rows)||rows.length!==620)throw Error('کاتالوگ مصوب معتبر نیست.');
+  if(!Array.isArray(rows)||rows.length<1||rows.length>3000)throw Error('کاتالوگ مصوب معتبر نیست.');
   const used=new Set<string>();
   return rows.map(row=>{
     if(!['AN','HP','CEL','MO','WB','EL'].includes(row.source_bank)||

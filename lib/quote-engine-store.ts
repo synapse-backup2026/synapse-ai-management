@@ -1,6 +1,6 @@
 import {Buffer} from 'node:buffer';
 import microbiology from './microbiology-services-draft.json';
-import {createHash} from 'node:crypto';
+import {defaultQuoteFooter,quoteFooterForTax,quoteIbans} from './quote-footer';
 import {readSheet} from 'read-excel-file/universal';
 import {db} from './staff-server';
 import {canQuote,canFinance,day,integer,str} from './finance-policy';
@@ -13,7 +13,7 @@ import {resultResearcherAccount} from './researcher-cases';
 import {sources} from './input-sources';
 import {sendGmail} from './google-input';
 import {financialToday} from './financial-calendar';
-import {approvedCatalogSha,approvedCatalogUrl,approvedTemplateUrl,catalogServices,defaultPayment,matchQuote,quoteDomains,quoteTotals} from './quote-engine-policy';
+import {approvedCatalogUrl,approvedTemplateUrl,catalogServices,defaultPayment,matchQuote,quoteDomains,quoteTotals} from './quote-engine-policy';
 import type {Line,Rule,Service} from './quote-engine-policy';
 
 type Revision={kind:string;record_id:string;version:number;status:string;actor:string;payload:string;created_at:string};
@@ -55,6 +55,11 @@ async function catalog(){
 }
 
 type Template={source:string;bank:string[]};
+async function footerSettings(){
+ const row=await verified('quote_footer','default');
+ return {text:row?JSON.parse(row.payload).text:defaultQuoteFooter,version:row?.version??0};
+}
+
 async function template():Promise<Template|null>{
   const row=await verified('template','official');
   return row?JSON.parse(row.payload):null;
@@ -88,7 +93,7 @@ export async function quoteDesk(u:any){
     .map(s=>({id:s.id,address:s.address})):[];
   const cases=canMother(u)||canFinance(u)?(await readMother(u,new URLSearchParams({all:'1'}))).projects
     .filter((record:any)=>!record.archived).map((record:any)=>({id:record.id,title:record.title,code:record.case_code,invoice:record.invoice_number})):[];
-  return {services,version,rules,pending,quotes,senders,president,cases,templateReady:!!await template()};
+  return {services,version,rules,pending,quotes,senders,president,cases,footer:await footerSettings(),templateReady:!!await template()};
 }
 
 function text(value:unknown,label:string,max:number,required=false){
@@ -138,24 +143,35 @@ export async function writeQuoteEngine(u:any,b:any){
     const invoice=await readLinkedCaseInvoice(u,linked.id);
     return {title:linked.title,recipientReady:email.test(linked.email),descriptions:(invoice?.lines||[]).map((line:any)=>line.description).filter(Boolean)};
   }
+  if(b.action==='save_footer'){
+    requirePresident(u);
+    const footer=text(b.footer,'متن ثابت انتهای پیش‌فاکتور',16000,true);
+    const current=await footerSettings();
+    check(current.version===b.version,'نسخه متن ثابت تغییر کرده است. صفحه را تازه‌سازی کنید.',409);
+    return append(u,'quote_footer','default',current.version,'approved',{text:footer});
+  }
   if(b.action==='import_catalog'){
     requirePresident(u);
     const raw=typeof b.raw==='string'?b.raw:'';
-    check(await digest(raw)===approvedCatalogSha,'فایل باید همان نسخهٔ مصوب Google Drive باشد.');
-    const current=await latest('catalog','approved');
-    if(current)return {version:current.version};
-    return append(u,'catalog','approved',0,'approved',{source:approvedCatalogUrl,services:catalogServices(JSON.parse(raw))});
+    check(raw.length>0&&raw.length<=300000,'فایل JSON کاتالوگ معتبر لازم است.');
+    let services:Service[];
+    try{services=catalogServices(JSON.parse(raw.replace(/^\uFEFF/,'')));}
+    catch(error){throw new IntegrationError(error instanceof Error?error.message:'کاتالوگ JSON معتبر نیست.');}
+    const checksum=await digest(raw),current=await latest('catalog','approved');
+    if(current&&JSON.parse(current.payload).checksum===checksum)return {version:current.version};
+    return append(u,'catalog','approved',current?.version??0,'approved',{source:approvedCatalogUrl,checksum,services});
   }
   if(b.action==='import_template'){
     requirePresident(u);
-    check(typeof b.base64==='string'&&b.base64.length<300000,'فایل XLSX معتبر لازم است.');
+    check(typeof b.base64==='string'&&b.base64.length>0&&b.base64.length<=400000,'فایل XLSX تا ۳۰۰ کیلوبایت انتخاب کنید.');
     const bytes=Buffer.from(b.base64,'base64');
-    check(createHash('sha256').update(bytes).digest('hex')==='825924b7348a7c6771c8b1026d63fcd8c9653efb37ba6128ebc59c49509114be','فایل باید همان قالب بانکی تأییدشدهٔ Google Drive باشد.');
-    const sheets=await readSheet(new Uint8Array(bytes).buffer,1);
-    const cells=sheets.flat().filter(c=>typeof c==='string') as string[];
-    const bank=cells.filter(c=>/اطلاعات واریز رسمی/.test(c)&&/حساب/.test(c)&&/[\d۰-۹]{5,}/.test(c));
-    check(bank.length===1,'ردیف رسمی اطلاعات بانکی از قالب استخراج نشد.');
+    let cells:unknown[];
+    try{cells=(await readSheet(new Uint8Array(bytes).buffer,1)).flat();}
+    catch{throw new IntegrationError('فایل Excel خوانده نشد. یک فایل XLSX سالم انتخاب کنید.');}
+    const bank=cells.filter((cell):cell is string=>typeof cell==='string'&&/اطلاعات واریز رسمی/.test(cell)&&/حساب/.test(cell)&&quoteIbans(cell).length===1);
+    check(bank.length===1,'در برگه اول، یک ردیف «اطلاعات واریز رسمی» با نام صاحب حساب و شماره شبای معتبر درج کنید.');
     const current=await latest('template','official');
+    if(current&&JSON.parse(current.payload).bank?.[0]===bank[0])return {version:current.version};
     return append(u,'template','official',current?.version??0,'approved',{source:approvedTemplateUrl,bank});
   }
   if(b.action==='propose_service'||b.action==='propose_rule'){
@@ -186,11 +202,14 @@ export async function writeQuoteEngine(u:any,b:any){
     const discount=b.discount??0,bps=b.bps??0,fullPayment=b.fullPayment===true;
     check(!fullPayment||discount===0,'تخفیف تسویه کامل با تخفیف دستی ترکیب نمی‌شود.');
     const totals=quoteTotals(lines,discount,bps,false);
+    const previous=old?parseQuote(old):null;
+    const footerBase=previous?.footerBase??previous?.footer??(await footerSettings()).text;
+    const footer=quoteFooterForTax(footerBase,bps);
     const saved=await append(u,'quote',b.id,b.version,'draft',{creator:old?parseQuote(old).creator:u.email,
-      caseId:linked.id,caseTitle:linked.title,client:linked.client,recipientReady:email.test(linked.email),lines,discount,bps,fullPayment,totals,
+      caseId:linked.id,caseTitle:linked.title,client:linked.client,recipientReady:email.test(linked.email),lines,discount,bps,fullPayment,totals,footerBase,footer,
       request:text(b.request||'','متن درخواست',30000),notes:text(b.notes||'','توضیحات',4000),
       payment:text(b.payment||defaultPayment,'شرایط پرداخت',4000,true)});
-    return {...saved,recipientReady:email.test(linked.email)};
+    return {...saved,recipientReady:email.test(linked.email),footer,footerBase};
   }
   if(b.action==='send'){
     requirePresident(u);
@@ -201,9 +220,13 @@ export async function writeQuoteEngine(u:any,b:any){
     check(email.test(linked.email),'پرونده به حساب پژوهشگر با ایمیل معتبر متصل نیست.');
     const approved=await template();
     check(approved,'قالب رسمی ابتدا باید به حافظهٔ موتور اضافه شود.',409);
+    const footerIbans=quoteIbans(data.footer||'');
+    const templateIbans=quoteIbans(approved!.bank.join(' '));
+    check(!footerIbans.length||footerIbans.length===1&&templateIbans.includes(footerIbans[0]),
+      'شماره شبای متن ثابت با قالب بانکی یکسان نیست. اطلاعات واریز را پیش از ارسال بررسی کنید.',409);
     const sender=(await sources()).find(s=>s.id===b.sender&&s.method==='gmail_oauth'&&s.enabled&&s.gmailSend);
     check(sender,'صندوق رسمی دارای مجوز ارسال را انتخاب کنید.',409);
-    const snapshot=old!.status==='sending'?data:{...data,totals:quoteTotals(data.lines,data.discount,data.bps,data.fullPayment),bank:approved!.bank,templateSource:approved!.source,
+    const snapshot=old!.status==='sending'?data:{...data,totals:quoteTotals(data.lines,data.discount,data.bps,data.fullPayment),bank:footerIbans.length?[]:approved!.bank,templateSource:approved!.source,
       senderId:sender!.id,recipient:linked.email,approvalAt:stamp(),approvedBy:u.email};
     check(snapshot.recipient===linked.email&&snapshot.senderId===sender!.id,'گیرنده یا صندوق ارسال تغییر کرده؛ وضعیت پیام قبلی بررسی شود.',409);
     const version=old!.status==='sending'?old!.version:(await append(u,'quote',b.id,b.version,'sending',snapshot)).version;

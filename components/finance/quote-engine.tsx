@@ -3,6 +3,7 @@ import {PawPrint,Microscope,FlaskConical,Dna,TestTubes,Beaker,Layers,Boxes,Layou
 import {useState} from 'react';
 import {quoteDomains,memoryNames,approvedTemplateUrl,approvedCatalogDownload,approvedTemplateDownload,sampleQuote,defaultPayment,normalizeQuoteText,lineFrom,quoteTotals} from '../../lib/quote-engine-policy';
 import type {Domain,Line,Service} from '../../lib/quote-engine-policy';
+import {defaultQuoteFooter,quoteFooterForTax} from '../../lib/quote-footer';
 import styles from './quote-engine.module.css';
 
 const money=(n:number|null)=>n===null?'—':n.toLocaleString('fa-IR');
@@ -19,12 +20,16 @@ function QuotePreview({value,number}:any){
   <tbody>{value.lines.map((line:Line,index:number)=><tr key={index}><td>{index+1}</td><td>{line.title}</td><td>{line.notes}</td>
    <td>{line.quantity??'—'}</td><td>{line.unit}</td><td>{money(line.rate)}</td><td>{money(value.totals?.rowTotals[index]??null)}</td></tr>)}</tbody></table></div>
   <footer><p>جمع خدمات: {money(value.totals?.subtotal??null)} · تخفیف: {money(value.totals?.discount??null)} · مالیات: {money(value.totals?.vat??null)} ریال</p>
-   <p><strong>مبلغ نهایی: {money(value.totals?.total??null)} ریال</strong></p><p>{value.payment}</p><p>{value.notes}</p><p>اطلاعات واریز رسمی در نسخهٔ مصوب درج می‌شود.</p></footer>
+   <p><strong>مبلغ نهایی: {money(value.totals?.total??null)} ریال</strong></p><p>{value.payment}</p><p>{value.notes}</p>{value.footer&&<div style={{whiteSpace:'pre-wrap'}}>{value.footer}</div>}</footer>
  </article>;
 }
 
 export default function QuoteEngine({initialData,caseId:initialCase=''}:{initialData:any;caseId?:string}){
   const [data,setData]=useState(initialData);
+  const [footerDraft,setFooterDraft]=useState(initialData.footer?.text||defaultQuoteFooter);
+  const [catalogFile,setCatalogFile]=useState<File|null>(null);
+  const [templateFile,setTemplateFile]=useState<File|null>(null);
+  const [importStatus,setImportStatus]=useState('');
   const [domain,setDomain]=useState<Domain>('AN');
   const [search,setSearch]=useState('');
   const [picked,setPicked]=useState<string[]>([]);
@@ -39,7 +44,7 @@ export default function QuoteEngine({initialData,caseId:initialCase=''}:{initial
   const [tax,setTax]=useState(10);
   const [vat,setVat]=useState(false);
   const [fullPayment,setFullPayment]=useState(false);
-  const [doc,setDoc]=useState<{id:string;version:number;status:string;recipientReady?:boolean}|null>(null);
+  const [doc,setDoc]=useState<{id:string;version:number;status:string;recipientReady?:boolean;footer?:string;footerBase?:string}|null>(null);
   const [dirty,setDirty]=useState(false);
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState('');
@@ -117,13 +122,18 @@ export default function QuoteEngine({initialData,caseId:initialCase=''}:{initial
       mutate(()=>setRequest([request,file.name,content].filter(Boolean).join('\n')));
     });
   }
-  async function importOfficial(file:File,action:string){
+  async function importOfficial(file:File,action:'import_catalog'|'import_template'){
+    setImportStatus('');
     await run(async()=>{
-      if(file.size>300000)throw Error('حجم فایل مصوب بیش از حد مجاز است.');
+      if(file.size>300000)throw Error('حجم فایل باید کمتر از ۳۰۰ کیلوبایت باشد.');
       const payload=action==='import_catalog'?{raw:await file.text()}:{
         base64:btoa(Array.from(new Uint8Array(await file.arrayBuffer()),byte=>String.fromCharCode(byte)).join(''))};
-      await call({action,...payload});await reload();
-    },'منبع مصوب در حافظهٔ موتور ثبت شد.');
+      const saved=await call({action,...payload});
+      await reload();
+      setImportStatus(file.name+' · نسخه '+money(saved.version)+' ثبت شد.');
+      if(action==='import_catalog')setCatalogFile(null);
+      else setTemplateFile(null);
+    });
   }
   const actionButtons=doc&&!dirty&&<div className={styles.actions}>
     <a className="button secondary" href={'/api/quote-engine?id='+doc.id+'&format=xlsx'}>Excel</a>
@@ -220,8 +230,8 @@ export default function QuoteEngine({initialData,caseId:initialCase=''}:{initial
        !data.senders.length?'صندوق Gmail دارای مجوز ارسال در سامانه فعال نیست.':
        !sender?'صندوق رسمی ارسال را انتخاب کنید.':
        !totals||totals.incomplete>0?'تعداد و بهای ردیف‌ها را تکمیل و ثبت کنید.':''}</p>}
-      {preview&&<QuotePreview number={doc?.id||'پیش‌نویس'} value={{client:linked||caseId||'—',caseTitle:linked||'—',lines:rows,totals,payment,notes}}/>}
-      <details><summary>نمونهٔ فاکتور موتور</summary><QuotePreview number="نمونه" value={sampleQuote()}/>
+      {preview&&<QuotePreview number={doc?.id||'پیش‌نویس'} value={{client:linked||caseId||'—',caseTitle:linked||'—',lines:rows,totals,payment,notes,footer:quoteFooterForTax(doc?(doc.footerBase??doc.footer??''):(data.footer?.text||defaultQuoteFooter),vat?Math.round(tax*100):0)}}/>}
+      <details><summary>نمونهٔ فاکتور موتور</summary><QuotePreview number="نمونه" value={{...sampleQuote(),footer:data.footer?.text||defaultQuoteFooter}}/>
        <div className={styles.actions}><a href="/api/quote-engine?id=sample&format=pdf">دانلود نمونه PDF</a>
         <a href="/api/quote-engine?id=sample&format=xlsx">دانلود نمونه Excel</a></div>
       </details>
@@ -231,10 +241,26 @@ export default function QuoteEngine({initialData,caseId:initialCase=''}:{initial
       <ol className={styles.memory}>{memoryNames.map(name=><li key={name}>{name}</li>)}</ol>
       <p>نسخه کاتالوگ: {data.version||'وارد نشده'} · قالب رسمی: {data.templateReady?'فعال':'در انتظار ورود'}</p>
       <p><a href={approvedCatalogDownload}>دانلود کاتالوگ مصوب JSON</a> · <a href={approvedTemplateDownload}>دانلود قالب بانکی XLSX</a> · <a href={approvedTemplateUrl} target="_blank" rel="noreferrer">منابع قالب و قوانین</a></p>
-      {data.president&&<div className={styles.actions}>
-        <label>ورود کاتالوگ مصوب JSON<input type="file" accept=".json" disabled={busy} onChange={e=>{const file=e.target.files?.[0];if(file)void importOfficial(file,'import_catalog');e.target.value='';}}/></label>
-        <label>ورود قالب بانکی مصوب XLSX<input type="file" accept=".xlsx" disabled={busy} onChange={e=>{const file=e.target.files?.[0];if(file)void importOfficial(file,'import_template');e.target.value='';}}/></label>
-      </div>}
+      {data.president&&<>
+        <div className={styles.actions}>
+          <label>انتخاب کاتالوگ JSON<input type="file" accept=".json,application/json" disabled={busy} onChange={event=>{setCatalogFile(event.target.files?.[0]||null);event.target.value='';}}/>{catalogFile?.name}</label>
+          <button type="button" className="button secondary" disabled={busy||!catalogFile} onClick={()=>catalogFile&&void importOfficial(catalogFile,'import_catalog')}>ذخیره کاتالوگ</button>
+          <label>انتخاب قالب بانکی XLSX<input type="file" accept=".xlsx" disabled={busy} onChange={event=>{setTemplateFile(event.target.files?.[0]||null);event.target.value='';}}/>{templateFile?.name}</label>
+          <button type="button" className="button secondary" disabled={busy||!templateFile} onClick={()=>templateFile&&void importOfficial(templateFile,'import_template')}>ذخیره قالب بانکی</button>
+        </div>
+        {importStatus&&<p role="status">{importStatus}</p>}
+      </>}
+      <details>
+        <summary>شرایط ثابت انتهای پیش‌فاکتور</summary>
+        <p>این متن هنگام ثبت هر پیش‌فاکتور جدید به نسخهٔ همان سند اضافه می‌شود.</p>
+        <label>قوانین و توضیحات ثابت<textarea rows={12} value={footerDraft} maxLength={16000}
+          readOnly={!data.president} disabled={busy} onChange={event=>setFooterDraft(event.target.value)}/></label>
+        {data.president&&<button type="button" className="button" disabled={busy||!footerDraft.trim()}
+          onClick={()=>void run(async()=>{
+            await call({action:'save_footer',footer:footerDraft,version:data.footer?.version||0});
+            const model=await reload();setFooterDraft(model.footer.text);
+          },'شرایط ثابت انتهای پیش‌فاکتور ذخیره شد.')}>ذخیره شرایط ثابت</button>}
+      </details>
       <details>
         <summary>پیشنهاد خدمت در مخزن سایر خدمات</summary>
         <form className={styles.editor} onSubmit={e=>{e.preventDefault();const p=Object.fromEntries(new FormData(e.currentTarget));

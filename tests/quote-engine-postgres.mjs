@@ -41,6 +41,12 @@ export async function runQuoteEngine({db,database,h,call}){
     await route(owner,{action:'import_template',base64:(await readFile(process.env.SYNAPSE_QUOTE_TEST_TEMPLATE)).toString('base64')});
     assert.equal((await route(staff)).templateReady,true);
   }
+  const settings=(await route(owner)).footer;
+  assert.match(settings.text,/ثبت و ارسال مستندات پرداخت/);
+  await route(staff,{action:'save_footer',version:settings.version,footer:'مجاز نیست'},403);
+  const updatedFooter=await route(owner,{action:'save_footer',version:settings.version,footer:settings.text+'\nشرط آزمایشی جدید'});
+  assert.equal((await route(staff)).footer.version,updatedFooter.version);
+  await route(owner,{action:'save_footer',version:settings.version,footer:'نسخه قدیمی'},409);
   const proposal=await route(staff,{action:'propose_service',code:'OTH-TEST',title:'خدمت فرضی',domain:'OTHER',
     unit:'نمونه',description:'توضیح آزمایشی',rate:200000,validFrom:'2000-01-01',source:'Synthetic fixture'});
   assert.equal((await route(staff)).services.some(s=>s.code===proposal.id),false);
@@ -56,6 +62,8 @@ export async function runQuoteEngine({db,database,h,call}){
     lines:[{code:'OTH-TEST',title:'خدمت فرضی',domain:'OTHER',unit:'نمونه',quantity:2,rate:200000,notes:''}]};
   const saved=await route(staff,draft);
   assert.equal(saved.version,1);
+  assert.match(saved.footer,/شرط آزمایشی جدید/);
+  assert.match(saved.footer,/در خلاصه مالی درج شده است/);
   assert.equal((await route(staff)).quotes[0].totals.total,440000);
   assert.equal((await route(other)).quotes.length,0);
   for(const [format,signature] of [['pdf','%PDF'],['xlsx','PK']]){

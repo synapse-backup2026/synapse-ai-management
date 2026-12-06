@@ -14,6 +14,7 @@ function documentRows(id:string,data:any,official:boolean){
     ['جمع خدمات / Subtotal',data.totals.subtotal],['تخفیف / Discount',data.totals.discount],
     ['ارزش افزوده / VAT',data.totals.vat],['مبلغ نهایی ریال / Total IRR',data.totals.incomplete?'نیازمند بررسی':data.totals.total],
     ['شرایط پرداخت / Payment terms',data.payment],['توضیحات / Notes',data.notes],
+    ...(typeof data.footer==='string'?data.footer.split(/\r?\n/).filter((line:string)=>line.trim()).map((line:string)=>[line]):[]),
     ...(official&&(data.bank||[]).length?[['اطلاعات واریز / Bank details'],...(data.bank as string[]).map(line=>[line])]:[]),
   ];
 }
