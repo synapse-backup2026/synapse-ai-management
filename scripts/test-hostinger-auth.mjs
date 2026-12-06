@@ -12,7 +12,7 @@ import {PGlite} from '@electric-sql/pglite';
 import {createBinding} from '../runtime/postgres.mjs';
 
 const project=process.cwd(),require=createRequire(import.meta.url);
-const esbuildDirectory=(await readdir(join(project,'node_modules/.pnpm'))).find(name=>name.startsWith('esbuild@'));
+const esbuildDirectory=(await readdir(join(project,'node_modules/.pnpm'))).find(name=>name.startsWith('esbuild@0.27'));
 const {build}=require(join(project,'node_modules/.pnpm',esbuildDirectory,'node_modules/esbuild'));
 await mkdir(join(project,'.sites-runtime'),{recursive:true});
 const directory=await mkdtemp(join(project,'.sites-runtime/hostinger-auth-'));
@@ -23,10 +23,11 @@ const db=createBinding(pool);
 globalThis.__synapseAuthEnv={DB:db,STAFF_AUTH_PEPPER:'SYNTHETIC-ISOLATED-PEPPER-000000000000',STAFF_ACCOUNT_SETUP_TOKEN:'SYNTHETIC-ISOLATED-SETUP-000000000000'};
 globalThis.__synapseAuthRequests=requests;
 process.env.SYNAPSE_STANDALONE_BUILD='1';process.env.SYNAPSE_PUBLIC_ORIGIN='https://hostinger.test';
+const testPetty=process.argv.includes('--current-expenses');
 try{
  await database.exec('CREATE SCHEMA synapse; SET search_path TO synapse, pg_catalog;');
  for(const file of (await readdir(join(project,'runtime/postgres'))).filter(f=>f.endsWith('.sql')).sort())await database.exec(await readFile(join(project,'runtime/postgres',file),'utf8'));
- await build({stdin:{contents:`export {GET as labOperations} from './app/api/lab-operations/route';export {POST as researcherAccess} from './app/api/researcher/access/route';export {researcherIdentity} from './lib/researcher-access';export {POST as login} from './app/api/auth/login/route';export {POST as provision} from './app/api/auth/provision/route';export {POST as changePassword} from './app/api/auth/password/route';export {POST as logout} from './app/api/auth/logout/route';export {GET as accounts,POST as accountWrite} from './app/api/auth/accounts/route';export {GET as legacySignIn} from './app/signin-with-chatgpt/route';export {default as LoginPage} from './app/login/page';export {identity} from './lib/staff-server';export {localSession,passwordHash} from './lib/staff-auth';export {workspaceUser} from './lib/workspace-user';export {standaloneOwnerSetupAvailable as setupAvailable} from './lib/standalone-owner-setup';export {safeAuthReturnPath} from './lib/auth-redirect';export {getChatGPTUser,chatGPTSignInPath,chatGPTSignOutPath} from './app/chatgpt-auth';`,resolveDir:project,loader:'ts'},bundle:true,platform:'node',format:'esm',packages:'external',jsx:'automatic',outfile:join(directory,'handlers.mjs'),logLevel:'silent',plugins:[{name:'request-contracts',setup(b){
+ await build({stdin:{contents:`export {GET as labOperations} from './app/api/lab-operations/route';export {POST as researcherAccess} from './app/api/researcher/access/route';export {researcherIdentity} from './lib/researcher-access';export {POST as login} from './app/api/auth/login/route';export {POST as provision} from './app/api/auth/provision/route';export {POST as changePassword} from './app/api/auth/password/route';export {POST as logout} from './app/api/auth/logout/route';export {GET as accounts,POST as accountWrite} from './app/api/auth/accounts/route';export {GET as legacySignIn} from './app/signin-with-chatgpt/route';export {default as LoginPage} from './app/login/page';export {identity} from './lib/staff-server';export {localSession,passwordHash} from './lib/staff-auth';export {workspaceUser} from './lib/workspace-user';export {standaloneOwnerSetupAvailable as setupAvailable} from './lib/standalone-owner-setup';export {safeAuthReturnPath} from './lib/auth-redirect';export {getChatGPTUser,chatGPTSignInPath,chatGPTSignOutPath} from './app/chatgpt-auth';${testPetty?`export {GET as pettyRead,POST as pettyWrite} from './app/api/petty-cash/route';export {GET as fileRead,POST as fileWrite} from './app/api/petty-cash/files/route';export {default as PettyDesk} from './components/finance/petty-desk';`:''}`,resolveDir:project,loader:'ts'},bundle:true,platform:'node',format:'esm',packages:'external',jsx:'automatic',outfile:join(directory,'handlers.mjs'),logLevel:'silent',loader:{'.ttf':'base64'},plugins:[{name:'request-contracts',setup(b){
   b.onResolve({filter:/^next\/server$/},()=>({path:require.resolve('next/server'),external:true}));
   b.onResolve({filter:/^cloudflare:workers$|^next\/headers$|^next\/navigation$/},args=>({path:args.path,namespace:'request-fixture'}));
   b.onLoad({filter:/.*/,namespace:'request-fixture'},args=>({contents:args.path==='cloudflare:workers'?'export const env=globalThis.__synapseAuthEnv;':args.path==='next/navigation'?`export function redirect(location){const error=new Error('Redirect');error.location=location;throw error}`:`export async function headers(){return globalThis.__synapseAuthRequests.getStore()?.headers||new Headers()}export async function cookies(){return {get(name){const raw=globalThis.__synapseAuthRequests.getStore()?.headers.get('cookie')||'';const item=raw.split(';').map(v=>v.trim()).find(v=>v.startsWith(name+'='));return item?{value:item.slice(name.length+1)}:undefined}}}`}));
@@ -36,7 +37,10 @@ try{
  const origin='https://hostinger.test';
  async function call(handler,body,options={}){const headers=new Headers({origin,'content-type':'application/json',...options.headers});if(options.cookie)headers.set('cookie',options.cookie);const req=new Request(origin+(options.path||'/api/auth/login'),{method:body===undefined?'GET':'POST',headers,...(body===undefined?{}:{body:JSON.stringify(body)})});const res=await requests.run(req,()=>handler(req));let data;try{data=await res.clone().json()}catch{data={}}checks++;return {res,data,cookie:res.headers.get('set-cookie')?.split(';')[0]}}
  async function context(cookie,fn,headers={}){return requests.run(new Request(origin,{headers:{...headers,...(cookie?{cookie}:{})}}),fn)}
- if(process.argv.includes('--researcher-profile')){
+ if(testPetty){
+  const {runCurrentExpenses}=await import('../tests/current-expenses-postgres.mjs');
+  await runCurrentExpenses({db,database,h,call,requests,origin,renderToStaticMarkup,directory});
+ }else if(process.argv.includes('--researcher-profile')){
  const researcherEmail='researcher-profile@fixture.test',researcherPassword='FixtureResearcherBefore7',newResearcherPassword='FixtureResearcherAfter8';
  const caseId='fixture-researcher-history',staffEmail='ekramiihamid@gmail.com';
  await db.prepare("INSERT INTO staff_records(id,kind,title,body,assignee,reviewer,created_by,updated_at,ref) VALUES(?,'project','History fixture','',?,?,?,'2026-01-01','FIXTURE')").bind(caseId,staffEmail,staffEmail,staffEmail).run();

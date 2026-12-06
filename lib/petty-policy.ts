@@ -1,7 +1,8 @@
 import {incomingISO} from './incoming-dates';
 import {canFinance,canApproveFinance} from './finance-policy';
-import {hasAccess} from './auth-policy.ts';
-export const canPetty=(u:any)=>!!u&&!u.laboratory&&(canFinance(u)||(u.dataPermissions??u.permissions??[]).includes('petty_cash'));
+import {isAccountant} from './accountant-owner-policy.ts';
+export const canAuditPetty=(u:any)=>!!u&&!u.laboratory&&isAccountant(u);
+export const canPetty=(u:any)=>!!u&&!u.laboratory&&(canFinance(u)||canAuditPetty(u)||(u.dataPermissions??u.permissions??[]).includes('petty_cash'));
 export const approvePetty=(u:any)=>canPetty(u)&&canApproveFinance(u);
 export const pettyCategories=['آبدارخانه و پذیرایی','لوازم اداری','نظافت و خدمات عمومی','ایاب‌وذهاب','حمل‌ونقل نمونه','پیک و ارسال بسته','مواد مصرفی آزمایشگاهی','لوازم آزمایشگاهی','تعمیرات تجهیزات','تعمیرات ساختمان','خدمات و قبوض','خرید اینترنتی','هزینه مأموریت','خریدهای فوری','هزینه پروژه تحقیقاتی','سایر'];
 export const pettyStatuses:Record<string,string>={draft:'پیش‌نویس',submitted:'منتظر بررسی مالی',approved:'تأیید مالی',rejected:'برگشت برای اصلاح',void:'ابطال‌شده',legacy:'سابقه منتقل‌شده'};
