@@ -558,9 +558,9 @@ function CaseServiceInvoice({data,project,record,jobs,act,sendMother,openJob,ref
   setSuggestions([]);setUnmatched([]);
   const {rows,unmatched}=await readCaseInvoicePdf(file,data.services);
   merge(rows.filter(row=>row.quantity).map(({ref,quantity})=>({
-   domain:ref.domain,laboratory_id:'',instructions:'',due:'',services:[{tariff_id:ref.tariff_id,description:ref.title,unit:ref.unit,quantity:Number(quantity),notes:''}]
+   domain:ref.domain,laboratory_id:'',instructions:'',due:'',services:[{tariff_id:ref.tariff_id,description:ref.title,unit:ref.unit,quantity:Number(quantity),notes:rows.find(row=>row.ref.tariff_id===ref.tariff_id)?.notes||''}]
   })));
-  setSuggestions(rows.filter(row=>!row.quantity));setUnmatched(unmatched);
+  setSuggestions(rows);setUnmatched(unmatched);
 
  };
  const heads=['ردیف','کد خدمت','شرح خدمات','توضیحات','تعداد','واحد','مبلغ واحد (ریال)','مبلغ کل (ریال)','عملیات'];
@@ -590,7 +590,18 @@ function CaseServiceInvoice({data,project,record,jobs,act,sendMother,openJob,ref
   <h3>فاکتور خدمات {number&&<bdi>{number}</bdi>}</h3>
   {data.user.can_filter_finance&&<a className="button secondary" href={'/finance/pricing?case='+encodeURIComponent(record.id)}>برآورد مالی و پیش‌فاکتور این پرونده</a>}
   {!data.user.laboratory&&<CaseResultAttachment project={project} invoice title="PDF فاکتور پژوهشگر" refresh={refresh} afterUpload={editable?(file:File)=>run(()=>readPdf(file)):undefined}/>}
-  {!!(suggestions.length||unmatched.length)&&<p role="status" className={styles.notice}>ردیف‌های نیازمند بازبینی PDF در بخش «افزودن خدمات» قرار گرفتند.</p>}
+   {!!suggestions.length&&<div><p>ردیف‌های خدمات استخراج‌شده. مبلغ ستون آخر از خود PDF است.</p>
+    <Table heads={['کد خدمت','شرح خدمت','توضیحات','تعداد','واحد','مبلغ ردیف در PDF']} rows={suggestions.map((row,i)=>[
+     <bdi>{row.ref.code}</bdi>,row.ref.title,row.notes||'—',
+     <input aria-label={'تعداد '+row.ref.code} type="number" min={1} max={100000} value={row.quantity}
+      onChange={event=>setSuggestions(current=>current.map((item,index)=>index===i?{...item,quantity:event.target.value}:item))}/>,
+     row.ref.unit,row.amount||'—',
+    ])}/>
+    <button className="secondary" type="button" disabled={!suggestions.some(row=>Number.isSafeInteger(Number(row.quantity))&&Number(row.quantity)>0&&Number(row.quantity)<=100000)}
+     onClick={()=>merge(suggestions.filter(row=>Number.isSafeInteger(Number(row.quantity))&&Number(row.quantity)>0&&Number(row.quantity)<=100000).map(({ref,quantity,notes})=>({
+      domain:ref.domain,laboratory_id:'',instructions:'',due:'',services:[{tariff_id:ref.tariff_id,description:ref.title,unit:ref.unit,quantity:Number(quantity),notes:notes||''}]
+     })))}>افزودن ردیف‌های بازبینی‌شده</button></div>}
+   {!!unmatched.length&&<p role="status">{fa(unmatched.length)} ردیف دارای کد نامنطبق: <bdi>{unmatched.join('، ')}</bdi></p>}
   {editable&&<details className={styles.invoicePicker}><summary>+ افزودن خدمات</summary>
    <div className={styles.actions}>{data.user.can_filter_finance&&<button type="button" className="secondary" disabled={busy||!number} onClick={()=>void run(async()=>setImported(await request('case_invoice',number)))}>خواندن ردیف‌های فاکتور مرجع</button>}
     {record.operation_ids?.length>0&&<button type="button" className="secondary" disabled={busy} onClick={()=>void run(async()=>matchOrder(await request('case_researcher_orders',record.id)))}>خواندن سفارش‌های ثبتی محقق</button>}
@@ -605,15 +616,6 @@ function CaseServiceInvoice({data,project,record,jobs,act,sendMother,openJob,ref
    {imported&&<div><p>{fa(imported.lineCount)} ردیف فاکتور {imported.number}</p><button className="secondary" type="button" onClick={()=>merge(imported.assignments)}>افزودن ردیف‌های منطبق</button>
     {!project.invoice_id&&<button className="secondary" type="button" disabled={busy} onClick={()=>void run(()=>sendMother({action:'mother_link_invoice',invoice_id:imported.id,key:crypto.randomUUID()}))}>اتصال سند موجود به پرونده</button>}
     {!!imported.unmatched.length&&<ul>{imported.unmatched.map((l:any)=><li key={l.row}>بازبینی ردیف {fa(l.row)} · {l.description}</li>)}</ul>}</div>}
-   {suggestions.length>0&&<div><p>کدهای منطبق از PDF. تعداد را با اصل سند تطبیق دهید.</p>
-    {suggestions.map((s,i)=><label key={s.ref.tariff_id}>{s.ref.code} · {s.ref.title}<small>{s.text}</small>
-     <input aria-label={'تعداد '+s.ref.code} type="number" min={1} max={100000} value={s.quantity}
-      onChange={e=>setSuggestions(current=>current.map((x,j)=>j===i?{...x,quantity:e.target.value}:x))}/></label>)}
-    <button className="secondary" type="button" disabled={!suggestions.some(s=>Number.isSafeInteger(Number(s.quantity))&&Number(s.quantity)>0&&Number(s.quantity)<=100000)}
-     onClick={()=>{merge(suggestions.filter(s=>Number.isSafeInteger(Number(s.quantity))&&Number(s.quantity)>0&&Number(s.quantity)<=100000).map(({ref,quantity})=>({
-      domain:ref.domain,laboratory_id:'',instructions:'',due:'',services:[{tariff_id:ref.tariff_id,description:ref.title,unit:ref.unit,quantity:Number(quantity),notes:''}]
-     })));setSuggestions(current=>current.filter(s=>!Number.isSafeInteger(Number(s.quantity))||Number(s.quantity)<1||Number(s.quantity)>100000));}}>افزودن ردیف‌های بازبینی‌شده</button></div>}
-   {!!unmatched.length&&<details><summary>متن PDF برای بازبینی و تطبیق دستی</summary><ul>{unmatched.map((line,i)=><li key={i}>{line}</li>)}</ul></details>}
    {!!orderUnmatched.length&&<details open><summary>موارد سفارش پژوهشگر نیازمند تطبیق دستی</summary><ul>{orderUnmatched.map((line,i)=><li key={i}>{line}</li>)}</ul></details>}
    <div className="lab-domain-choices">{data.domains.map((domain:any)=><label key={domain.id}>
     <input type="checkbox" checked={assignments.some(a=>a.domain===domain.id)} onChange={e=>{
@@ -795,7 +797,7 @@ function CaseSampleBoard({project,record,items,data,resources,send,sendMother}:a
  const storageFields=(form?:string)=><>
   <Select label="دمای نگهداری (ثبت اطلاعات)" name="storage_mode" options={[...storageTemperatures,...(saved?.mode&&!storageTemperatures.includes(saved.mode)?[saved.mode]:[])]} defaultValue={saved?.mode||''} required={!form} disabled={!form&&!canStore} form={form}/>
   <Select label="محل نگهداری" name="equipment" options={[...sampleLocations,...(saved?.positions?.equipment&&!sampleLocations.includes(saved.positions.equipment)?[saved.positions.equipment]:[])]} defaultValue={saved?.positions?.equipment||''} required={!form} disabled={!form&&!canStore} form={form}/>
-  <Field label="شماره یا جزئیات محل" name="storage" placeholder="مثلاً کمد ۴۴، قفسه ۲" value={saved?.storage?.includes(' · ')?saved.storage.split(' · ').slice(1).join(' · '):saved?.storage!==saved?.positions?.equipment?saved?.storage:''} disabled={!form&&!canStore} maxLength={900} form={form}/>
+  <Field label="شماره یا جزئیات محل" name="storage" placeholder="مثلاً کمد ۴۴، قفسه ۲" value={typeof saved?.storage==='string'&&saved.storage.includes(' · ')?saved.storage.split(' · ').slice(1).join(' · '):saved?.storage!==saved?.positions?.equipment?saved?.storage:''} disabled={!form&&!canStore} maxLength={900} form={form}/>
   <Field label="دمای دیگر (در صورت نیاز)" name="temperature" type="number" step="0.01" min="-273.15" max="500" value={saved&&!storageTemperatures.slice(1,6).includes(saved.mode)?saved.temperature:''} disabled={!form&&!canStore} form={form}/>
  </>;
  const unitChoice=(label:string,initial?:string)=><Select label={label} name="unit" options={units} defaultValue={initial||''} required/>;
@@ -866,15 +868,15 @@ function CaseSampleBoard({project,record,items,data,resources,send,sendMother}:a
     rows={history.map(({lot,event}:any)=>[<bdi>{lot.sample_sheet_id?record.code:'—'}</bdi>,<span>{lot.name} · <bdi>{record.code}</bdi></span>,handoverLabels[event.stage]||event.stage,
      event.from,event.to,Number.isFinite(Date.parse(event.at))?handoverHistory.format(new Date(event.at)):time(event.at),
      fa(event.entered_quantity??event.quantity)+' '+(event.entered_unit||lot.unit),event.delivery_status||event.condition,
-     <div>{event.notes||'—'}{!locked&&['intake','send','receive','return_send','return_receive','return_to_researcher'].includes(event.stage)&&(!event.from?.trim()||!event.to?.trim())&&
+     <div>{event.notes||'—'}{!locked&&['intake','send','receive','return_send','return_receive','return_to_researcher'].includes(event.stage)&&(!String(event.from??'').trim()||!String(event.to??'').trim())&&
       (event.location==='institute'&&['intake','return_receive','return_to_researcher'].includes(event.stage)?canIntake:coordinator||user.laboratory&&event.location===user.laboratory_id)&&
       (editEvent===event.key?<Form button="ذخیره نام‌ها" send={async(body:any)=>{await send({...body,action:'sample_complete_handover',item_id:lot.id,event_key:event.key,location:event.location});setEditEvent('')}}>
-       <Field label="نام تحویل‌دهنده" name="from" value={event.from} readOnly={!!event.from?.trim()} required maxLength={180}/>
-       <Field label="نام تحویل‌گیرنده" name="to" value={event.to} readOnly={!!event.to?.trim()} required maxLength={180}/>
+       <Field label="نام تحویل‌دهنده" name="from" value={event.from} readOnly={!!String(event.from??'').trim()} required maxLength={180}/>
+       <Field label="نام تحویل‌گیرنده" name="to" value={event.to} readOnly={!!String(event.to??'').trim()} required maxLength={180}/>
       </Form>:<button type="button" className="secondary" onClick={()=>setEditEvent(event.key)}>تکمیل نام طرفین</button>)}</div>])}/>
   </section>
 
-   <p className="hint">موجودی ثبت‌شده در گردش ({locationName(selectedPlace)}): {fa(item.stock?.[selectedPlace])} {item.unit} · در مسیر تحویل: {fa(item.pending?.[selectedPlace])} {item.unit}{remainder?' · آخرین ثبت باقی‌مانده: '+time(remainder.at):''}</p>
+   {item&&<p className="hint">موجودی ثبت‌شده در گردش ({locationName(selectedPlace)}): {fa(item.stock?.[selectedPlace])} {item.unit} · در مسیر تحویل: {fa(item.pending?.[selectedPlace])} {item.unit}{remainder?' · آخرین ثبت باقی‌مانده: '+time(remainder.at):''}</p>}
  </section>
 }
 const resultAccept='.pdf,.doc,.docx,.xls,.xlsx,.xlsm,.csv,.tsv,.txt,.png,.jpg,.jpeg,.webp,.gif,.bmp,.tif,.tiff,.zip,.pptx,.pzfx,.prism,.pzf';
